@@ -8,6 +8,7 @@ import io.github.savamiso2.bowconquest.game.Team;
 import io.github.savamiso2.bowconquest.skill.Skill;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
+import org.bukkit.entity.Player;
 
 import static io.github.savamiso2.bowconquest.hud.GlyphText.*;
 
@@ -101,76 +102,101 @@ public final class GlyphHud {
         return (int) Math.max(0, Math.min(levels, Math.round(levels * value / max)));
     }
 
-    // ------------------------------------------------------------ 下
+    // ------------------------------------------------------------ 下（OW風の配置）
 
-    public Component actionbar(GamePlayer gp, int arrows, int now) {
-        TextComponent.Builder b = Component.text();
-        // 矢
-        b.append(glyph(Glyphs.ARROW, HUD));
-        String n = digits(String.valueOf(arrows), arrows == 0 ? Glyphs.NUM_HUD_R : Glyphs.NUM_HUD);
-        b.append(shift(1)).append(glyph(n, HUD));
-        b.append(shift(Math.max(2, 18 - width(n))));
-        // スキル
-        Skill s1 = plugin.skills().get(gp.arcana.skill1);
-        Skill s2 = plugin.skills().get(gp.arcana.skill2);
-        skillSlot(b, gp, 0, s1, now);
-        b.append(shift(3));
-        skillSlot(b, gp, 1, s2, now);
-        b.append(shift(5));
-        ultSlot(b, gp);
-        if (gp.lockUntil > now) {
-            b.append(shift(3)).append(glyph(Glyphs.LOCK, HUD));
-        } else {
-            b.append(shift(3 + width(Glyphs.LOCK)));
+    /** 画面中央からの位置(px)を指定して置いていく。最後に左右対称に閉じるので中央揃えが崩れない。 */
+    private static final class Line {
+        static final int HALF = 214;
+        final TextComponent.Builder b = Component.text();
+        int cur = -HALF;
+
+        void put(int x, String glyphs) {
+            if (glyphs == null || glyphs.isEmpty()) return;
+            b.append(shift(x - cur)).append(glyph(glyphs, HUD));
+            cur = x + width(glyphs);
         }
-        return b.build();
+
+        /** 幅 w の枠の中央に置く */
+        void center(int x, int w, String glyphs) {
+            put(x + (w - width(glyphs)) / 2, glyphs);
+        }
+
+        Component done() {
+            b.append(shift(HALF - cur));
+            return b.build();
+        }
     }
 
-    private void skillSlot(TextComponent.Builder b, GamePlayer gp, int slot, Skill s, int now) {
+    private static final int CARD_X = -208, HP_X = -188;
+    private static final int S1_X = 98, S2_X = 123, AMMO_X = 150, LOCK_X = 186;
+
+    public Component actionbar(GamePlayer gp, int arrows, int now) {
+        Line l = new Line();
+        Player p = gp.player();
+        // 左下: キャラカードと体力
+        String card = Glyphs.CARD_HUD.get(gp.arcana.id());
+        l.put(CARD_X, card);
+        int hp = p == null ? 0 : (int) Math.ceil(p.getHealth());
+        boolean low = hp <= 6;
+        l.put(HP_X, digits(String.valueOf(hp), low ? Glyphs.NUM_HP_R : Glyphs.NUM_HP));
+        l.put(HP_X, String.valueOf(at(low ? Glyphs.HP_LOW : Glyphs.HP, Math.max(0, Math.min(20, hp)))));
+
+        // 中央: ウルト
+        ult(l, gp);
+
+        // 右下: スキル2つ（キー表示つき）と矢の本数
+        skill(l, gp, 0, plugin.skills().get(gp.arcana.skill1), S1_X, Glyphs.KEY.charAt(0), now);
+        skill(l, gp, 1, plugin.skills().get(gp.arcana.skill2), S2_X, Glyphs.KEY.charAt(1), now);
+        l.put(AMMO_X, Glyphs.ARROW);
+        l.put(AMMO_X + 12, digits(String.valueOf(arrows), arrows == 0 ? Glyphs.NUM_HUD_R : Glyphs.NUM_HUD));
+        if (gp.lockUntil > now) l.put(LOCK_X, Glyphs.LOCK);
+        return l.done();
+    }
+
+    private void skill(Line l, GamePlayer gp, int slot, Skill s, int x, char key, int now) {
         if (s == null) return;
         String set = Glyphs.SKILL.get(s.id);
         if (set == null) return;
         int left = gp.cooldownUntil[slot] - now;
         String g;
-        Component over = Component.empty();
-        int ow = 0;
+        String over = null;
         if (gp.armed == s && !gp.armedIsUlt) {
             g = String.valueOf(set.charAt(1));
         } else if (left > 0) {
             g = String.valueOf(set.charAt(2));
-            int sec = (left + 19) / 20;
-            String d = digits(String.valueOf(sec), Glyphs.NUM_HUD);
-            over = glyph(d, HUD);
-            ow = width(d);
+            over = digits(String.valueOf((left + 19) / 20), Glyphs.NUM_HUD);
         } else {
             g = String.valueOf(set.charAt(0));
         }
-        overlay(b, glyph(g, HUD), width(g), over, ow);
+        int w = width(g);
+        l.center(x, w, String.valueOf(key));
+        l.put(x, g);
+        if (over != null) l.center(x, w, over);
     }
 
-    private void ultSlot(TextComponent.Builder b, GamePlayer gp) {
+    private void ult(Line l, GamePlayer gp) {
         Skill u = plugin.skills().get(gp.arcana.ult);
         if (u == null) return;
         String set = Glyphs.ULT.get(u.id);
         if (set == null) return;
         double ratio = gp.ult / plugin.settings().ultNeeded;
         String g;
-        Component over = Component.empty();
-        int ow = 0;
+        String top = null, inside = null;
         if ((gp.armed != null && gp.armedIsUlt) || gp.lightShots > 0) {
             g = String.valueOf(set.charAt(1));
-            if (gp.lightShots > 0) {
-                String d = digits(String.valueOf(gp.lightShots), Glyphs.NUM_HUD_Y);
-                over = glyph(d, HUD);
-                ow = width(d);
-            }
+            if (gp.lightShots > 0) inside = digits(String.valueOf(gp.lightShots), Glyphs.NUM_HUD_Y);
         } else if (ratio >= 1) {
             g = String.valueOf(set.charAt(0));
         } else {
-            // 溜まり具合はバッジの下からの塗りで見せる（数字は重ねない）
             g = String.valueOf(set.charAt(2 + (int) Math.max(0, Math.min(7, Math.floor(ratio * 8)))));
+            top = digits(String.valueOf((int) (ratio * 100)), Glyphs.NUM_ULT) + Glyphs.PCT;
         }
-        overlay(b, glyph(g, HUD), width(g), over, ow);
+        int w = width(g);
+        int x = -w / 2;
+        l.put(x - 13, Glyphs.KEY_ULT.substring(2, 3));
+        l.put(x, g);
+        if (top != null) l.center(x, w, top);
+        if (inside != null) l.center(x, w, inside);
     }
 
     // ------------------------------------------------------------ その他

@@ -4,7 +4,7 @@
    "type": "bitmap",
    "file": "bowconquest:font/skills.png",
    "height": 20,
-   "ascent": 10,
+   "ascent": -42,
    "chars": [
     "",
     "",
@@ -41,8 +41,8 @@
   {
    "type": "bitmap",
    "file": "bowconquest:font/ults.png",
-   "height": 20,
-   "ascent": 10,
+   "height": 40,
+   "ascent": 1,
    "chars": [
     "",
     "",
@@ -65,7 +65,7 @@
    "type": "bitmap",
    "file": "bowconquest:font/digits.png",
    "height": 10,
-   "ascent": 5,
+   "ascent": -47,
    "chars": [
     ""
    ]
@@ -74,7 +74,7 @@
    "type": "bitmap",
    "file": "bowconquest:font/digits_y.png",
    "height": 10,
-   "ascent": 5,
+   "ascent": -14,
    "chars": [
     ""
    ]
@@ -83,27 +83,148 @@
    "type": "bitmap",
    "file": "bowconquest:font/digits_r.png",
    "height": 10,
-   "ascent": 5,
+   "ascent": -47,
    "chars": [
     ""
    ]
   },
   {
    "type": "bitmap",
+   "file": "bowconquest:font/digits.png",
+   "height": 10,
+   "ascent": 13,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/digits.png",
+   "height": 10,
+   "ascent": -35,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/digits_r.png",
+   "height": 10,
+   "ascent": -35,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
    "file": "bowconquest:font/arrow_icon.png",
    "height": 10,
-   "ascent": 5,
+   "ascent": -47,
    "chars": [
-    ""
+    ""
    ]
   },
   {
    "type": "bitmap",
    "file": "bowconquest:font/lock.png",
    "height": 11,
-   "ascent": 5,
+   "ascent": -47,
    "chars": [
-    ""
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/keys.png",
+   "height": 7,
+   "ascent": -33,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/keys.png",
+   "height": 7,
+   "ascent": -16,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/pct.png",
+   "height": 6,
+   "ascent": 11,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/hp.png",
+   "height": 6,
+   "ascent": -51,
+   "chars": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/hp_low.png",
+   "height": 6,
+   "ascent": -51,
+   "chars": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/cards.png",
+   "height": 20,
+   "ascent": -39,
+   "chars": [
+    ""
    ]
   }
  ]

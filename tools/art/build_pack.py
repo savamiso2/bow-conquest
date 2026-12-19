@@ -100,6 +100,9 @@ F = Fonts()
 import pixfont2
 
 
+TRACK = (18, 10, 23, 150)
+
+
 def styled(mask, col, shadow=(18, 10, 23, 150)):
     h, wd = mask.shape
     img = np.zeros((h + 1, wd + 1, 4), np.uint8)
@@ -135,35 +138,88 @@ ult_cells = []
 for r in ult_rows:
     b = badges[r[0]]
     ult_cells.append([b["ready"], b["active"]] + [fill_level(b["ready"], b["cooldown"], k, 8) for k in range(8)])
-SK = F.sheet("hud", "skills", sk_cells, 20, 10)
-UL = F.sheet("hud", "ults", ult_cells, 20, 10)
+# --- OW風の下段レイアウト。top = 画面下端から何pxの所にグリフの上端を置くか。
+# アクションバーの文字の上端が画面下から72pxにある前提で ascent = top - 65。
+# 実機でずれていたら BOTTOM_FIX を足し引きすれば下段全体が上下する。
+BOTTOM_FIX = 0
+
+
+def asc(top):
+    return top - 65 + BOTTOM_FIX
+
+
+SK = F.sheet("hud", "skills", sk_cells, 20, asc(23))
+UL = F.sheet("hud", "ults", ult_cells, 40, asc(66))
 SK_IN = F.alias("ui", "skills", SK, 9, 8)
 UL_IN = F.alias("ui", "ults", UL, 9, 8)
 
 # --- digits (outlined) for overlays and counters
 dig_cells = [[styled(pixfont2.mask(c), PAPER) for c in "0123456789./x:"]]
-NUM_HUD = F.sheet("hud", "digits", dig_cells, 10, 5)       # centred on a badge
+NUM_HUD = F.sheet("hud", "digits", dig_cells, 10, asc(18))       # centred on a skill badge / ammo
 NUM_TOP = F.alias("top", "digits", NUM_HUD, 10, 9)          # on the score line
 NUM_UI = F.alias("ui", "digits", NUM_HUD, 10, 8)
 dig_y = [[styled(pixfont2.mask(c), YELLOW) for c in "0123456789./x:"]]
-NUM_HUD_Y = F.sheet("hud", "digits_y", dig_y, 10, 5)
+NUM_HUD_Y = F.sheet("hud", "digits_y", dig_y, 10, asc(51))         # on the ult (light shots left)
 dig_r = [[styled(pixfont2.mask(c), "#e2595e") for c in "0123456789./x:"]]
-NUM_HUD_R = F.sheet("hud", "digits_r", dig_r, 10, 5)
+NUM_HUD_R = F.sheet("hud", "digits_r", dig_r, 10, asc(18))       # ammo = 0
+NUM_ULT = F.alias("hud", "digits", NUM_HUD, 10, asc(78))          # ult % above the diamond
+NUM_HP = F.alias("hud", "digits", NUM_HUD, 10, asc(30))           # health number
+NUM_HP_R = F.alias("hud", "digits_r", NUM_HUD_R, 10, asc(30))
 
 # --- arrow count icon (12x12) and bow lock mark
 am = raster(arrow((22, 2), -45, 28, head=9, shaft=2.4), 9)
-ARROW_ICON = F.sheet("hud", "arrow_icon", [[styled(am, PAPER)]], 10, 5)
+ARROW_ICON = F.sheet("hud", "arrow_icon", [[styled(am, PAPER)]], 10, asc(18))
 lock = raster(U(arrow((21.5, 2.5), -45, 26, head=8, shaft=3.4)), 10)
 xm = np.zeros((10, 10), bool)
 for i in range(10):
     xm[i, i] = xm[i, 9 - i] = True
     if i < 9:
         xm[i, i + 1] = xm[i, 8 - i] = True
-LOCK = F.sheet("hud", "lock", [[styled(xm, "#e2595e")]], 11, 5)
+LOCK = F.sheet("hud", "lock", [[styled(xm, "#e2595e")]], 11, asc(18))
+
+# key tags (slanted, dark body, paper letter)
+def key_tag(ch):
+    m = pixfont2.mini(ch)
+    img = np.zeros((7, 11, 4), np.uint8)
+    for r in range(7):
+        off = (6 - r) // 3
+        for x in range(off, off + 9):
+            img[r, x] = (18, 10, 23, 200)
+    ys, xs = np.where(m)
+    for y, x in zip(ys, xs):
+        img[y + 1, x + 3] = hexrgb(PAPER)
+    return Image.fromarray(img, "RGBA")
+
+
+KEY = F.sheet("hud", "keys", [[key_tag(c) for c in "LQF"]], 7, asc(32))
+KEY_ULT = F.alias("hud", "keys", KEY, 7, asc(49))
+PCT = F.sheet("hud", "pct", [[styled(pixfont2.mini("%"), PAPER)]], 6, asc(76))
+
+# health: 10 slanted segments, each = 2 HP (half filled for odd values)
+def hp_bar(v, low):
+    col = hexrgb("#e2595e") if low else hexrgb(PAPER)
+    img = np.zeros((6, 10 * 9 + 3, 4), np.uint8)
+    for seg in range(10):
+        fill = max(0, min(2, v - seg * 2))
+        for r in range(5):
+            off = seg * 9 + (4 - r) // 2
+            for x in range(7):
+                on = fill == 2 or (fill == 1 and x < 3)
+                img[r, off + x] = col if on else TRACK
+        # soft shadow under the segment
+        for x in range(7):
+            if img[5, seg * 9 + x, 3] == 0:
+                img[5, seg * 9 + x] = (18, 10, 23, 110)
+    return Image.fromarray(img, "RGBA")
+
+
+HP = F.sheet("hud", "hp", [[hp_bar(v, False)] for v in range(21)], 6, asc(14))
+HP_LOW = F.sheet("hud", "hp_low", [[hp_bar(v, True)] for v in range(21)], 6, asc(14))
 
 # --- cards
 card_imgs = {a[0]: card(a[0], a[1], a[3]) for a in ARCANA}
 CARD_UI = F.sheet("ui", "cards", [[card_imgs[a[0]] for a in ARCANA]], 16, 12)
+CARD_HUD = F.alias("hud", "cards", CARD_UI, 20, asc(26))
 CARD_BIG = F.alias("ui", "cards", CARD_UI, 40, 32)
 
 # --- top HUD: panel, score bars, point badges, capture bars
@@ -171,7 +227,7 @@ panel = Image.new("RGBA", (232, 13), hexrgb(VOID, 170))
 PANEL = F.sheet("top", "panel", [[panel]], 13, 9)
 
 BW, BH = 84, 5
-TRACK = (18, 10, 23, 150)
+
 
 
 def score_bar(team, lvl, levels=40):
@@ -339,6 +395,15 @@ w(f"assets/{NS}/items/bow.json", json.loads(s))
 clear = Image.new("RGBA", (182, 5), (0, 0, 0, 0))
 w("assets/minecraft/textures/gui/sprites/boss_bar/white_background.png", clear)
 w("assets/minecraft/textures/gui/sprites/boss_bar/white_progress.png", clear)
+HEARTS = ["container", "container_blinking", "container_hardcore", "container_hardcore_blinking"]
+for kind in ("", "absorbing_", "frozen_", "poisoned_", "withered_", "hardcore_", "absorbing_hardcore_", "frozen_hardcore_", "poisoned_hardcore_", "withered_hardcore_", "vehicle_"):
+    for part in ("full", "half"):
+        HEARTS += [kind + part, kind + part + "_blinking"]
+HEARTS += ["vehicle_container"]
+for hname in HEARTS:
+    w(f"assets/minecraft/textures/gui/sprites/hud/heart/{hname}.png", Image.new("RGBA", (9, 9), (0, 0, 0, 0)))
+for f in ("experience_bar_background", "experience_bar_progress"):
+    w(f"assets/minecraft/textures/gui/sprites/hud/{f}.png", Image.new("RGBA", (182, 5), (0, 0, 0, 0)))
 for f in ("food_empty", "food_full", "food_half", "food_empty_hunger", "food_full_hunger", "food_half_hunger"):
     w(f"assets/minecraft/textures/gui/sprites/hud/{f}.png", Image.new("RGBA", (9, 9), (0, 0, 0, 0)))
 
@@ -489,6 +554,14 @@ L.append("    /** digits 0-9 then . / x */\n")
 for n, v in (("NUM_HUD", NUM_HUD[0]), ("NUM_HUD_Y", NUM_HUD_Y[0]), ("NUM_HUD_R", NUM_HUD_R[0]), ("NUM_TOP", NUM_TOP[0]), ("NUM_UI", NUM_UI[0])):
     L.append(f"    public static final String {n} = {jstr(v)};\n")
 L.append(f"    public static final String ARROW = {jstr(ARROW_ICON[0])};\n")
+for n, v in (("NUM_ULT", NUM_ULT[0]), ("NUM_HP", NUM_HP[0]), ("NUM_HP_R", NUM_HP_R[0])):
+    L.append(f"    public static final String {n} = {jstr(v)};\n")
+L.append(f"    /** L, Q, F */\n    public static final String KEY = {jstr(KEY[0])};\n")
+L.append(f"    public static final String KEY_ULT = {jstr(KEY_ULT[0])};\n")
+L.append(f"    public static final String PCT = {jstr(PCT[0])};\n")
+L.append(f"    public static final String HP = {jstr(''.join(HP))};\n")
+L.append(f"    public static final String HP_LOW = {jstr(''.join(HP_LOW))};\n")
+L.append(jmap("CARD_HUD", [(a[0], jstr(CARD_HUD[0][i])) for i, a in enumerate(ARCANA)]))
 L.append(f"    public static final String LOCK = {jstr(LOCK[0])};\n")
 L.append(f"    public static final String PANEL = {jstr(PANEL[0])};\n")
 L.append(f"    public static final String BAR_RED = {jstr(''.join(r for r in BAR_R))};\n")

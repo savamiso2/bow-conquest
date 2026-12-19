@@ -37,3 +37,14 @@ def shear(m, step=4):
 def mask(ch, slant=False):
     m = np.array([[c == "#" for c in r] for r in D[ch]], bool)
     return shear(m) if slant else m
+
+MINI = {
+    "L": ["#...", "#...", "#...", "#...", "####"],
+    "Q": [".##.", "#..#", "#..#", "#.##", ".###"],
+    "F": ["####", "#...", "###.", "#...", "#..."],
+    "%": ["#..#", "...#", "..#.", ".#..", "#..#"],
+}
+
+
+def mini(ch):
+    return np.array([[c == "#" for c in r] for r in MINI[ch]], bool)
