@@ -87,6 +87,105 @@
    "chars": [
     ""
    ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/markers.png",
+   "height": 9,
+   "ascent": 8,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/arrow_icon.png",
+   "height": 9,
+   "ascent": 8,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/feed_panel_1.png",
+   "height": 12,
+   "ascent": 10,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/feed_panel_2.png",
+   "height": 12,
+   "ascent": 10,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/feed_panel_4.png",
+   "height": 12,
+   "ascent": 10,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/feed_panel_8.png",
+   "height": 12,
+   "ascent": 10,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/feed_panel_16.png",
+   "height": 12,
+   "ascent": 10,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/feed_panel_32.png",
+   "height": 12,
+   "ascent": 10,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/feed_panel_64.png",
+   "height": 12,
+   "ascent": 10,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/feed_panel_128.png",
+   "height": 12,
+   "ascent": 10,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/feed_panel_256.png",
+   "height": 12,
+   "ascent": 10,
+   "chars": [
+    ""
+   ]
   }
  ]
 }

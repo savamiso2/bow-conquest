@@ -46,6 +46,7 @@ public final class CharacterMenu {
             Skill s1 = plugin.skills().get(a.skill1), s2 = plugin.skills().get(a.skill2), u = plugin.skills().get(a.ult);
             Component tip = Component.text(a.title() + "（" + a.role.label + "）", a.role.color)
                     .append(Component.newline()).append(Component.text(a.flavor, NamedTextColor.GRAY))
+                    .append(Component.newline()).append(Component.text("特性: " + a.passiveName + " … " + a.passiveText, NamedTextColor.AQUA))
                     .append(Component.newline()).append(art ? plugin.glyphHud().inlineSkill(s1.id) : Component.empty()).append(Component.text("左クリック: " + s1.name + " … " + s1.description, NamedTextColor.WHITE))
                     .append(Component.newline()).append(art ? plugin.glyphHud().inlineSkill(s2.id) : Component.empty()).append(Component.text("Q: " + s2.name + " … " + s2.description, NamedTextColor.WHITE))
                     .append(Component.newline()).append(art ? plugin.glyphHud().inlineSkill(u.id) : Component.empty()).append(Component.text("F: " + u.name + " … " + u.description, NamedTextColor.GOLD))

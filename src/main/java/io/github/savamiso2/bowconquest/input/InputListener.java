@@ -156,6 +156,14 @@ public final class InputListener implements Listener {
         GamePlayer gp = game().get(e.getPlayer());
         if (gp == null || !game().running() || gp.rootedUntil <= game().tick()) return;
         Location from = e.getFrom(), to = e.getTo();
+        if (!Double.isNaN(gp.hangY)) {
+            Location fixed = from.clone();
+            fixed.setYaw(to.getYaw());
+            fixed.setPitch(to.getPitch());
+            fixed.setY(gp.hangY);
+            e.setTo(fixed);
+            return;
+        }
         if (from.getX() != to.getX() || from.getZ() != to.getZ() || to.getY() > from.getY()) {
             Location fixed = from.clone();
             fixed.setYaw(to.getYaw());
@@ -163,6 +171,18 @@ public final class InputListener implements Listener {
             if (to.getY() < from.getY()) fixed.setY(to.getY());
             e.setTo(fixed);
         }
+    }
+
+    /** 二段ジャンプ（飛行の切り替えを横取りする）。 */
+    @EventHandler(priority = EventPriority.LOW)
+    public void onFlight(org.bukkit.event.player.PlayerToggleFlightEvent e) {
+        Player p = e.getPlayer();
+        GamePlayer gp = game().get(p);
+        if (gp == null || !game().inMatch() || p.getGameMode() != GameMode.ADVENTURE) return;
+        e.setCancelled(true);
+        p.setFlying(false);
+        if (game().running()) plugin.passives().doubleJump(gp, p);
+        else p.setAllowFlight(false);
     }
 
     @EventHandler

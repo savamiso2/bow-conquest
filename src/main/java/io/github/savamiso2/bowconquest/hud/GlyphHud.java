@@ -167,7 +167,7 @@ public final class GlyphHud {
         if (s == null) return;
         String set = Glyphs.SKILL.get(s.id);
         if (set == null) return;
-        int left = gp.cooldownUntil[slot] - now;
+        int left = plugin.skillService().cooldownLeft(gp, slot, now);
         String g;
         String over = null;
         if (gp.armed == s && !gp.armedIsUlt) {
@@ -192,9 +192,9 @@ public final class GlyphHud {
         double ratio = gp.ult / plugin.settings().ultNeeded;
         String g;
         String top = null, inside = null;
-        if ((gp.armed != null && gp.armedIsUlt) || gp.lightShots > 0) {
+        boolean on = (gp.armed != null && gp.armedIsUlt) || gp.ultActiveUntil > plugin.game().tick();
+        if (on) {
             g = String.valueOf(set.charAt(1));
-            if (gp.lightShots > 0) inside = digits(String.valueOf(gp.lightShots), Glyphs.NUM_HUD_Y);
         } else if (ratio >= 1) {
             g = String.valueOf(set.charAt(0));
         } else {
@@ -205,7 +205,7 @@ public final class GlyphHud {
         int x = -w / 2;
         // 円ゲージ（シェーダーが描く）: R=253, G=溜まり具合, B=役割
         int fill = (int) Math.round(Math.max(0, Math.min(1, ratio)) * 255);
-        if ((gp.armed != null && gp.armedIsUlt) || gp.lightShots > 0) fill = 255;
+        if (on) fill = 255;
         int rw = width(Glyphs.ULT_RING);
         l.color = (253 << 16) | (fill << 8) | gp.arcana.role.ordinal();
         l.put(x + (w - rw) / 2, Glyphs.ULT_RING);

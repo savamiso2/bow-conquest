@@ -34,6 +34,10 @@ public abstract class Skill {
     public final Material icon;
     /** 使った後に弓を引けない時間（使う瞬間をスキにする）。 */
     public int lockTicks = 10;
+    /** 2以上ならチャージ式（クールダウンごとに1つ戻る）。 */
+    public int maxCharges = 1;
+    /** スキル矢の軌跡を出さない。 */
+    public boolean silentTrail;
 
     protected Skill(BowConquestPlugin plugin, String id, String name, double cooldownSeconds, Kind kind, Material icon, String description) {
         this.plugin = plugin;
@@ -47,6 +51,14 @@ public abstract class Skill {
 
     /** INSTANT の発動。false を返すとクールダウンもウルトも消費しない。 */
     public boolean cast(GamePlayer gp, Player p) {
+        return false;
+    }
+
+    /** ウルト効果中にもう一度Fを押したとき（ultRecastUntil の間だけ呼ばれる）。 */
+    public void recast(GamePlayer gp, Player p) {}
+
+    /** 味方に当たったとき（癒しの矢など）。true なら矢を消して処理済み。 */
+    public boolean onAllyHit(GamePlayer gp, GamePlayer ally, AbstractArrow arrow) {
         return false;
     }
 
@@ -69,6 +81,32 @@ public abstract class Skill {
 
     protected int now() {
         return plugin.game().tick();
+    }
+
+    protected io.github.savamiso2.bowconquest.util.Vfx vfx() {
+        return plugin.vfx();
+    }
+
+    /** このスキルがキャラの何番目の枠か（0=左クリック, 1=Q）。 */
+    protected int slotOf(GamePlayer gp) {
+        return gp.arcana != null && id.equals(gp.arcana.skill1) ? 0 : 1;
+    }
+
+    /** 足止め（鉄の装甲中は効かない）。 */
+    protected boolean root(GamePlayer by, GamePlayer v, int ticks) {
+        if (plugin.passives().unstoppable(v)) return false;
+        v.rootedUntil = Math.max(v.rootedUntil, now() + ticks);
+        v.rootedBy = by.id;
+        return true;
+    }
+
+    /** 動かされる効果が効くか。 */
+    protected boolean movable(GamePlayer v) {
+        return !plugin.passives().unstoppable(v);
+    }
+
+    protected org.bukkit.block.data.BlockData bd(Material m) {
+        return m.createBlockData();
     }
 
     protected List<GamePlayer> enemiesNear(GamePlayer gp, Location at, double r) {

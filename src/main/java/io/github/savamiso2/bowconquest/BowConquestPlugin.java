@@ -9,11 +9,9 @@ import io.github.savamiso2.bowconquest.gui.CharacterMenu;
 import io.github.savamiso2.bowconquest.gui.Items;
 import io.github.savamiso2.bowconquest.input.InputListener;
 import io.github.savamiso2.bowconquest.map.MapGenerator;
-import io.github.savamiso2.bowconquest.skill.ShotSkills;
 import io.github.savamiso2.bowconquest.skill.SkillRegistry;
 import io.github.savamiso2.bowconquest.skill.SkillService;
 import io.github.savamiso2.bowconquest.skill.SkillTicker;
-import io.github.savamiso2.bowconquest.skill.Ultimates;
 import io.github.savamiso2.bowconquest.util.Keys;
 import io.papermc.paper.plugin.lifecycle.event.types.LifecycleEvents;
 import org.bukkit.Bukkit;
@@ -35,6 +33,9 @@ public final class BowConquestPlugin extends JavaPlugin {
     private io.github.savamiso2.bowconquest.hud.GlyphHud glyphHud;
     private io.github.savamiso2.bowconquest.hud.PostFx postFx;
     private io.github.savamiso2.bowconquest.hud.PackServer packServer;
+    private io.github.savamiso2.bowconquest.skill.Passives passives;
+    private io.github.savamiso2.bowconquest.util.Vfx vfx;
+    private io.github.savamiso2.bowconquest.hud.Feed feed;
 
     @Override
     public void onEnable() {
@@ -46,6 +47,9 @@ public final class BowConquestPlugin extends JavaPlugin {
         packServer = new io.github.savamiso2.bowconquest.hud.PackServer(this);
         packServer.start();
         skillTicker = new SkillTicker();
+        vfx = new io.github.savamiso2.bowconquest.util.Vfx(this);
+        passives = new io.github.savamiso2.bowconquest.skill.Passives(this);
+        feed = new io.github.savamiso2.bowconquest.hud.Feed(this);
         gadgets = new GadgetManager(this);
         tempBlocks = new TempBlocks(this);
         skills = new SkillRegistry(this);
@@ -97,6 +101,8 @@ public final class BowConquestPlugin extends JavaPlugin {
     public io.github.savamiso2.bowconquest.hud.GlyphHud glyphHud() { return glyphHud; }
     public io.github.savamiso2.bowconquest.hud.PostFx postFx() { return postFx; }
     public io.github.savamiso2.bowconquest.hud.PackServer packServer() { return packServer; }
-    public Ultimates ultimates() { return skills.ultimates; }
-    public ShotSkills shotSkills() { return skills.shots; }
+    public io.github.savamiso2.bowconquest.skill.Kits kits() { return skills.kits; }
+    public io.github.savamiso2.bowconquest.skill.Passives passives() { return passives; }
+    public io.github.savamiso2.bowconquest.util.Vfx vfx() { return vfx; }
+    public io.github.savamiso2.bowconquest.hud.Feed feed() { return feed; }
 }

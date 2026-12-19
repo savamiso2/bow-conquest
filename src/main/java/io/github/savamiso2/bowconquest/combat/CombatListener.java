@@ -54,18 +54,19 @@ public final class CombatListener implements Listener {
             return;
         }
         if (!(e.getProjectile() instanceof AbstractArrow arrow)) return;
-        if (gp.lightShots > 0) {
-            // 光の三矢：矢の代わりに壁を抜ける光線
-            e.setCancelled(true);
-            plugin.ultimates().fireLight(gp, p, e.getForce());
-            return;
-        }
         plugin.skillService().onShoot(gp, p, arrow, e.getForce());
     }
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onHit(ProjectileHitEvent e) {
-        if (!(e.getEntity() instanceof AbstractArrow arrow)) return;
+        if (!(e.getEntity() instanceof AbstractArrow arrow)) {
+            // 投げて設置するスキル（雪玉の見た目を変えたもの）
+            if (plugin.kits().landed(e.getEntity(), e.getHitBlock(), e.getHitBlockFace())) {
+                e.setCancelled(true);
+                e.getEntity().remove();
+            }
+            return;
+        }
         if (!(arrow.getShooter() instanceof Player shooter)) return;
         GamePlayer sp = game().get(shooter);
         if (sp == null || !game().running()) return;
@@ -78,8 +79,14 @@ public final class CombatListener implements Listener {
         GamePlayer victim = hitEntity instanceof Player hp ? game().get(hp) : null;
         if (victim != null && victim.team == sp.team) {
             e.setCancelled(true);
+            if (s != null && victim != sp && s.onAllyHit(sp, victim, arrow)) {
+                arrow.getPersistentDataContainer().remove(Keys.ARROW_SKILL);
+                arrow.remove();
+            }
             return;
         }
+        Location impactAt = hitEntity != null ? hitEntity.getLocation().add(0, 1, 0) : arrow.getLocation();
+        plugin.passives().onArrowImpact(sp, arrow, impactAt);
         if (s != null) {
             Location at = e.getHitBlock() != null && e.getHitBlockFace() != null
                     ? arrow.getLocation()
@@ -159,8 +166,10 @@ public final class CombatListener implements Listener {
         }
         Vector dir = arrow.getVelocity().setY(0);
         Vector knock = dir.lengthSquared() > 1e-4 ? dir.normalize().multiply(c.hitKnockback).setY(0.15) : null;
+        dmg = plugin.passives().arrowDamage(attacker, victim, arrow, dmg);
         boolean landed = game().damage(victim, attacker, dmg, head ? "ヘッドショット" : "弓", knock);
         if (landed) {
+            plugin.passives().afterArrowHit(attacker, victim, arrow);
             attacker.trackTarget = victim.id;
             attacker.trackUntil = game().tick() + 400;
             if (head) {
@@ -173,9 +182,6 @@ public final class CombatListener implements Listener {
             }
         }
         if (pdc.has(Keys.ARROW_SKILL)) return; // 貫通矢などは onImpact 側で処理済み
-        if (pdc.has(Keys.ARROW_PIERCE)) {
-            plugin.shotSkills().continuePierce(arrow, victim);
-        }
         arrow.remove();
     }
 

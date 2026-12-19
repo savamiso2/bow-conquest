@@ -5,6 +5,9 @@
 // Glyphs drawn in a marker colour are moved / drawn specially:
 //   rgb (254, 1, 1)  left group  -> slide to the left edge of the screen
 //   rgb (254, 1, 2)  right group -> slide to the right edge of the screen
+//   rgb (254, 2, B)  feed group  -> kill / ult log, right edge of the line is drawn at +160 from the
+//                    centre, slid to the top-right corner. B picks the colour: 1 red, 2 blue,
+//                    3 paper, 4 keep the texture colour (icons, backdrop)
 //   rgb (253, G, B)  ult ring    -> procedural ring gauge, G = fill 0..255, B = role index
 // Everything else renders exactly like vanilla.
 
@@ -50,6 +53,12 @@ void main() {
         if (c.b == 1) pos.x += min(0.0, 222.0 - hw);   // left group: leftmost glyph lands 14px from the edge
         else          pos.x += max(0.0, hw - 214.0);   // right group: rightmost glyph lands 14px from the edge
         col = vec4(1.0, 1.0, 1.0, Color.a);
+    } else if (c.r == 254 && c.g == 2 && c.b >= 1 && c.b <= 4) {
+        pos.x += max(0.0, hw - 166.0);
+        if (c.b == 1)      col = vec4(0.886, 0.349, 0.369, Color.a);
+        else if (c.b == 2) col = vec4(0.310, 0.608, 0.910, Color.a);
+        else if (c.b == 3) col = vec4(1.0, 0.910, 0.784, Color.a);
+        else               col = vec4(1.0, 1.0, 1.0, Color.a);
     } else if (c.r == 253) {
         bcMarker = vec4(1.0, float(c.g) / 255.0, float(c.b), 0.0);
         col = vec4(1.0, 1.0, 1.0, Color.a);

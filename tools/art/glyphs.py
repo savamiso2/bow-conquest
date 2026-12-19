@@ -371,3 +371,122 @@ def _():
 @reg("maelstrom")
 def _():
     return U(arc(C, 11.2, 0, 240, 2.6), arc(C, 7.4, 120, 360, 2.4), disc(C, 2.4))
+
+
+# ---------------- v2 (2026-12) new glyphs ----------------
+
+@reg("iron_hide")
+def _():
+    # chest plate: shoulders + body with a centre seam
+    body = Polygon([(4.0, 4.0), (9.0, 4.0), (12, 7.0), (15.0, 4.0), (20.0, 4.0), (21.5, 9.5), (18.0, 11.0), (18.0, 21.5), (6.0, 21.5), (6.0, 11.0), (2.5, 9.5)])
+    return body.difference(box(11.1, 9.5, 12.9, 22))
+
+
+@reg("blood_pact")
+def _():
+    d = drop((12, 14.5), 7.2)
+    return d.difference(plus((12, 15.0), 3.6, 2.2).buffer(0.01))
+
+
+@reg("hell_pact")
+def _():
+    a = ring((8.0, 12), 6.0, 2.6)
+    b = ring((16.0, 12), 6.0, 2.6)
+    b = ko(b, a)
+    # re-cut so the links interlock (upper crossing goes to a)
+    return U(a.difference(disc((12, 7.6), 1.6).buffer(GAP)), b)
+
+
+@reg("collapse")
+def _():
+    ground = wall((12, 20.8), 20, 3.6, 1.2)
+    return U(ground, chevron((12, 9.0), 7.0, 90, 3.2), chevron((12, 15.2), 7.0, 90, 3.2))
+
+
+@reg("phase")
+def _():
+    m = me((15.5, 13.0), 15)
+    ghost = me((6.5, 13.0), 15).difference(U(*[box(0, y, 24, y + 1.8) for y in (8.0, 13.0, 18.0)]))
+    return U(ko(ghost, m), m, arc((11, 12), 11.0, 200, 250, 2.4))
+
+
+@reg("star_mark")
+def _():
+    s = star(C, 11.5, 4.8, 5)
+    return s.difference(disc((12, 12.8), 2.2).buffer(GAP))
+
+
+@reg("hunter_mark")
+def _():
+    t = ring(C, 10.0, 2.6)
+    x = U(bar((7.0, 7.0), (17.0, 17.0), 3.0), bar((17.0, 7.0), (7.0, 17.0), 3.0))
+    return U(t, x)
+
+
+@reg("new_moon")
+def _():
+    return disc(C, 10.5).difference(disc((16.5, 9.0), 9.0))
+
+
+@reg("fortune_arrow")
+def _():
+    def card(deg):
+        return rot(wall((12, 12.5), 8.5, 13.5, 1.4), deg, origin=(12, 22))
+    a = card(-30)
+    b = card(30)
+    c = card(0)
+    return U(ko(a, c), ko(b, c), c.difference(disc((12, 11.5), 2.0)))
+
+
+@reg("time_stop")
+def _():
+    top = Polygon([(4.5, 2.5), (19.5, 2.5), (13.4, 11.2), (10.6, 11.2)])
+    bot = Polygon([(10.6, 12.8), (13.4, 12.8), (19.5, 21.5), (4.5, 21.5)])
+    caps = U(box(3.0, 1.0, 21.0, 3.4), box(3.0, 20.6, 21.0, 23.0))
+    return U(top, bot, caps)
+
+
+@reg("scales")
+def _():
+    beam = box(3.0, 5.0, 21.0, 7.4)
+    post = box(10.7, 5.0, 13.3, 20.0)
+    base = box(6.5, 19.0, 17.5, 21.6)
+    pan_l = arc((6.0, 11.5), 4.6, 0, 180, 2.4)
+    pan_r = arc((18.0, 11.5), 4.6, 0, 180, 2.4)
+    return U(beam, post, base, pan_l, pan_r)
+
+
+@reg("tonic")
+def _():
+    neck = box(10.0, 2.5, 14.0, 9.0)
+    flask = disc((12, 15.0), 7.0)
+    return U(neck, flask).difference(box(6, 13.0, 18, 14.6))
+
+
+@reg("sunspot")
+def _():
+    g = disc(C, 5.0)
+    for k in range(8):
+        a = k * 45
+        g = U(g, rot(box(10.9, 0.8, 13.1, 4.6), a))
+    return g
+
+
+@reg("rewind")
+def _():
+    # rewind button: two fat chevrons pointing back + a ring
+    return U(ring(C, 11.0, 2.4), chevron((6.6, 12), 5.0, 180, 3.2), chevron((12.8, 12), 5.0, 180, 3.2))
+
+
+ALIAS = {
+    "lunge": "step", "triumph": "all_out_charge", "chain_arrow": "pull_arrow", "bounce_flash": "flash_arrow",
+    "judgement": "thunder_arrow", "hookshot": "grapple_arrow", "lantern_trap": "watchstone", "lone_shot": "sniper_stance",
+    "phantom": "decoy", "kaleidoscope": "clairvoyance", "star_leap": "jump_pad", "meteor_shower": "arrow_rain",
+    "sonar_arrow": "seeker_arrow", "scan_eye": "hawk_eye", "beast_hunt": "track", "shadow_walk": "sprint",
+    "gust": "listen", "departure_wind": "tailwind", "royal_shield": "shield_wall", "edict_stake": "guard_ring",
+    "royal_castle": "iron_fortress", "hang_trap": "snare", "verdict_arrow": "knockback_arrow", "sanctuary": "lockdown",
+    "heal_arrow": "first_aid", "revive": "full_resupply", "march_banner": "war_banner", "scorching": "blast_arrow",
+    "fate_wheel": "maelstrom",
+}
+for _new, _old in ALIAS.items():
+    G[_new] = G[_old]

@@ -85,10 +85,10 @@ public final class Items {
             if (i < 2) {
                 Skill s = plugin.skills().get(i == 0 ? gp.arcana.skill1 : gp.arcana.skill2);
                 active = s != null && gp.armed == s && !gp.armedIsUlt;
-                int left = gp.cooldownUntil[i] - now;
+                int left = plugin.skillService().cooldownLeft(gp, i, now);
                 state = active ? "on" : left > 0 ? "cd" + gp.cooldownUntil[i] : "ready";
             } else {
-                active = (gp.armed != null && gp.armedIsUlt) || gp.lightShots > 0;
+                active = (gp.armed != null && gp.armedIsUlt) || gp.ultActiveUntil > now;
                 value = (float) Math.min(1.0, gp.ult / plugin.settings().ultNeeded);
                 int step = value >= 1f ? 8 : (int) Math.floor(value * 8);
                 state = active ? "on" : "f" + step;

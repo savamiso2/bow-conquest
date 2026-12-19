@@ -401,15 +401,14 @@ public final class GameManager {
                     p.sendActionBar(Component.text("敵陣の中にいる！", NamedTextColor.RED));
                 }
             }
-            if (gp.sniperUntil > 0 && tick >= gp.sniperUntil) {
-                gp.sniperUntil = 0;
-                p.removePotionEffect(PotionEffectType.SLOWNESS);
-            }
-            if (gp.lightShots > 0 && tick >= gp.lightUntil) gp.lightShots = 0;
+            if (gp.sniperUntil > 0 && tick >= gp.sniperUntil) gp.sniperUntil = 0;
+            plugin.passives().tickPlayer(gp, p, tick);
         }
         plugin.gadgets().tick();
         plugin.tempBlocks().tick();
         plugin.skillTicker().tick();
+        plugin.vfx().tick();
+        plugin.feed().tick();
         if (second) {
             timeLeft--;
             for (CapturePoint cp : points) {
@@ -438,7 +437,7 @@ public final class GameManager {
                 Player p = gp.player();
                 if (p == null || !cp.contains(p.getLocation())) continue;
                 inside.add(gp);
-                double power = 1 + (gp.rallyUntil > tick ? 1 : 0);
+                double power = 1;
                 if (plugin.gadgets().bannerBoost(gp)) power *= 2;
                 if (gp.team == Team.RED) { red++; redPower += power; } else { blue++; bluePower += power; }
             }
@@ -515,7 +514,8 @@ public final class GameManager {
 
     public void heal(GamePlayer gp, double amount) {
         Player p = gp.player();
-        if (p == null || !gp.alive()) return;
+        if (p == null || !gp.alive() || amount <= 0) return;
+        if (gp.antiHealUntil > tick) return;
         p.setHealth(Math.min(maxHealth(p), p.getHealth() + amount));
     }
 
@@ -534,6 +534,23 @@ public final class GameManager {
         Player p = victim.player();
         if (p == null) return false;
         if (victim.damageReductionUntil > tick) amount *= (1 - victim.damageReduction);
+        amount = plugin.passives().incoming(victim, attacker, amount);
+        if (amount <= 0) return false;
+        if (victim.shield > 0 && victim.shieldUntil > tick) {
+            double absorbed = Math.min(victim.shield, amount);
+            victim.shield -= absorbed;
+            amount -= absorbed;
+            Fx.sound(p.getLocation(), Sound.ITEM_SHIELD_BLOCK, 0.8f, 1.4f);
+            if (amount <= 0.001) {
+                if (attacker != null && attacker != victim) {
+                    victim.lastAttacker = attacker.id;
+                    victim.lastAttackedTick = tick;
+                    addUlt(attacker, absorbed * cfg().ultPerDamage);
+                }
+                marker(attacker, victim, 0);
+                return true;
+            }
+        }
         if (attacker != null && attacker != victim) {
             victim.lastAttacker = attacker.id;
             victim.lastAttackedTick = tick;
@@ -569,6 +586,8 @@ public final class GameManager {
         if (p == null || !victim.alive()) return;
         victim.state = GamePlayer.State.DEAD;
         victim.deaths++;
+        victim.deathLoc = p.getLocation();
+        victim.deathTick = tick;
         victim.resetLife();
         int wait = respawnSeconds;
         int mine = team(victim.team).size(), theirs = team(victim.team.other()).size();
@@ -585,6 +604,7 @@ public final class GameManager {
         Component feed;
         if (killer != null) {
             killer.kills++;
+            plugin.passives().onKill(killer);
             Player kp = killer.player();
             if (kp != null) {
                 Fx.sound(kp, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1, 0.8f);
@@ -595,7 +615,8 @@ public final class GameManager {
         } else {
             feed = Component.text(p.getName(), victim.team.text).append(Component.text(" が倒れた（" + cause + "）", NamedTextColor.GRAY));
         }
-        for (Player a : audience()) a.sendMessage(feed);
+        if (!cfg().modelsEnabled) for (Player a : audience()) a.sendMessage(feed); // パックがあれば右上のキルログに出る
+        plugin.feed().kill(killer, victim, cause);
         p.showTitle(Title.title(Component.text("倒された", NamedTextColor.RED),
                 Component.text(wait + "秒後に復活", NamedTextColor.GRAY), times(0, 40, 10)));
         sendRespawnOptions(victim);
@@ -632,10 +653,15 @@ public final class GameManager {
     }
 
     public void respawn(GamePlayer gp) {
+        respawn(gp, null);
+    }
+
+    /** at を渡すとその場所で復活（節制の蘇生）。 */
+    public void respawn(GamePlayer gp, Location at) {
         Player p = gp.player();
         if (p == null) return;
         if (gp.arcana == null) gp.arcana = randomFree(gp.team);
-        Location loc = spawnLocation(gp.team, gp.spawnChoice);
+        Location loc = at != null ? at : spawnLocation(gp.team, gp.spawnChoice);
         gp.state = GamePlayer.State.ALIVE;
         gp.resetLife();
         gp.invulnUntil = tick + cfg().spawnInvulnTicks;
@@ -754,6 +780,7 @@ public final class GameManager {
     public void reveal(GamePlayer target, int ticks, String by) {
         Player p = target.player();
         if (p == null || !target.alive()) return;
+        if (plugin.passives().hidden(target)) return;
         p.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, ticks, 0, false, false, true));
         p.sendActionBar(Component.text("⚠ 位置がバレた（" + by + "）", NamedTextColor.RED));
         Fx.sound(p, Sound.BLOCK_NOTE_BLOCK_PLING, 0.7f, 0.5f);
@@ -798,6 +825,8 @@ public final class GameManager {
         plugin.gadgets().clear();
         plugin.tempBlocks().restoreAll();
         plugin.skillTicker().clear();
+        plugin.vfx().clear();
+        plugin.feed().clear();
     }
 
     public void stop(CommandSender by) {
@@ -809,6 +838,8 @@ public final class GameManager {
         plugin.gadgets().clear();
         plugin.tempBlocks().restoreAll();
         plugin.skillTicker().clear();
+        plugin.vfx().clear();
+        plugin.feed().clear();
         removeStrayArrows();
         Location lobby = plugin.lobby();
         for (Player p : audience()) {

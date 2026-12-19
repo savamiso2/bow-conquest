@@ -49,7 +49,8 @@ public final class HudManager {
             st.setOption(org.bukkit.scoreboard.Team.Option.COLLISION_RULE, org.bukkit.scoreboard.Team.OptionStatus.FOR_OWN_TEAM);
         }
         side = board.registerNewObjective("bowconquest", Criteria.DUMMY, Component.text("弓 拠点占領戦", NamedTextColor.GOLD));
-        side.setDisplaySlot(DisplaySlot.SIDEBAR);
+        // リソースパックのHUDがあるときはサイドバーを出さない（ご主人の希望）
+        if (!plugin.settings().modelsEnabled) side.setDisplaySlot(DisplaySlot.SIDEBAR);
         side.numberFormat(NumberFormat.blank());
         entries.clear();
         redBar = BossBar.bossBar(Component.text("赤"), 0, BossBar.Color.RED, BossBar.Overlay.NOTCHED_10);
@@ -69,6 +70,7 @@ public final class HudManager {
         if (team != null) board.getTeam(team.name().toLowerCase()).addEntry(p.getName());
         if (glyphs()) {
             p.showBossBar(topBar);
+            plugin.feed().attach(p);
         } else {
             p.showBossBar(redBar);
             p.showBossBar(blueBar);
@@ -79,6 +81,7 @@ public final class HudManager {
         if (redBar != null) p.hideBossBar(redBar);
         if (blueBar != null) p.hideBossBar(blueBar);
         if (topBar != null) p.hideBossBar(topBar);
+        plugin.feed().detach(p);
         p.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard());
     }
 
@@ -189,8 +192,8 @@ public final class HudManager {
             Skill u = plugin.skills().get(gp.arcana.ult);
             if (gp.armed != null && gp.armedIsUlt) {
                 b.append(Component.text("[F] " + u.name + " 装填中", NamedTextColor.GOLD));
-            } else if (gp.lightShots > 0) {
-                b.append(Component.text("[F] 光の矢 残り" + gp.lightShots, NamedTextColor.GOLD));
+            } else if (gp.ultActiveUntil > now) {
+                b.append(Component.text("[F] " + u.name + " 発動中", NamedTextColor.GOLD));
             } else if (ratio >= 1) {
                 b.append(Component.text("[F] " + u.name + " 準備完了", NamedTextColor.GOLD));
             } else {
@@ -204,7 +207,7 @@ public final class HudManager {
     private Component slot(GamePlayer gp, int i, String key, Skill s, int now) {
         if (s == null) return Component.empty();
         if (gp.armed == s && !gp.armedIsUlt) return Component.text("[" + key + "] " + s.name + " 装填中", NamedTextColor.AQUA);
-        int left = gp.cooldownUntil[i] - now;
+        int left = plugin.skillService().cooldownLeft(gp, i, now);
         if (left > 0) return Component.text("[" + key + "] " + s.name + " " + String.format("%.1f", left / 20.0), NamedTextColor.GRAY);
         return Component.text("[" + key + "] " + s.name + " ✔", NamedTextColor.GREEN);
     }

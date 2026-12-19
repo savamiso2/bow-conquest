@@ -8,17 +8,10 @@ import java.util.Map;
 
 public final class SkillRegistry {
     private final Map<String, Skill> skills = new LinkedHashMap<>();
-    public final ShotSkills shots;
-    public final Ultimates ultimates;
+    public final Kits kits;
 
     public SkillRegistry(BowConquestPlugin plugin) {
-        MovementSkills.register(this, plugin);
-        IntelSkills.register(this, plugin);
-        TerrainSkills.register(this, plugin);
-        DisruptSkills.register(this, plugin);
-        SupportSkills.register(this, plugin);
-        shots = new ShotSkills(this, plugin);
-        ultimates = new Ultimates(this, plugin);
+        kits = new Kits(this, plugin);
     }
 
     void add(Skill s) {

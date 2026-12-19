@@ -9,36 +9,36 @@ import java.util.Locale;
  * スキルIDは skill/SkillRegistry に登録されたもの。
  */
 public enum Arcana {
-    CHARIOT("VII", "戦車", Role.ASSAULT, "step", "smoke_arrow", "all_out_charge", Material.MINECART,
-            "前進と勝利。煙に紛れて拠点へ一番乗りする先陣"),
-    DEVIL("XV", "悪魔", Role.ASSAULT, "grapple_arrow", "pull_arrow", "blast_arrow", Material.IRON_CHAIN,
-            "束縛。敵を遮蔽から引きずり出す"),
-    TOWER("XVI", "塔", Role.ASSAULT, "sprint", "flash_arrow", "thunder_arrow", Material.LIGHTNING_ROD,
-            "塔を打つ落雷。閃光で目を潰して走り込む"),
-    HERMIT("IX", "隠者", Role.SNIPER, "silent_arrow", "scaffold_arrow", "sniper_stance", Material.LANTERN,
-            "孤独と静けさ。音もなく撃つ遠距離の専門家"),
-    MAGICIAN("I", "魔術師", Role.SNIPER, "pierce_arrow", "decoy", "triple_light", Material.BLAZE_ROD,
-            "技と幻術。囮で気を引き、壁越しに射抜く"),
-    STAR("XVII", "星", Role.SNIPER, "glide", "jump_pad", "arrow_rain", Material.NETHER_STAR,
-            "降り注ぐ星。空から撃ち下ろす"),
-    HIGH_PRIESTESS("II", "女教皇", Role.RECON, "seeker_arrow", "tripwire", "hawk_eye", Material.ENDER_EYE,
-            "隠された知識。敵の居場所を味方に伝える"),
-    MOON("XVIII", "月", Role.RECON, "track", "vine_curtain", "clairvoyance", Material.SPIDER_EYE,
-            "影と不安。一度当てた相手を逃さない"),
-    FOOL("0", "愚者", Role.RECON, "listen", "hawk_release", "tailwind", Material.FEATHER,
-            "風まかせの旅人。風を読み、味方の矢を運ぶ"),
-    EMPEROR("IV", "皇帝", Role.DEFENSE, "shield_wall", "guard_ring", "iron_fortress", Material.SHIELD,
-            "安定と支配。拠点に居座る壁役"),
-    HANGED_MAN("XII", "吊るされた男", Role.DEFENSE, "snare", "ice_wall", "frost_field", Material.COBWEB,
-            "吊るされた男、停止。敵の足を止める"),
-    JUSTICE("XI", "正義", Role.DEFENSE, "watchstone", "capture_jammer", "lockdown", Material.LODESTONE,
-            "裁きと均衡。拠点を取らせない番人"),
-    TEMPERANCE("XIV", "節制", Role.SUPPORT, "first_aid", "supply_box", "full_resupply", Material.HONEY_BOTTLE,
-            "癒しと分配。矢と体力で前線を支える"),
-    SUN("XIX", "太陽", Role.SUPPORT, "rally", "forward_flag", "war_banner", Material.SUNFLOWER,
-            "活力と勝利。味方を鼓舞して拠点を取る"),
-    WHEEL_OF_FORTUNE("X", "運命の輪", Role.SUPPORT, "knockback_arrow", "gravity_orb", "maelstrom", Material.CLOCK,
-            "回る運命の輪。敵を動かして味方に撃たせる");
+    CHARIOT("VII", "戦車", Role.ASSAULT, "lunge", "iron_hide", "triumph", Material.MINECART,
+            "突っ込んで崩す", "轍", "2秒以上走り続けると、次の1発がフルチャージ扱いになる"),
+    DEVIL("XV", "悪魔", Role.ASSAULT, "chain_arrow", "blood_pact", "hell_pact", Material.IRON_CHAIN,
+            "捕まえて逃がさない", "渇き", "体力が半分以下の敵に当てると1回復"),
+    TOWER("XVI", "塔", Role.ASSAULT, "bounce_flash", "collapse", "judgement", Material.LIGHTNING_ROD,
+            "崩して落とす", "避雷針", "高いところから撃った矢はダメージ+1"),
+    HERMIT("IX", "隠者", Role.SNIPER, "hookshot", "lantern_trap", "lone_shot", Material.LANTERN,
+            "見つからずに撃つ", "静寂", "1.5秒しゃがむと、索敵系スキルに映らなくなる"),
+    MAGICIAN("I", "魔術師", Role.SNIPER, "phantom", "phase", "kaleidoscope", Material.BLAZE_ROD,
+            "だまして射抜く", "手品", "スキルを使った直後の1発は矢を消費しない"),
+    STAR("XVII", "星", Role.SNIPER, "star_leap", "star_mark", "meteor_shower", Material.NETHER_STAR,
+            "空から降らせる", "星屑", "空中にいる間、矢が少し速く飛ぶ"),
+    HIGH_PRIESTESS("II", "女教皇", Role.RECON, "sonar_arrow", "scan_eye", "beast_hunt", Material.ENDER_EYE,
+            "見抜いて伝える", "予知", "自分を撃った敵は2秒光る"),
+    MOON("XVIII", "月", Role.RECON, "hunter_mark", "shadow_walk", "new_moon", Material.SPIDER_EYE,
+            "闇に紛れて狩る", "獲物", "最後に当てた敵の足跡が見え続ける"),
+    FOOL("0", "愚者", Role.RECON, "gust", "fortune_arrow", "departure_wind", Material.FEATHER,
+            "風まかせでかき回す", "身軽", "空中でもう1回ジャンプできる"),
+    EMPEROR("IV", "皇帝", Role.DEFENSE, "royal_shield", "edict_stake", "royal_castle", Material.SHIELD,
+            "受け止めて返す", "威光", "拠点の中にいると被ダメージ-1"),
+    HANGED_MAN("XII", "吊るされた男", Role.DEFENSE, "hang_trap", "ice_wall", "time_stop", Material.COBWEB,
+            "止めて固める", "逆さの視点", "自分が足止めした敵へのダメージ+1"),
+    JUSTICE("XI", "正義", Role.DEFENSE, "verdict_arrow", "scales", "sanctuary", Material.LODESTONE,
+            "入れ替えて裁く", "均衡", "拠点で人数が負けているとき、被ダメージ-1"),
+    TEMPERANCE("XIV", "節制", Role.SUPPORT, "heal_arrow", "tonic", "revive", Material.HONEY_BOTTLE,
+            "矢で癒やす", "調合", "味方を回復すると自分も1回復"),
+    SUN("XIX", "太陽", Role.SUPPORT, "march_banner", "sunspot", "scorching", Material.SUNFLOWER,
+            "当てて味方を照らす", "日輪", "敵に矢を当てると、周りの味方が1回復する"),
+    WHEEL_OF_FORTUNE("X", "運命の輪", Role.SUPPORT, "gravity_orb", "rewind", "fate_wheel", Material.CLOCK,
+            "巻き戻して動かす", "回転", "ウルトを使うと、スキルのクールダウンがすべて戻る");
 
     public final String numeral;
     public final String displayName;
@@ -46,8 +46,9 @@ public enum Arcana {
     public final String skill1, skill2, ult;
     public final Material icon;
     public final String flavor;
+    public final String passiveName, passiveText;
 
-    Arcana(String numeral, String displayName, Role role, String skill1, String skill2, String ult, Material icon, String flavor) {
+    Arcana(String numeral, String displayName, Role role, String skill1, String skill2, String ult, Material icon, String flavor, String passiveName, String passiveText) {
         this.numeral = numeral;
         this.displayName = displayName;
         this.role = role;
@@ -56,6 +57,8 @@ public enum Arcana {
         this.ult = ult;
         this.icon = icon;
         this.flavor = flavor;
+        this.passiveName = passiveName;
+        this.passiveText = passiveText;
     }
 
     public String id() {

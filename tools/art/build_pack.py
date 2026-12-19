@@ -342,6 +342,14 @@ def marker(kind):
 
 HIT = F.sheet("center", "markers", [[marker("hit"), marker("head"), marker("kill")]], 8, 16)
 
+# --- kill / ult feed (top right, slid by the text shader). Backdrop pieces 1..256 px wide.
+FEED_MARK = F.alias("ui", "markers", HIT, 9, 8)
+FEED_BOW = F.alias("ui", "arrow_icon", ARROW_ICON, 9, 8)
+FEED_PANEL = []
+for k in range(9):
+    pw = 1 << k
+    FEED_PANEL.append(F.sheet("ui", f"feed_panel_{pw}", [[Image.new("RGBA", (pw, 12), (18, 10, 23, 175))]], 12, 10)[0])
+
 # --- negative / positive space
 adv = {}
 for i in range(9):
@@ -565,7 +573,7 @@ for f in ("text.vsh", "text.fsh"):
 
 # ---------------------------------------------------------------- pack.mcmeta
 w("pack.mcmeta", {"pack": {"description": "BowConquest", "min_format": 97, "max_format": 97}})
-icon = badges["pierce_arrow"]["ready"].resize((128, 128), Image.NEAREST)
+icon = badges["chain_arrow"]["ready"].resize((128, 128), Image.NEAREST)
 w("pack.png", icon)
 
 # ---------------------------------------------------------------- Java constants
@@ -616,6 +624,9 @@ L.append("    public static final String[] POINT = {" + ", ".join(jstr(r) for r 
 L.append("    public static final String[] POINT_WORLD = {" + ", ".join(jstr(r) for r in POINT_WORLD) + "};\n")
 L.append(f"    public static final String CAP_RED = {jstr(CAP['red'])};\n")
 L.append(f"    public static final String CAP_BLUE = {jstr(CAP['blue'])};\n")
+L.append(f"    /** feed: hit, headshot, kill markers at text size */\n    public static final String FEED_MARK = {jstr(FEED_MARK[0])};\n")
+L.append(f"    public static final String FEED_BOW = {jstr(FEED_BOW[0])};\n")
+L.append(f"    /** feed backdrop pieces, widths 1,2,4..256 */\n    public static final String FEED_PANEL = {jstr(''.join(FEED_PANEL))};\n")
 L.append(f"    /** hit, headshot, kill */\n    public static final String MARKER = {jstr(HIT[0])};\n")
 L.append("}\n")
 os.makedirs(os.path.dirname(JAVA), exist_ok=True)

@@ -1,25 +1,26 @@
 """Characters, skills and categories (mirror of Arcana.java / skill kinds)."""
 ARCANA = [
     # id, numeral, name, role, s1, s2, ult
-    ("chariot", "VII", "戦車", "ASSAULT", "step", "smoke_arrow", "all_out_charge"),
-    ("devil", "XV", "悪魔", "ASSAULT", "grapple_arrow", "pull_arrow", "blast_arrow"),
-    ("tower", "XVI", "塔", "ASSAULT", "sprint", "flash_arrow", "thunder_arrow"),
-    ("hermit", "IX", "隠者", "SNIPER", "silent_arrow", "scaffold_arrow", "sniper_stance"),
-    ("magician", "I", "魔術師", "SNIPER", "pierce_arrow", "decoy", "triple_light"),
-    ("star", "XVII", "星", "SNIPER", "glide", "jump_pad", "arrow_rain"),
-    ("high_priestess", "II", "女教皇", "RECON", "seeker_arrow", "tripwire", "hawk_eye"),
-    ("moon", "XVIII", "月", "RECON", "track", "vine_curtain", "clairvoyance"),
-    ("fool", "0", "愚者", "RECON", "listen", "hawk_release", "tailwind"),
-    ("emperor", "IV", "皇帝", "DEFENSE", "shield_wall", "guard_ring", "iron_fortress"),
-    ("hanged_man", "XII", "吊るされた男", "DEFENSE", "snare", "ice_wall", "frost_field"),
-    ("justice", "XI", "正義", "DEFENSE", "watchstone", "capture_jammer", "lockdown"),
-    ("temperance", "XIV", "節制", "SUPPORT", "first_aid", "supply_box", "full_resupply"),
-    ("sun", "XIX", "太陽", "SUPPORT", "rally", "forward_flag", "war_banner"),
-    ("wheel_of_fortune", "X", "運命の輪", "SUPPORT", "knockback_arrow", "gravity_orb", "maelstrom"),
+    ("chariot", "VII", "戦車", "ASSAULT", "lunge", "iron_hide", "triumph"),
+    ("devil", "XV", "悪魔", "ASSAULT", "chain_arrow", "blood_pact", "hell_pact"),
+    ("tower", "XVI", "塔", "ASSAULT", "bounce_flash", "collapse", "judgement"),
+    ("hermit", "IX", "隠者", "SNIPER", "hookshot", "lantern_trap", "lone_shot"),
+    ("magician", "I", "魔術師", "SNIPER", "phantom", "phase", "kaleidoscope"),
+    ("star", "XVII", "星", "SNIPER", "star_leap", "star_mark", "meteor_shower"),
+    ("high_priestess", "II", "女教皇", "RECON", "sonar_arrow", "scan_eye", "beast_hunt"),
+    ("moon", "XVIII", "月", "RECON", "hunter_mark", "shadow_walk", "new_moon"),
+    ("fool", "0", "愚者", "RECON", "gust", "fortune_arrow", "departure_wind"),
+    ("emperor", "IV", "皇帝", "DEFENSE", "royal_shield", "edict_stake", "royal_castle"),
+    ("hanged_man", "XII", "吊るされた男", "DEFENSE", "hang_trap", "ice_wall", "time_stop"),
+    ("justice", "XI", "正義", "DEFENSE", "verdict_arrow", "scales", "sanctuary"),
+    ("temperance", "XIV", "節制", "SUPPORT", "heal_arrow", "tonic", "revive"),
+    ("sun", "XIX", "太陽", "SUPPORT", "march_banner", "sunspot", "scorching"),
+    ("wheel_of_fortune", "X", "運命の輪", "SUPPORT", "gravity_orb", "rewind", "fate_wheel"),
 ]
-ARROW = {"knockback_arrow", "flash_arrow", "pull_arrow", "gravity_orb", "seeker_arrow", "grapple_arrow",
-         "pierce_arrow", "silent_arrow", "smoke_arrow", "scaffold_arrow"}
-MOVE = {"step", "sprint", "glide", "jump_pad"}
+# circle = rides on the next arrow, hexagon = movement, rounded square = instant / placed
+ARROW = {"chain_arrow", "bounce_flash", "star_mark", "sonar_arrow", "hunter_mark", "verdict_arrow", "scales",
+         "heal_arrow", "gravity_orb"}
+MOVE = {"lunge", "hookshot", "phase", "star_leap", "shadow_walk", "gust"}
 
 
 def skills():

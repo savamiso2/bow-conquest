@@ -41,6 +41,10 @@ public final class SkillService {
         Skill s = plugin.skills().get(id);
         if (s == null) return;
         if (slot == SLOT_ULT) {
+            if (gp.ultRecastUntil > now) {
+                s.recast(gp, p);
+                return;
+            }
             if (gp.armed == s && gp.armedIsUlt) {
                 disarm(gp, p);
                 return;
@@ -65,6 +69,22 @@ public final class SkillService {
             disarm(gp, p);
             return;
         }
+        if (s.maxCharges > 1) {
+            if (charges(gp, slot, s) <= 0) {
+                p.sendActionBar(Component.text(s.name + " はあと " + String.format("%.1f", (gp.cooldownUntil[slot] - now) / 20.0) + "秒", NamedTextColor.GRAY));
+                return;
+            }
+            if (s.cast(gp, p)) {
+                gp.charges[slot] = charges(gp, slot, s) - 1;
+                if (gp.cooldownUntil[slot] <= now) {
+                    gp.cooldownUntil[slot] = now + s.cooldownTicks;
+                    gp.cooldownTotal[slot] = s.cooldownTicks;
+                }
+                gp.lockUntil = Math.max(gp.lockUntil, now + s.lockTicks);
+                plugin.passives().afterSkill(gp);
+            }
+            return;
+        }
         if (gp.cooldownUntil[slot] > now) {
             p.sendActionBar(Component.text(s.name + " はあと " + String.format("%.1f", (gp.cooldownUntil[slot] - now) / 20.0) + "秒", NamedTextColor.GRAY));
             return;
@@ -74,10 +94,29 @@ public final class SkillService {
             return;
         }
         if (s.cast(gp, p)) {
-            gp.cooldownUntil[slot] = now + s.cooldownTicks;
-            gp.cooldownTotal[slot] = s.cooldownTicks;
+            startCooldown(gp, slot, s.cooldownTicks);
             gp.lockUntil = Math.max(gp.lockUntil, now + s.lockTicks);
+            plugin.passives().afterSkill(gp);
         }
+    }
+
+    public static int charges(GamePlayer gp, int slot, Skill s) {
+        return gp.charges[slot] < 0 ? s.maxCharges : gp.charges[slot];
+    }
+
+    /** スキルのクールダウンを始める（再発動スキルが自分で呼ぶこともある）。 */
+    public void startCooldown(GamePlayer gp, int slot, int ticks) {
+        gp.cooldownUntil[slot] = game().tick() + ticks;
+        gp.cooldownTotal[slot] = ticks;
+    }
+
+    /** HUD用: 使えるまでの残りtick（チャージが残っていれば0）。 */
+    public int cooldownLeft(GamePlayer gp, int slot, int now) {
+        if (gp.arcana != null) {
+            Skill s = plugin.skills().get(slot == 0 ? gp.arcana.skill1 : gp.arcana.skill2);
+            if (s != null && s.maxCharges > 1 && charges(gp, slot, s) > 0) return 0;
+        }
+        return Math.max(0, gp.cooldownUntil[slot] - now);
     }
 
     private void arm(GamePlayer gp, Player p, Skill s, boolean ult, int slot) {
@@ -98,12 +137,14 @@ public final class SkillService {
 
     /** ウルトは必ず予告する（敵にも聞こえる音とメッセージ）。 */
     public void announceUlt(GamePlayer gp, Player p, Skill s) {
+        plugin.feed().ult(gp, s);
+        plugin.passives().onUlt(gp);
         Fx.sound(p.getLocation(), Sound.ENTITY_ILLUSIONER_CAST_SPELL, 2.5f, 0.8f);
         Fx.dust(p.getLocation().add(0, 1.2, 0), gp.team.color, 2f, 30, 0.6);
         for (GamePlayer o : game().players()) {
             Player op = o.player();
             if (op == null) continue;
-            if (o.team == gp.team) op.sendMessage(Component.text("★ " + p.getName() + " が " + s.name + " を使った", gp.team.text));
+            if (o.team == gp.team && !plugin.settings().modelsEnabled) op.sendMessage(Component.text("★ " + p.getName() + " が " + s.name + " を使った", gp.team.text));
             else if (op.getWorld() == p.getWorld() && op.getLocation().distanceSquared(p.getLocation()) < 60 * 60)
                 op.sendActionBar(Component.text("⚠ 敵のウルト: " + s.name, NamedTextColor.RED));
         }
@@ -117,7 +158,7 @@ public final class SkillService {
         pdc.set(Keys.ARROW_FORCE, PersistentDataType.FLOAT, force);
         arrow.setPickupStatus(AbstractArrow.PickupStatus.ALLOWED);
         gp.invulnUntil = 0;
-        if (gp.sniperUntil > now) pdc.set(Keys.ARROW_SNIPER, PersistentDataType.BYTE, (byte) 1);
+        plugin.passives().onShoot(gp, p, arrow, force);
         if (g.tailwind(gp.team)) {
             arrow.setVelocity(arrow.getVelocity().multiply(1.5));
             arrow.setGravity(false);
@@ -139,11 +180,11 @@ public final class SkillService {
             announceUlt(gp, p, s);
             arrow.setGlowing(true);
         } else if (slot >= 0) {
-            gp.cooldownUntil[slot] = now + s.cooldownTicks;
-            gp.cooldownTotal[slot] = s.cooldownTicks;
+            startCooldown(gp, slot, s.cooldownTicks);
+            plugin.passives().afterSkill(gp);
         }
         s.onLaunch(gp, p, arrow);
-        trail(arrow, ult ? gp.team.color : Color.fromRGB(0x9BE7FF), pdc.has(Keys.ARROW_SKILL) && s.id.equals("silent_arrow"));
+        trail(arrow, ult ? gp.team.color : Color.fromRGB(0x9BE7FF), pdc.has(Keys.ARROW_SKILL) && s.silentTrail);
     }
 
     /** スキル矢の軌跡（静音矢は出さない）。 */
