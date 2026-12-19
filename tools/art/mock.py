@@ -71,7 +71,7 @@ paste(arrow_i, x, y0 + 4); x += 13
 for ch in "14":
     paste(digit_img(ch), x, y0 + 6); x += 8
 x += 2
-for b, num in ((b1, None), (b2, "9"), (bu, "65")):
+for b, num in ((b1, None), (b2, "9"), (bu, None)):
     w = paste(b, x, y0, 0.5)
     if num:
         nw = len(num) * 8
