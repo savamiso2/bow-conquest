@@ -298,6 +298,7 @@ public final class GameManager {
             }
             default -> {}
         }
+        if (phase != Phase.IDLE) plugin.postFx().tick(players.values());
     }
 
     private void keepInBase() {
@@ -518,13 +519,23 @@ public final class GameManager {
             GamePlayer killer = attacker;
             if (killer == null && victim.lastAttacker != null && tick - victim.lastAttackedTick < 200) killer = get(victim.lastAttacker);
             kill(victim, killer == victim ? null : killer, cause);
+            marker(attacker, victim, 2);
             return true;
         }
+        marker(attacker, victim, "ヘッドショット".equals(cause) ? 1 : 0);
         p.setHealth(hp);
         p.playHurtAnimation(0);
         Fx.sound(p.getLocation(), Sound.ENTITY_PLAYER_HURT, 0.8f, 1f);
         if (knock != null) p.setVelocity(p.getVelocity().add(knock));
         return true;
+    }
+
+    /** 撃った人の照準に出すヒットマーカー（リソースパックがあるとき）。 */
+    private void marker(GamePlayer attacker, GamePlayer victim, int kind) {
+        if (!cfg().modelsEnabled || attacker == null || attacker == victim) return;
+        Player ap = attacker.player();
+        if (ap == null) return;
+        ap.showTitle(Title.title(Component.empty(), plugin.glyphHud().marker(kind), times(0, kind == 2 ? 8 : 4, 4)));
     }
 
     public void kill(GamePlayer victim, GamePlayer killer, String cause) {
@@ -776,6 +787,7 @@ public final class GameManager {
         Location lobby = plugin.lobby();
         for (Player p : audience()) {
             hud.detach(p);
+            plugin.postFx().clear(p);
             for (PotionEffect e : p.getActivePotionEffects()) p.removePotionEffect(e.getType());
             p.getInventory().clear();
             AttributeInstance a = p.getAttribute(Attribute.MAX_HEALTH);

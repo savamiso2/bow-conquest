@@ -1,0 +1,151 @@
+{
+ "providers": [
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/digits.png",
+   "height": 9,
+   "ascent": 8,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/panel.png",
+   "height": 13,
+   "ascent": 9,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/bar_red.png",
+   "height": 7,
+   "ascent": 7,
+   "chars": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/bar_blue.png",
+   "height": 7,
+   "ascent": 7,
+   "chars": [
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/points.png",
+   "height": 16,
+   "ascent": -6,
+   "chars": [
+    "",
+    "",
+    "",
+    "",
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/cap_red.png",
+   "height": 4,
+   "ascent": -24,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/cap_blue.png",
+   "height": 4,
+   "ascent": -24,
+   "chars": [
+    ""
+   ]
+  }
+ ]
+}

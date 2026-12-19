@@ -1,0 +1,6 @@
+{
+ "parent": "minecraft:item/generated",
+ "textures": {
+  "layer0": "bowconquest:item/skill/supply_box_on"
+ }
+}

@@ -90,9 +90,25 @@ map:
 
 # カスタムモデル（リソースパック）を使うときは true にし、
 # assets/<namespace>/items/skill/<スキルID>.json などを用意する
-models:
-  enabled: false
-  namespace: bowconquest
+# 専用リソースパック（アイコン、フォントHUD、画面エフェクト）。パックはプラグインjarに同梱。
+resource-pack:
+  enabled: true
+  # 内蔵HTTPサーバーのポート。外から届くように開けておく
+  port: 8163
+  # プレイヤーから見たサーバーのアドレス。空なら server.properties の server-ip
+  # （それも空なら配信できないので警告を出し、文字だけのHUDになる）
+  public-host: ''
+  # 外部（Webサーバー等）に置く場合のURL。書くと内蔵サーバーは使わない（plugins/BowConquest/pack.zip を置いてね）
+  url: ''
+  # true なら断った人は入れない（見た目がパック前提なので推奨）
+  required: true
+  prompt: '弓PvPの専用リソースパック（アイコン・HUD・画面エフェクト）を適用します'
+
+visuals:
+  # auto: パックを配れるときだけ専用の見た目を使う / true / false
+  enabled: auto
+  # 置き物の3Dモデル（まだ試作なので既定はオフ。オフならブロックで表示）
+  gadget-models: false
 
 lobby:
   # 空なら最初のワールドのスポーン

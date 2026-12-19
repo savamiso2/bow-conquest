@@ -1,0 +1,6 @@
+{
+ "parent": "minecraft:item/generated",
+ "textures": {
+  "layer0": "bowconquest:item/skill/tailwind_f3"
+ }
+}

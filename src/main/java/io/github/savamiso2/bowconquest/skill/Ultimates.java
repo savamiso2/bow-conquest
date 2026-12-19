@@ -232,7 +232,10 @@ public final class Ultimates {
                         c.getWorld().spawnParticle(Particle.SNOWFLAKE, c.clone().add(0, 0.5, 0), 30, 5, 0.3, 5, 0.01, null, true);
                         for (GamePlayer e : enemiesNear(gp, c, 8)) {
                             Player ep = e.player();
-                            if (ep != null) ep.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 15, 2, false, false, true));
+                            if (ep != null) {
+                                ep.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS, 15, 2, false, false, true));
+                                plugin.postFx().pulse(ep, io.github.savamiso2.bowconquest.hud.PostFx.FROST, 15);
+                            }
                         }
                     });
                 });

@@ -41,12 +41,14 @@ public final class CharacterMenu {
             Component label = Component.text(a.title(), taken ? NamedTextColor.DARK_GRAY : a.role.color)
                     .decoration(TextDecoration.BOLD, mine)
                     .decoration(TextDecoration.STRIKETHROUGH, taken);
+            boolean art = plugin.settings().modelsEnabled;
+            if (art) label = plugin.glyphHud().card(a.id(), false).append(Component.text(" ")).append(label);
             Skill s1 = plugin.skills().get(a.skill1), s2 = plugin.skills().get(a.skill2), u = plugin.skills().get(a.ult);
             Component tip = Component.text(a.title() + "（" + a.role.label + "）", a.role.color)
                     .append(Component.newline()).append(Component.text(a.flavor, NamedTextColor.GRAY))
-                    .append(Component.newline()).append(Component.text("左クリック: " + s1.name + " … " + s1.description, NamedTextColor.WHITE))
-                    .append(Component.newline()).append(Component.text("Q: " + s2.name + " … " + s2.description, NamedTextColor.WHITE))
-                    .append(Component.newline()).append(Component.text("F: " + u.name + " … " + u.description, NamedTextColor.GOLD))
+                    .append(Component.newline()).append(art ? plugin.glyphHud().inlineSkill(s1.id).append(Component.text(" ")) : Component.empty()).append(Component.text("左クリック: " + s1.name + " … " + s1.description, NamedTextColor.WHITE))
+                    .append(Component.newline()).append(art ? plugin.glyphHud().inlineSkill(s2.id).append(Component.text(" ")) : Component.empty()).append(Component.text("Q: " + s2.name + " … " + s2.description, NamedTextColor.WHITE))
+                    .append(Component.newline()).append(art ? plugin.glyphHud().inlineSkill(u.id).append(Component.text(" ")) : Component.empty()).append(Component.text("F: " + u.name + " … " + u.description, NamedTextColor.GOLD))
                     .append(taken ? Component.newline().append(Component.text("味方が選択中", NamedTextColor.RED)) : Component.empty());
             buttons.add(ActionButton.create(label, tip, 110,
                     DialogAction.customClick((view, audience) -> {

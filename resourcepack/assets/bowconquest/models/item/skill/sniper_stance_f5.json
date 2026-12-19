@@ -1,0 +1,6 @@
+{
+ "parent": "minecraft:item/generated",
+ "textures": {
+  "layer0": "bowconquest:item/skill/sniper_stance_f5"
+ }
+}

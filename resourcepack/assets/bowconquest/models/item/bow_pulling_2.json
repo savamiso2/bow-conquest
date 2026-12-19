@@ -1,0 +1,6 @@
+{
+ "parent": "bowconquest:item/bow",
+ "textures": {
+  "layer0": "bowconquest:item/bow_pulling_2"
+ }
+}

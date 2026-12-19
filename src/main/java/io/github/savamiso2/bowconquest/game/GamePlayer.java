@@ -44,6 +44,8 @@ public final class GamePlayer {
     public int listenUntil;
     public int refillCounter;
     public double captureCarry;  // ウルトの端数
+    /** ホットバーのスキル表示の最後の状態（描き直しの判定用） */
+    public final String[] slotState = new String[3];
 
     public int kills, deaths, captures;
     public double damageDealt;
@@ -77,5 +79,6 @@ public final class GamePlayer {
         trackUntil = 0;
         lastAttacker = null;
         refillCounter = 0;
+        java.util.Arrays.fill(slotState, null);
     }
 }

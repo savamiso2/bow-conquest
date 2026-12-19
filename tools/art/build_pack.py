@@ -1,0 +1,486 @@
+"""Builds resourcepack/ and the generated Glyphs.java. Run from tools/art: python3 build_pack.py"""
+import json, os, shutil, math
+import numpy as np
+from PIL import Image
+from glyphs import G
+from badge import badge, fill_level, VOID, INK, PAPER, MUTED, ROLE, N
+from cards import card, E
+from catalog import ARCANA, skills
+from raster import raster, dilate, erode, hexrgb
+import pixfont
+from parts import arrow, U, ring, disc, box
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+PACK = os.path.join(ROOT, "resourcepack")
+NS = "bowconquest"
+A = os.path.join(PACK, "assets", NS)
+JAVA = os.path.join(ROOT, "src/main/java/io/github/savamiso2/bowconquest/hud/Glyphs.java")
+VAN = "/tmp/van"
+
+TEAM = {"red": ("#e2595e", "#5a1f2c"), "blue": ("#4f9be8", "#1a2f4a")}
+YELLOW = "#ffd84a"
+NEUTRAL = ("#d8c6b0", INK)
+
+if os.path.exists(PACK):
+    shutil.rmtree(PACK)
+
+
+def w(path, data):
+    p = os.path.join(PACK, path)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    if isinstance(data, Image.Image):
+        data.save(p)
+    elif isinstance(data, (dict, list)):
+        with open(p, "w") as f:
+            json.dump(data, f, indent=1, ensure_ascii=False)
+    else:
+        with open(p, "w") as f:
+            f.write(data)
+
+
+# ---------------------------------------------------------------- fonts
+class Fonts:
+    def __init__(self):
+        self.cp = 0xE000
+        self.adv = {}
+        self.fonts = {}
+
+    def sheet(self, font, name, cells, height, ascent):
+        """cells: list of rows of PIL images (same size). returns rows of chars"""
+        ch_h = cells[0][0].height
+        ch_w = cells[0][0].width
+        rows = []
+        img = Image.new("RGBA", (ch_w * len(cells[0]), ch_h * len(cells)), (0, 0, 0, 0))
+        scale = height / ch_h
+        for r, row in enumerate(cells):
+            s = ""
+            for c, cell in enumerate(row):
+                img.paste(cell, (c * ch_w, r * ch_h))
+                a = np.array(cell)[:, :, 3]
+                cols = np.where(a.max(axis=0) > 0)[0]
+                wid = int(cols.max()) + 1 if len(cols) else 0
+                ch = chr(self.cp)
+                self.adv[self.cp] = int(0.5 + wid * scale) + 1
+                self.cp += 1
+                s += ch
+            rows.append(s)
+        w(f"assets/{NS}/textures/font/{name}.png", img)
+        self.fonts.setdefault(font, []).append({"type": "bitmap", "file": f"{NS}:font/{name}.png", "height": height, "ascent": ascent, "chars": rows})
+        return rows
+
+    def alias(self, font, name, rows_like, height, ascent):
+        """same png again with new chars (other height/ascent)"""
+        img = Image.open(os.path.join(A, "textures/font", name + ".png"))
+        n_r, n_c = len(rows_like), len(rows_like[0])
+        ch_h, ch_w = img.height // n_r, img.width // n_c
+        scale = height / ch_h
+        arr = np.array(img)
+        rows = []
+        for r in range(n_r):
+            s = ""
+            for c in range(n_c):
+                a = arr[r * ch_h:(r + 1) * ch_h, c * ch_w:(c + 1) * ch_w, 3]
+                cols = np.where(a.max(axis=0) > 0)[0]
+                wid = int(cols.max()) + 1 if len(cols) else 0
+                self.adv[self.cp] = int(0.5 + wid * scale) + 1
+                s += chr(self.cp)
+                self.cp += 1
+            rows.append(s)
+        self.fonts.setdefault(font, []).append({"type": "bitmap", "file": f"{NS}:font/{name}.png", "height": height, "ascent": ascent, "chars": rows})
+        return rows
+
+    def write(self):
+        for font, provs in self.fonts.items():
+            w(f"assets/{NS}/font/{font}.json", {"providers": provs})
+
+
+F = Fonts()
+
+
+def outlined(mask, col, pad=1, outline=VOID):
+    h, wd = mask.shape
+    m = np.zeros((h + 2 * pad, wd + 2 * pad), bool)
+    m[pad:pad + h, pad:pad + wd] = mask
+    img = np.zeros(m.shape + (4,), np.uint8)
+    img[dilate(m, 1)] = hexrgb(outline)
+    img[m] = hexrgb(col)
+    return Image.fromarray(img, "RGBA")
+
+
+# --- skill & ult badges
+skill_rows = [r for r in skills() if r[3] != "ult"]
+ult_rows = [r for r in skills() if r[3] == "ult"]
+badges = {}
+for sid, shape, role, slot, a in skill_rows + ult_rows:
+    geom = G[sid]()
+    badges[sid] = {st: badge(geom, shape, role, st) for st in ("ready", "active", "cooldown")}
+
+sk_cells = [[badges[r[0]]["ready"], badges[r[0]]["active"], badges[r[0]]["cooldown"]] for r in skill_rows]
+ult_cells = []
+for r in ult_rows:
+    b = badges[r[0]]
+    ult_cells.append([b["ready"], b["active"]] + [fill_level(b["ready"], b["cooldown"], k, 8) for k in range(8)])
+SK = F.sheet("hud", "skills", sk_cells, 20, 10)
+UL = F.sheet("hud", "ults", ult_cells, 20, 10)
+SK_IN = F.alias("ui", "skills", SK, 9, 8)
+UL_IN = F.alias("ui", "ults", UL, 9, 8)
+
+# --- digits (outlined) for overlays and counters
+dig_cells = [[outlined(pixfont.mask(c), PAPER) for c in "0123456789./x:"]]
+NUM_HUD = F.sheet("hud", "digits", dig_cells, 9, 4)       # centred on a badge
+NUM_TOP = F.alias("top", "digits", NUM_HUD, 9, 8)          # on the score line
+NUM_UI = F.alias("ui", "digits", NUM_HUD, 9, 8)
+dig_y = [[outlined(pixfont.mask(c), YELLOW) for c in "0123456789./x:"]]
+NUM_HUD_Y = F.sheet("hud", "digits_y", dig_y, 9, 4)
+dig_r = [[outlined(pixfont.mask(c), "#e2595e") for c in "0123456789./x:"]]
+NUM_HUD_R = F.sheet("hud", "digits_r", dig_r, 9, 4)
+
+# --- arrow count icon (12x12) and bow lock mark
+am = raster(arrow((21.5, 2.5), -45, 26, head=8, shaft=3.4), 10)
+ARROW_ICON = F.sheet("hud", "arrow_icon", [[outlined(am, PAPER)]], 12, 6)
+lock = raster(U(arrow((21.5, 2.5), -45, 26, head=8, shaft=3.4)), 10)
+xm = np.zeros((10, 10), bool)
+for i in range(10):
+    xm[i, i] = xm[i, 9 - i] = True
+    if i < 9:
+        xm[i, i + 1] = xm[i, 8 - i] = True
+LOCK = F.sheet("hud", "lock", [[outlined(xm, "#e2595e")]], 12, 6)
+
+# --- cards
+card_imgs = {a[0]: card(a[0], a[1], a[3]) for a in ARCANA}
+CARD_UI = F.sheet("ui", "cards", [[card_imgs[a[0]] for a in ARCANA]], 16, 12)
+CARD_BIG = F.alias("ui", "cards", CARD_UI, 40, 32)
+
+# --- top HUD: panel, score bars, point badges, capture bars
+panel = Image.new("RGBA", (232, 13), hexrgb(VOID, 170))
+PANEL = F.sheet("top", "panel", [[panel]], 13, 9)
+
+BW, BH = 81, 7
+
+
+def score_bar(team, lvl, levels=40):
+    col = TEAM[team][0]
+    img = np.zeros((BH, BW, 4), np.uint8)
+    img[:, :] = hexrgb(VOID)
+    img[1:-1, 1:-1] = hexrgb(INK)
+    inner = BW - 2
+    n = round(inner * lvl / levels)
+    if n:
+        if team == "red":
+            img[1:-1, 1:1 + n] = hexrgb(col)
+        else:
+            img[1:-1, BW - 1 - n:BW - 1] = hexrgb(col)
+    # quarter ticks
+    for q in (1, 2, 3):
+        x = 1 + round(inner * q / 4)
+        img[1, x] = hexrgb(VOID)
+        img[-2, x] = hexrgb(VOID)
+    return Image.fromarray(img, "RGBA")
+
+
+BAR_R = F.sheet("top", "bar_red", [[score_bar("red", l)] for l in range(41)], 7, 7)
+BAR_B = F.sheet("top", "bar_blue", [[score_bar("blue", l)] for l in range(41)], 7, 7)
+
+PB = 18
+pt_shape = box(0.8, 0.8, 17.2, 17.2).buffer(-4).buffer(4, resolution=16)
+
+
+def point_badge(letter, rim, fill):
+    cm = raster(pt_shape, PB, units=PB)
+    rim_m = erode(cm, 1, diag=True)
+    ink_m = erode(rim_m, 2, diag=True)
+    lm = np.zeros((PB, PB), bool)
+    lm[5:12, 6:11] = pixfont.mask(letter)
+    img = np.zeros((PB, PB, 4), np.uint8)
+    img[cm] = hexrgb(VOID)
+    img[rim_m] = hexrgb(rim)
+    img[ink_m] = hexrgb(fill)
+    img[dilate(lm, 1) & ink_m] = hexrgb(VOID)
+    img[lm] = hexrgb(PAPER)
+    return Image.fromarray(img, "RGBA")
+
+
+STATES = [("neutral", NEUTRAL[0], INK), ("red", TEAM["red"][0], TEAM["red"][1]), ("blue", TEAM["blue"][0], TEAM["blue"][1]),
+          ("neutral_c", YELLOW, INK), ("red_c", YELLOW, TEAM["red"][1]), ("blue_c", YELLOW, TEAM["blue"][1])]
+pt_cells = [[point_badge(L, rim, fill) for (_, rim, fill) in STATES] for L in "ABCDE"]
+POINT = F.sheet("top", "points", pt_cells, 16, -6)
+POINT_WORLD = F.alias("world", "points", POINT, 16, 12)
+
+
+def cap_bar(team, lvl):
+    img = np.zeros((4, PB, 4), np.uint8)
+    img[:, :] = hexrgb(VOID)
+    img[1:-1, 1:-1] = hexrgb(INK)
+    n = round((PB - 2) * lvl / 8)
+    if n:
+        img[1:-1, 1:1 + n] = hexrgb(TEAM[team][0])
+    return Image.fromarray(img, "RGBA")
+
+
+CAP = {t: F.sheet("top", "cap_" + t, [[cap_bar(t, l) for l in range(9)]], 4, -24)[0] for t in ("red", "blue")}
+
+# --- hit markers (subtitle, drawn 2x)
+def marker(kind):
+    m = np.zeros((16, 16), bool)
+    L = 4 if kind == "hit" else 5
+    for i in range(L):
+        for (x, y) in ((1 + i, 1 + i), (14 - i, 1 + i), (1 + i, 14 - i), (14 - i, 14 - i)):
+            m[y, x] = True
+    col = {"hit": PAPER, "head": YELLOW, "kill": "#e2595e"}[kind]
+    img = np.zeros((16, 16, 4), np.uint8)
+    img[dilate(m, 1)] = hexrgb(VOID)
+    img[m] = hexrgb(col)
+    if kind == "kill":
+        for (x, y) in ((7, 6), (8, 6), (6, 7), (9, 7), (6, 8), (9, 8), (7, 9), (8, 9)):
+            img[y, x] = hexrgb(col)
+    return Image.fromarray(img, "RGBA")
+
+
+HIT = F.sheet("center", "markers", [[marker("hit"), marker("head"), marker("kill")]], 8, 16)
+
+# --- negative / positive space
+adv = {}
+for i in range(9):
+    adv[chr(0xF801 + i)] = -(1 << i)
+    adv[chr(0xF821 + i)] = 1 << i
+F.fonts["space"] = [{"type": "space", "advances": adv}]
+F.write()
+
+# ---------------------------------------------------------------- item textures & models
+def item_model(path, tex):
+    w(f"assets/{NS}/models/item/{path}.json", {"parent": "minecraft:item/generated", "textures": {"layer0": f"{NS}:item/{tex}"}})
+    return {"type": "minecraft:model", "model": f"{NS}:item/{path}"}
+
+
+for sid, shape, role, slot, a in skill_rows:
+    for st, suf in (("ready", ""), ("active", "_on"), ("cooldown", "_cd")):
+        w(f"assets/{NS}/textures/item/skill/{sid}{suf}.png", badges[sid][st])
+    ready = item_model(f"skill/{sid}", f"skill/{sid}")
+    on = item_model(f"skill/{sid}_on", f"skill/{sid}_on")
+    cd = item_model(f"skill/{sid}_cd", f"skill/{sid}_cd")
+    w(f"assets/{NS}/items/skill/{sid}.json", {
+        "hand_animation_on_swap": False,
+        "model": {"type": "minecraft:condition", "property": "minecraft:custom_model_data", "index": 0,
+                  "on_true": on,
+                  "on_false": {"type": "minecraft:range_dispatch", "property": "minecraft:cooldown",
+                               "entries": [{"threshold": 0.0001, "model": cd}], "fallback": ready}}})
+
+for sid, shape, role, slot, a in ult_rows:
+    b = badges[sid]
+    w(f"assets/{NS}/textures/item/skill/{sid}.png", b["ready"])
+    w(f"assets/{NS}/textures/item/skill/{sid}_on.png", b["active"])
+    ready = item_model(f"skill/{sid}", f"skill/{sid}")
+    on = item_model(f"skill/{sid}_on", f"skill/{sid}_on")
+    entries = []
+    for k in range(8):
+        w(f"assets/{NS}/textures/item/skill/{sid}_f{k}.png", fill_level(b["ready"], b["cooldown"], k, 8))
+        entries.append({"threshold": k / 8, "model": item_model(f"skill/{sid}_f{k}", f"skill/{sid}_f{k}")})
+    entries.append({"threshold": 1.0, "model": ready})
+    w(f"assets/{NS}/items/skill/{sid}.json", {
+        "hand_animation_on_swap": False,
+        "model": {"type": "minecraft:condition", "property": "minecraft:custom_model_data", "index": 0,
+                  "on_true": on,
+                  "on_false": {"type": "minecraft:range_dispatch", "property": "minecraft:custom_model_data", "index": 0,
+                               "entries": entries, "fallback": ready}}})
+
+for a in ARCANA:
+    w(f"assets/{NS}/textures/item/card/{a[0]}.png", card_imgs[a[0]])
+    w(f"assets/{NS}/items/card/{a[0]}.json", {"hand_animation_on_swap": False, "model": item_model(f"card/{a[0]}", f"card/{a[0]}")})
+
+w(f"assets/{NS}/items/ui/empty.json", {"model": {"type": "minecraft:empty"}})
+
+# bow: vanilla shapes recoloured into the project palette
+RAMP = [hexrgb(VOID), hexrgb("#4a2c48"), hexrgb("#8a5a72"), hexrgb("#c99aa6"), hexrgb(PAPER)]
+for name in ("bow", "bow_pulling_0", "bow_pulling_1", "bow_pulling_2"):
+    src = np.array(Image.open(f"{VAN}/textures/item/{name}.png").convert("RGBA"))
+    out = np.zeros_like(src)
+    lum = src[:, :, :3].astype(float) @ [0.3, 0.59, 0.11]
+    sat = src[:, :, :3].max(axis=2).astype(int) - src[:, :, :3].min(axis=2)
+    for y in range(src.shape[0]):
+        for x in range(src.shape[1]):
+            if src[y, x, 3] < 10:
+                continue
+            l = lum[y, x]
+            if sat[y, x] < 25 and l > 120:
+                out[y, x] = RAMP[4]          # string / arrow head
+            else:
+                out[y, x] = RAMP[min(3, int(l / 255 * 4.6))]
+    w(f"assets/{NS}/textures/item/{name}.png", Image.fromarray(out, "RGBA"))
+vb = json.load(open(f"{VAN}/models/item/bow.json"))
+vb["parent"] = "minecraft:item/generated"
+vb["textures"] = {"layer0": f"{NS}:item/bow"}
+w(f"assets/{NS}/models/item/bow.json", vb)
+for k in range(3):
+    w(f"assets/{NS}/models/item/bow_pulling_{k}.json", {"parent": f"{NS}:item/bow", "textures": {"layer0": f"{NS}:item/bow_pulling_{k}"}})
+bowdef = json.load(open(f"{VAN}/items/bow.json"))
+s = json.dumps(bowdef).replace("minecraft:item/bow", f"{NS}:item/bow")
+w(f"assets/{NS}/items/bow.json", json.loads(s))
+
+# ---------------------------------------------------------------- vanilla HUD tweaks
+clear = Image.new("RGBA", (182, 5), (0, 0, 0, 0))
+w("assets/minecraft/textures/gui/sprites/boss_bar/white_background.png", clear)
+w("assets/minecraft/textures/gui/sprites/boss_bar/white_progress.png", clear)
+for f in ("food_empty", "food_full", "food_half", "food_empty_hunger", "food_full_hunger", "food_half_hunger"):
+    w(f"assets/minecraft/textures/gui/sprites/hud/{f}.png", Image.new("RGBA", (9, 9), (0, 0, 0, 0)))
+
+# ---------------------------------------------------------------- post effects
+VSH = """#version 330
+#extension GL_ARB_separate_shader_objects : require
+
+// Own fullscreen vertex shader: works for the 4-vertex quad (26.3) and the 3-vertex triangle (26.4).
+layout(location = 0) out vec2 texCoord;
+
+void main() {
+    vec2 uv = vec2((gl_VertexIndex << 1) & 2, gl_VertexIndex & 2);
+    gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
+    texCoord = uv;
+}
+"""
+w(f"assets/{NS}/shaders/core/fullscreen.vsh", VSH)
+
+HEAD = """#version 330
+#extension GL_ARB_separate_shader_objects : require
+
+uniform sampler2D InSampler;
+
+layout(location = 0) in vec2 texCoord;
+
+layout(std140) uniform SamplerInfo {
+    vec2 OutSize;
+    vec2 InSize;
+};
+
+layout(std140) uniform %s {
+%s
+};
+
+layout(location = 0) out vec4 fragColor;
+
+float vignette(vec2 uv, float inner, float outer) {
+    vec2 d = (uv - 0.5) * vec2(OutSize.x / OutSize.y, 1.0);
+    return smoothstep(inner, outer, length(d));
+}
+
+"""
+SHADERS = {
+    "downed": ("DownedConfig", [("Desaturate", "float", 0.9), ("Darken", "float", 0.35), ("Tint", "vec3", [0.42, 0.30, 0.48])], """
+void main() {
+    vec3 c = texture(InSampler, texCoord).rgb;
+    float g = dot(c, vec3(0.299, 0.587, 0.114));
+    c = mix(c, vec3(g) * Tint * 1.8, Desaturate);
+    c *= 1.0 - Darken * vignette(texCoord, 0.25, 0.85);
+    fragColor = vec4(c, 1.0);
+}
+"""),
+    "low_health": ("LowHealthConfig", [("Strength", "float", 0.55), ("Edge", "vec3", [0.89, 0.35, 0.37])], """
+void main() {
+    vec3 c = texture(InSampler, texCoord).rgb;
+    float v = vignette(texCoord, 0.35, 0.95);
+    c = mix(c, Edge, v * Strength);
+    fragColor = vec4(c, 1.0);
+}
+"""),
+    "flashed": ("FlashConfig", [("Amount", "float", 0.85), ("Color", "vec3", [1.0, 0.95, 0.86])], """
+void main() {
+    vec3 c = texture(InSampler, texCoord).rgb;
+    float g = dot(c, vec3(0.299, 0.587, 0.114));
+    c = mix(c, Color, Amount * (0.75 + 0.25 * g));
+    fragColor = vec4(c, 1.0);
+}
+"""),
+    "scope": ("ScopeConfig", [("Radius", "float", 0.40), ("Soft", "float", 0.02), ("Ring", "vec3", [0.07, 0.04, 0.09])], """
+void main() {
+    vec3 c = texture(InSampler, texCoord).rgb;
+    vec2 d = (texCoord - 0.5) * vec2(OutSize.x / OutSize.y, 1.0);
+    float r = length(d);
+    float outside = smoothstep(Radius, Radius + Soft, r);
+    float edge = 1.0 - smoothstep(0.0, 0.006, abs(r - Radius + 0.004));
+    float hair = (abs(d.x) < 0.0012 || abs(d.y) < 0.0012) && r > 0.03 && r < Radius ? 0.5 : 0.0;
+    c = mix(c, Ring, max(outside, hair));
+    c = mix(c, vec3(1.0, 0.85, 0.29), edge * 0.6 * (1.0 - outside));
+    fragColor = vec4(c, 1.0);
+}
+"""),
+    "frost": ("FrostConfig", [("Strength", "float", 0.6), ("Tint", "vec3", [0.56, 0.80, 0.92])], """
+void main() {
+    vec3 c = texture(InSampler, texCoord).rgb;
+    float g = dot(c, vec3(0.299, 0.587, 0.114));
+    vec3 cold = mix(c, vec3(g) * Tint * 1.3, 0.45);
+    float v = vignette(texCoord, 0.30, 0.80);
+    c = mix(cold, vec3(0.93, 0.97, 1.0), v * Strength);
+    fragColor = vec4(c, 1.0);
+}
+"""),
+    "smoke": ("SmokeConfig", [("Amount", "float", 0.55), ("Color", "vec3", [0.62, 0.58, 0.64])], """
+void main() {
+    vec3 c = texture(InSampler, texCoord).rgb;
+    float v = 0.6 + 0.4 * vignette(texCoord, 0.0, 0.7);
+    c = mix(c, Color, Amount * v);
+    fragColor = vec4(c, 1.0);
+}
+"""),
+}
+GLSL = {"float": "float", "vec3": "vec3"}
+for name, (block, uniforms, body) in SHADERS.items():
+    decl = "\n".join(f"    {GLSL[t]} {n};" for n, t, v in uniforms)
+    w(f"assets/{NS}/shaders/post/{name}.fsh", HEAD % (block, decl) + body)
+    w(f"assets/{NS}/post_effect/{name}.json", {
+        "targets": {"swap": {}},
+        "passes": [
+            {"vertex_shader": f"{NS}:core/fullscreen", "fragment_shader": f"{NS}:post/{name}",
+             "inputs": [{"sampler_name": "In", "target": "minecraft:main"}], "output": "swap",
+             "uniforms": {block: [{"name": n, "type": t, "value": v} for n, t, v in uniforms]}},
+            {"vertex_shader": f"{NS}:core/fullscreen", "fragment_shader": "minecraft:post/blit",
+             "inputs": [{"sampler_name": "In", "target": "swap"}], "output": "minecraft:main",
+             "uniforms": {"BlitConfig": [{"name": "ColorModulate", "type": "vec4", "value": [1.0, 1.0, 1.0, 1.0]}]}},
+        ]})
+
+# ---------------------------------------------------------------- pack.mcmeta
+w("pack.mcmeta", {"pack": {"description": "BowConquest", "min_format": 97, "max_format": 104}})
+icon = badges["pierce_arrow"]["ready"].resize((128, 128), Image.NEAREST)
+w("pack.png", icon)
+
+# ---------------------------------------------------------------- Java constants
+def jstr(s):
+    return '"' + "".join("\\u%04X" % ord(c) for c in s) + '"'
+
+
+def jmap(name, pairs):
+    body = ",\n            ".join(f'Map.entry("{k}", {v})' for k, v in pairs)
+    return f"    public static final Map<String, String> {name} = Map.ofEntries(\n            {body});\n"
+
+
+L = []
+L.append("package io.github.savamiso2.bowconquest.hud;\n\nimport java.util.Map;\n\n")
+L.append("/** GENERATED by tools/art/build_pack.py. Do not edit by hand. */\n")
+L.append("public final class Glyphs {\n    private Glyphs() {}\n\n")
+L.append("    public static final int BASE = 0xE000;\n")
+advs = [F.adv[c] for c in range(0xE000, F.cp)]
+L.append("    /** advance (px) of each generated glyph, index = codepoint - BASE */\n")
+L.append("    public static final int[] ADV = {" + ",".join(map(str, advs)) + "};\n\n")
+L.append("    /** skill id -> [ready, active, cooldown] (actionbar size) */\n")
+L.append(jmap("SKILL", [(r[0], jstr(SK[i])) for i, r in enumerate(skill_rows)]))
+L.append("    /** ult id -> [ready, active, fill0..fill7] */\n")
+L.append(jmap("ULT", [(r[0], jstr(UL[i])) for i, r in enumerate(ult_rows)]))
+L.append("    /** inline (text height) ready icon for skills and ults */\n")
+L.append(jmap("INLINE", [(r[0], jstr(SK_IN[i][0])) for i, r in enumerate(skill_rows)] + [(r[0], jstr(UL_IN[i][0])) for i, r in enumerate(ult_rows)]))
+L.append(jmap("CARD", [(a[0], jstr(CARD_UI[0][i])) for i, a in enumerate(ARCANA)]))
+L.append(jmap("CARD_BIG", [(a[0], jstr(CARD_BIG[0][i])) for i, a in enumerate(ARCANA)]))
+L.append("    /** digits 0-9 then . / x */\n")
+for n, v in (("NUM_HUD", NUM_HUD[0]), ("NUM_HUD_Y", NUM_HUD_Y[0]), ("NUM_HUD_R", NUM_HUD_R[0]), ("NUM_TOP", NUM_TOP[0]), ("NUM_UI", NUM_UI[0])):
+    L.append(f"    public static final String {n} = {jstr(v)};\n")
+L.append(f"    public static final String ARROW = {jstr(ARROW_ICON[0])};\n")
+L.append(f"    public static final String LOCK = {jstr(LOCK[0])};\n")
+L.append(f"    public static final String PANEL = {jstr(PANEL[0])};\n")
+L.append(f"    public static final String BAR_RED = {jstr(''.join(r for r in BAR_R))};\n")
+L.append(f"    public static final String BAR_BLUE = {jstr(''.join(r for r in BAR_B))};\n")
+L.append("    /** [letter A-E] -> states: neutral, red, blue, neutral_contested, red_contested, blue_contested */\n")
+L.append("    public static final String[] POINT = {" + ", ".join(jstr(r) for r in POINT) + "};\n")
+L.append("    public static final String[] POINT_WORLD = {" + ", ".join(jstr(r) for r in POINT_WORLD) + "};\n")
+L.append(f"    public static final String CAP_RED = {jstr(CAP['red'])};\n")
+L.append(f"    public static final String CAP_BLUE = {jstr(CAP['blue'])};\n")
+L.append(f"    /** hit, headshot, kill */\n    public static final String MARKER = {jstr(HIT[0])};\n")
+L.append("}\n")
+os.makedirs(os.path.dirname(JAVA), exist_ok=True)
+open(JAVA, "w").write("".join(L))
+print("glyphs", F.cp - 0xE000, "files", sum(len(f) for _, _, f in os.walk(PACK)))

@@ -58,6 +58,7 @@ final class DisruptSkills {
                         var block = ep.getWorld().rayTraceBlocks(ep.getEyeLocation(), toFlash, dist - 0.3);
                         if (block != null && block.getHitBlock() != null) continue;
                         ep.addPotionEffect(new PotionEffect(PotionEffectType.BLINDNESS, 40, 0, false, false, true));
+                        plugin.postFx().pulse(ep, io.github.savamiso2.bowconquest.hud.PostFx.FLASHED, 40);
                         ep.addPotionEffect(new PotionEffect(PotionEffectType.NAUSEA, 30, 0, false, false, false));
                     }
                 });

@@ -74,18 +74,44 @@ Paper **26.3**（Java 25）向けのプラグイン。仕様書「弓PvP ゲー�
 
 `bowconquest.admin`（OP）以外は pick / chars / status / help だけ使える。
 
-## カスタムテクスチャ・シェーダー用のフック
-`config.yml` の `models.enabled: true` にすると、配るアイテムと置き物に `item_model` が付く（名前空間は `models.namespace`、初期値 `bowconquest`）。
+## 見た目（専用リソースパック）
+リソースパックはプラグインjarに入っていて、プラグインが自分で配る（内蔵HTTPサーバー）。入場前に送って、適用が終わってから入場させる。
 
-- 弓: `bowconquest:bow`
-- スキルアイコン: `bowconquest:skill/<スキルID>`
-- キャラカード: `bowconquest:card/<キャラID>`（`chariot`, `devil`, `tower`, `hermit`, `magician`, `star`, `high_priestess`, `moon`, `fool`, `emperor`, `hanged_man`, `justice`, `temperance`, `sun`, `wheel_of_fortune`）
-- 置き物: `bowconquest:gadget/<種類>`（`jump_pad`, `watchstone`, `tripwire`, `capture_jammer`, `snare`, `supply_box`, `forward_flag`, `war_banner`）
-- ホットバーの空き: `bowconquest:ui/empty`
+1. `config.yml` の `resource-pack.public-host` に、プレイヤーから見たサーバーのアドレスを書く（空なら server.properties の server-ip）
+2. `resource-pack.port`（初期値 8163）を外から届くように開ける
+3. Webサーバー等に置きたいときは `resource-pack.url` にURLを書き、`plugins/BowConquest/pack.zip` に同じzipを置く（SHA-1をそこから計算する）
 
-スキルID: `step smoke_arrow grapple_arrow pull_arrow sprint flash_arrow silent_arrow scaffold_arrow pierce_arrow decoy glide jump_pad seeker_arrow tripwire track vine_curtain listen hawk_release shield_wall guard_ring snare ice_wall watchstone capture_jammer first_aid supply_box rally forward_flag knockback_arrow gravity_orb`、ウルトID: `all_out_charge blast_arrow thunder_arrow sniper_stance triple_light arrow_rain hawk_eye clairvoyance tailwind iron_fortress frost_field lockdown full_resupply war_banner maelstrom`
+パックを配れないときは、自動で文字だけのHUDに戻る（`visuals.enabled: auto`）。
 
-演出（パーティクルと音）は `util/Fx.java` に集めてあるので、シェーダーやパーティクルを差し替えるときはそこを触る。HUD は `game/HudManager.java`（文字だけで組んであるので、フォントHUDに置き換えやすい）。
+### 入っているもの
+| 種類 | 中身 |
+|---|---|
+| スキルアイコン 30＋ウルト 15 | 40×40 のフラットなドット絵バッジ。外形＝使い方（丸=次の矢に乗る、六角=移動、角丸四角=設置・その場、ひし形=ウルト）、縁の色＝役割色。状態は 通常／装填中／クールダウン、ウルトは溜まり具合8段階 |
+| キャラカード 15 | タロット風の縦長カード。枠が役割色、白い紋章1つ、上にローマ数字 |
+| 上のHUD（ボスバー） | 赤の点数・赤ゲージ・残り時間・青ゲージ・青の点数、その下に拠点A〜Eのバッジ（持ち主の色、交戦中は黄色の縁）と占領ゲージ |
+| 下のHUD（アクションバー） | 矢の本数、スキル1・スキル2・ウルトのバッジ（クールダウン秒数を重ねる）、弓を引けない間の×印 |
+| ホットバー | スキルのアイテムがクールダウンで暗くなり、白い掃引も出る。装填中は役割色に光る。ウルトは下から溜まる |
+| 拠点の上 | 拠点バッジを壁越しに見える大きさで浮かべる |
+| ヒットマーカー | 照準に 命中（白）／ヘッドショット（黄）／撃破（赤） |
+| 画面エフェクト | `downed`（倒された：色が抜けて暗く）、`low_health`（体力6以下：縁が赤）、`scope`（狙撃の構え：円形スコープ）、`frost`（氷結領域：青白く）、`flashed`（閃光矢：白飛び）、`smoke`（煙の中：灰色） |
+| 弓 | 弓のテクスチャをプロジェクトの色に塗り替え |
+| バニラHUD | 満腹度のアイコンを消す（試合で使わないので）。白いボスバーを透明に |
+
+26.3（パック97）と26.4（パック104）の両方で読み込めるようにしてある。ポストエフェクトは自前の全画面頂点シェーダー（`bowconquest:core/fullscreen`）を使うので、26.4で頂点シェーダー名が変わっても同じJSONで動く。
+
+### 作り直し方
+絵はすべてスクリプトで生成している（手で描いたPNGはない）。
+```
+pip install pillow numpy shapely
+python3 tools/art/build_pack.py   # resourcepack/ と src/.../hud/Glyphs.java を作り直す
+```
+- アイコンの形: `tools/art/glyphs.py`（24マスの方眼の上で、矢・的・人・壁・山形などの部品を組む）
+- バッジの描き方と色: `tools/art/badge.py`
+- カード: `tools/art/cards.py`
+- HUD・フォント・シェーダー・アイテム定義: `tools/art/build_pack.py`
+- 置き物の3Dモデルの案（影絵）: `tools/art/gadgets.py`（まだモデル化していない。`visuals.gadget-models` は false のまま）
+
+演出（パーティクルと音）は `util/Fx.java`、画面エフェクトの出し分けは `hud/PostFx.java`、HUDの組み立ては `hud/GlyphHud.java`。
 
 ## ビルド
 ```
@@ -97,3 +123,4 @@ Paper **26.3**（Java 25）向けのプラグイン。仕様書「弓PvP ゲー�
 - 実サーバーでの動作確認はまだ（コンパイルとマップ生成の自動テストまで）。最初は `/bp start force` と `/bp ult` で1人で一通り触ってみてほしい
 - 「光らせる」系（索敵矢・千里眼など）はバニラの発光を使っているので、光った本人の味方からも見える
 - サブモード（1v1・FFA）は未実装
+- 見た目（HUDの位置、ポストエフェクト、アイコン）も実機ではまだ見ていない。HUDの縦位置は各フォントの `ascent` で調整する

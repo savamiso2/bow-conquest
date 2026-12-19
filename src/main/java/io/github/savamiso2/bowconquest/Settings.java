@@ -39,7 +39,12 @@ public final class Settings {
     private final Map<String, BlockData> palette = new HashMap<>();
 
     public final boolean modelsEnabled;
+    public final boolean gadgetModels;
     public final String modelNamespace;
+
+    public final boolean packEnabled, packRequired;
+    public final int packPort;
+    public final String packHost, packUrl, packPrompt;
 
     public final String lobbyWorld;
     public final double lobbyX, lobbyY, lobbyZ;
@@ -106,8 +111,19 @@ public final class Settings {
             }
         }
 
-        modelsEnabled = c.getBoolean("models.enabled", false);
-        modelNamespace = c.getString("models.namespace", "bowconquest");
+        packEnabled = c.getBoolean("resource-pack.enabled", true);
+        packRequired = c.getBoolean("resource-pack.required", true);
+        packPort = c.getInt("resource-pack.port", 8163);
+        String host = c.getString("resource-pack.public-host", "");
+        if (host == null || host.isBlank()) host = Bukkit.getIp();
+        packHost = host == null ? "" : host.trim();
+        packUrl = c.getString("resource-pack.url", "").trim();
+        packPrompt = c.getString("resource-pack.prompt", "弓PvPの専用リソースパック（アイコン・HUD・画面エフェクト）を適用します");
+        String vis = String.valueOf(c.get("visuals.enabled", "auto"));
+        boolean delivering = packEnabled && (!packUrl.isEmpty() || !packHost.isEmpty());
+        modelsEnabled = vis.equalsIgnoreCase("auto") ? delivering : Boolean.parseBoolean(vis);
+        gadgetModels = modelsEnabled && c.getBoolean("visuals.gadget-models", false);
+        modelNamespace = "bowconquest";
 
         lobbyWorld = c.getString("lobby.world", "");
         lobbyX = c.getDouble("lobby.x");

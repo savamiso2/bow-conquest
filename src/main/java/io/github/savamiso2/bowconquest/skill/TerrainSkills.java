@@ -69,6 +69,9 @@ final class TerrainSkills {
                         c.getWorld().spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, c.clone().add(rnd(3.2), 0.3 + Math.random() * 2.8, rnd(3.2)), 1, 0.4, 0.4, 0.4, 0.005, null, true);
                     }
                     c.getWorld().spawnParticle(Particle.LARGE_SMOKE, c.clone().add(0, 1.4, 0), 30, 2, 1.2, 2, 0.01, null, true);
+                    for (GamePlayer in : game().aliveNear(c, 3.6, null)) {
+                        plugin.postFx().pulse(in.player(), io.github.savamiso2.bowconquest.hud.PostFx.SMOKE, 6);
+                    }
                 });
             }
         });

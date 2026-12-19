@@ -28,8 +28,9 @@ public final class HudManager {
     private final GameManager game;
     private Scoreboard board;
     private Objective side;
-    private BossBar redBar, blueBar;
+    private BossBar redBar, blueBar, topBar;
     private final List<String> entries = new ArrayList<>();
+    private final java.util.Map<CapturePoint, org.bukkit.entity.TextDisplay> labels = new java.util.HashMap<>();
 
     HudManager(BowConquestPlugin plugin, GameManager game) {
         this.plugin = plugin;
@@ -53,6 +54,12 @@ public final class HudManager {
         entries.clear();
         redBar = BossBar.bossBar(Component.text("赤"), 0, BossBar.Color.RED, BossBar.Overlay.NOTCHED_10);
         blueBar = BossBar.bossBar(Component.text("青"), 0, BossBar.Color.BLUE, BossBar.Overlay.NOTCHED_10);
+        // パックで白のバーを透明にしてあるので、名前（グリフHUD）だけが見える
+        topBar = BossBar.bossBar(Component.empty(), 0, BossBar.Color.WHITE, BossBar.Overlay.PROGRESS);
+    }
+
+    private boolean glyphs() {
+        return plugin.settings().modelsEnabled;
     }
 
     void attach(Player p, Team team) {
@@ -60,17 +67,47 @@ public final class HudManager {
         p.setScoreboard(board);
         for (org.bukkit.scoreboard.Team st : board.getTeams()) st.removeEntry(p.getName());
         if (team != null) board.getTeam(team.name().toLowerCase()).addEntry(p.getName());
-        p.showBossBar(redBar);
-        p.showBossBar(blueBar);
+        if (glyphs()) {
+            p.showBossBar(topBar);
+        } else {
+            p.showBossBar(redBar);
+            p.showBossBar(blueBar);
+        }
     }
 
     void detach(Player p) {
         if (redBar != null) p.hideBossBar(redBar);
         if (blueBar != null) p.hideBossBar(blueBar);
+        if (topBar != null) p.hideBossBar(topBar);
         p.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard());
     }
 
+    /** 拠点の上に浮かぶバッジ（壁越しにも見える）。 */
+    private void labels() {
+        if (!glyphs()) return;
+        for (CapturePoint cp : game.points()) {
+            org.bukkit.entity.TextDisplay d = labels.get(cp);
+            if (d == null || !d.isValid()) {
+                d = cp.center.getWorld().spawn(cp.center.clone().add(0, 5.2, 0), org.bukkit.entity.TextDisplay.class, t -> {
+                    t.setPersistent(false);
+                    t.setBillboard(org.bukkit.entity.Display.Billboard.CENTER);
+                    t.setBackgroundColor(org.bukkit.Color.fromARGB(0, 0, 0, 0));
+                    t.setShadowed(false);
+                    t.setSeeThrough(true);
+                    t.setBrightness(new org.bukkit.entity.Display.Brightness(15, 15));
+                    t.setViewRange(4f);
+                    t.setTransformation(new org.bukkit.util.Transformation(new org.joml.Vector3f(),
+                            new org.joml.AxisAngle4f(), new org.joml.Vector3f(2.5f), new org.joml.AxisAngle4f()));
+                });
+                labels.put(cp, d);
+            }
+            d.text(plugin.glyphHud().pointLabel(cp));
+        }
+    }
+
     void teardown() {
+        for (org.bukkit.entity.TextDisplay d : labels.values()) d.remove();
+        labels.clear();
         if (side != null) side.unregister();
         board = null;
         side = null;
@@ -86,11 +123,17 @@ public final class HudManager {
             case COUNTDOWN -> "開始まで " + game.phaseSecondsLeft() + "秒";
             default -> "残り " + Text.time(game.timeLeft());
         };
+        if (glyphs()) {
+            boolean live = game.phase() == GameManager.Phase.RUNNING || game.phase() == GameManager.Phase.ENDING;
+            topBar.name(live ? plugin.glyphHud().top(game, Text.time(game.timeLeft()))
+                    : Component.text(clock, NamedTextColor.WHITE));
+        }
         redBar.name(Component.text("赤 " + red + " / " + target + "    " + clock, NamedTextColor.RED));
         redBar.progress(Math.min(1f, red / (float) target));
         blueBar.name(Component.text("青 " + blue + " / " + target, NamedTextColor.BLUE));
         blueBar.progress(Math.min(1f, blue / (float) target));
 
+        labels();
         List<Component> lines = new ArrayList<>();
         lines.add(Component.text(clock, NamedTextColor.WHITE));
         lines.add(Component.empty());
@@ -130,6 +173,11 @@ public final class HudManager {
         for (GamePlayer gp : game.players()) {
             Player p = gp.player();
             if (p == null || !gp.alive() || gp.arcana == null) continue;
+            if (glyphs()) {
+                plugin.items().refreshSlots(gp, p, now);
+                p.sendActionBar(plugin.glyphHud().actionbar(gp, game.arrows(p), now));
+                continue;
+            }
             TextComponent.Builder b = Component.text();
             b.append(Component.text("➶ " + game.arrows(p), NamedTextColor.WHITE));
             b.append(Component.text("   ", NamedTextColor.DARK_GRAY));

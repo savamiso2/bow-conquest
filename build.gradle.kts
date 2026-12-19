@@ -18,6 +18,16 @@ java {
     toolchain.languageVersion.set(JavaLanguageVersion.of(25))
 }
 
+// リソースパック（tools/art/build_pack.py で生成）を zip にして jar に同梱する。
+// 中身が同じなら SHA-1 も同じになるよう、時刻と順番を固定する。
+val packZip by tasks.registering(Zip::class) {
+    from("resourcepack")
+    archiveFileName.set("pack.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("pack"))
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+}
+
 tasks {
     compileJava {
         options.encoding = "UTF-8"
@@ -29,5 +39,6 @@ tasks {
         filesMatching("plugin.yml") {
             expand("version" to project.version)
         }
+        from(packZip)
     }
 }

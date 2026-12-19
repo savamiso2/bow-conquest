@@ -59,7 +59,7 @@ public final class GadgetManager {
     }
 
     private Entity visual(Location at, String type, BlockData look, Vector size) {
-        if (plugin.settings().modelsEnabled) {
+        if (plugin.settings().gadgetModels) {
             ItemStack it = new ItemStack(Material.PAPER);
             it.setData(DataComponentTypes.ITEM_MODEL, Key.key(plugin.settings().modelNamespace, "gadget/" + type));
             return at.getWorld().spawn(at.clone().add(0, size.getY() / 2, 0), ItemDisplay.class, d -> {

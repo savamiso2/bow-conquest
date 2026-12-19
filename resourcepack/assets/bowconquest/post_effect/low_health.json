@@ -1,0 +1,61 @@
+{
+ "targets": {
+  "swap": {}
+ },
+ "passes": [
+  {
+   "vertex_shader": "bowconquest:core/fullscreen",
+   "fragment_shader": "bowconquest:post/low_health",
+   "inputs": [
+    {
+     "sampler_name": "In",
+     "target": "minecraft:main"
+    }
+   ],
+   "output": "swap",
+   "uniforms": {
+    "LowHealthConfig": [
+     {
+      "name": "Strength",
+      "type": "float",
+      "value": 0.55
+     },
+     {
+      "name": "Edge",
+      "type": "vec3",
+      "value": [
+       0.89,
+       0.35,
+       0.37
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "vertex_shader": "bowconquest:core/fullscreen",
+   "fragment_shader": "minecraft:post/blit",
+   "inputs": [
+    {
+     "sampler_name": "In",
+     "target": "swap"
+    }
+   ],
+   "output": "minecraft:main",
+   "uniforms": {
+    "BlitConfig": [
+     {
+      "name": "ColorModulate",
+      "type": "vec4",
+      "value": [
+       1.0,
+       1.0,
+       1.0,
+       1.0
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

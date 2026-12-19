@@ -32,12 +32,19 @@ public final class BowConquestPlugin extends JavaPlugin {
     private MapGenerator mapGenerator;
     private CharacterMenu characterMenu;
     private Items items;
+    private io.github.savamiso2.bowconquest.hud.GlyphHud glyphHud;
+    private io.github.savamiso2.bowconquest.hud.PostFx postFx;
+    private io.github.savamiso2.bowconquest.hud.PackServer packServer;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
         Keys.init(this);
         settings = new Settings(getConfig());
+        glyphHud = new io.github.savamiso2.bowconquest.hud.GlyphHud(this);
+        postFx = new io.github.savamiso2.bowconquest.hud.PostFx(this);
+        packServer = new io.github.savamiso2.bowconquest.hud.PackServer(this);
+        packServer.start();
         skillTicker = new SkillTicker();
         gadgets = new GadgetManager(this);
         tempBlocks = new TempBlocks(this);
@@ -50,6 +57,7 @@ public final class BowConquestPlugin extends JavaPlugin {
 
         getServer().getPluginManager().registerEvents(new CombatListener(this), this);
         getServer().getPluginManager().registerEvents(new InputListener(this), this);
+        getServer().getPluginManager().registerEvents(packServer, this);
 
         BowCommand cmd = new BowCommand(this);
         getLifecycleManager().registerEventHandler(LifecycleEvents.COMMANDS, e -> {
@@ -61,6 +69,7 @@ public final class BowConquestPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         if (game != null) game.shutdown();
+        if (packServer != null) packServer.stop();
     }
 
     public void reload() {
@@ -85,6 +94,9 @@ public final class BowConquestPlugin extends JavaPlugin {
     public MapGenerator mapGenerator() { return mapGenerator; }
     public CharacterMenu characterMenu() { return characterMenu; }
     public Items items() { return items; }
+    public io.github.savamiso2.bowconquest.hud.GlyphHud glyphHud() { return glyphHud; }
+    public io.github.savamiso2.bowconquest.hud.PostFx postFx() { return postFx; }
+    public io.github.savamiso2.bowconquest.hud.PackServer packServer() { return packServer; }
     public Ultimates ultimates() { return skills.ultimates; }
     public ShotSkills shotSkills() { return skills.shots; }
 }
