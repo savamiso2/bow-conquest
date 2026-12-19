@@ -48,9 +48,7 @@ def digits(t, d): return "".join(d["0123456789./x:".index(c)] for c in t)
 cx = W // 2
 d = ImageDraw.Draw(img)
 hx = cx - 91
-d.rectangle((hx, H - 22, hx + 182, H - 1), fill=(40, 40, 40, 200), outline=(20, 20, 20, 255))
-for i in range(10):
-    d.line((hx + 1 + i * 20, H - 22, hx + 1 + i * 20, H - 1), fill=(90, 90, 90, 255))
+
 # ---- bottom actionbar (mirrors GlyphHud.actionbar)
 a = ARCANA[3]  # hermit
 top = H - 72

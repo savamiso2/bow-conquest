@@ -62,11 +62,6 @@ public final class Items {
             m.lore(lore);
         });
         tag(it, "skill:" + s.id, "skill/" + s.id);
-        if (plugin.settings().modelsEnabled) {
-            // クールダウンの白い掃引表示を使うため、スロットごとのグループにする
-            it.setData(DataComponentTypes.USE_COOLDOWN, io.papermc.paper.datacomponent.item.UseCooldown.useCooldown(1f)
-                    .cooldownGroup(slotGroup(key)).build());
-        }
         return it;
     }
 
@@ -92,9 +87,6 @@ public final class Items {
                 active = s != null && gp.armed == s && !gp.armedIsUlt;
                 int left = gp.cooldownUntil[i] - now;
                 state = active ? "on" : left > 0 ? "cd" + gp.cooldownUntil[i] : "ready";
-                if (!state.equals(gp.slotState[i]) && left > 0 && !active) {
-                    p.setCooldown(slotGroup(keys[i]), left);
-                }
             } else {
                 active = (gp.armed != null && gp.armedIsUlt) || gp.lightShots > 0;
                 value = (float) Math.min(1.0, gp.ult / plugin.settings().ultNeeded);

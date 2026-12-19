@@ -1,7 +1,22 @@
 {
  "hand_animation_on_swap": false,
  "model": {
-  "type": "minecraft:model",
-  "model": "bowconquest:item/card/devil"
+  "type": "minecraft:select",
+  "property": "minecraft:display_context",
+  "cases": [
+   {
+    "when": [
+     "gui",
+     "fixed"
+    ],
+    "model": {
+     "type": "minecraft:empty"
+    }
+   }
+  ],
+  "fallback": {
+   "type": "minecraft:model",
+   "model": "bowconquest:item/card/devil"
+  }
  }
 }

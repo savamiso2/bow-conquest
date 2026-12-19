@@ -1,28 +1,43 @@
 {
  "hand_animation_on_swap": false,
  "model": {
-  "type": "minecraft:condition",
-  "property": "minecraft:custom_model_data",
-  "index": 0,
-  "on_true": {
-   "type": "minecraft:model",
-   "model": "bowconquest:item/skill/listen_on"
-  },
-  "on_false": {
-   "type": "minecraft:range_dispatch",
-   "property": "minecraft:cooldown",
-   "entries": [
-    {
-     "threshold": 0.0001,
-     "model": {
-      "type": "minecraft:model",
-      "model": "bowconquest:item/skill/listen_cd"
-     }
+  "type": "minecraft:select",
+  "property": "minecraft:display_context",
+  "cases": [
+   {
+    "when": [
+     "gui",
+     "fixed"
+    ],
+    "model": {
+     "type": "minecraft:empty"
     }
-   ],
-   "fallback": {
+   }
+  ],
+  "fallback": {
+   "type": "minecraft:condition",
+   "property": "minecraft:custom_model_data",
+   "index": 0,
+   "on_true": {
     "type": "minecraft:model",
-    "model": "bowconquest:item/skill/listen"
+    "model": "bowconquest:item/skill/listen_on"
+   },
+   "on_false": {
+    "type": "minecraft:range_dispatch",
+    "property": "minecraft:cooldown",
+    "entries": [
+     {
+      "threshold": 0.0001,
+      "model": {
+       "type": "minecraft:model",
+       "model": "bowconquest:item/skill/listen_cd"
+      }
+     }
+    ],
+    "fallback": {
+     "type": "minecraft:model",
+     "model": "bowconquest:item/skill/listen"
+    }
    }
   }
  }

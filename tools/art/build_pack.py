@@ -351,6 +351,12 @@ F.fonts["space"] = [{"type": "space", "advances": adv}]
 F.write()
 
 # ---------------------------------------------------------------- item textures & models
+def hide_in_gui(model):
+    """ホットバーを消すので、GUI（スロット）ではアイテムを描かない。手に持った時などはそのまま。"""
+    return {"type": "minecraft:select", "property": "minecraft:display_context",
+            "cases": [{"when": ["gui", "fixed"], "model": {"type": "minecraft:empty"}}], "fallback": model}
+
+
 def item_model(path, tex):
     w(f"assets/{NS}/models/item/{path}.json", {"parent": "minecraft:item/generated", "textures": {"layer0": f"{NS}:item/{tex}"}})
     return {"type": "minecraft:model", "model": f"{NS}:item/{path}"}
@@ -364,10 +370,10 @@ for sid, shape, role, slot, a in skill_rows:
     cd = item_model(f"skill/{sid}_cd", f"skill/{sid}_cd")
     w(f"assets/{NS}/items/skill/{sid}.json", {
         "hand_animation_on_swap": False,
-        "model": {"type": "minecraft:condition", "property": "minecraft:custom_model_data", "index": 0,
+        "model": hide_in_gui({"type": "minecraft:condition", "property": "minecraft:custom_model_data", "index": 0,
                   "on_true": on,
                   "on_false": {"type": "minecraft:range_dispatch", "property": "minecraft:cooldown",
-                               "entries": [{"threshold": 0.0001, "model": cd}], "fallback": ready}}})
+                               "entries": [{"threshold": 0.0001, "model": cd}], "fallback": ready}})})
 
 for sid, shape, role, slot, a in ult_rows:
     b = badges[sid]
@@ -382,14 +388,14 @@ for sid, shape, role, slot, a in ult_rows:
     entries.append({"threshold": 1.0, "model": ready})
     w(f"assets/{NS}/items/skill/{sid}.json", {
         "hand_animation_on_swap": False,
-        "model": {"type": "minecraft:condition", "property": "minecraft:custom_model_data", "index": 0,
+        "model": hide_in_gui({"type": "minecraft:condition", "property": "minecraft:custom_model_data", "index": 0,
                   "on_true": on,
                   "on_false": {"type": "minecraft:range_dispatch", "property": "minecraft:custom_model_data", "index": 0,
-                               "entries": entries, "fallback": ready}}})
+                               "entries": entries, "fallback": ready}})})
 
 for a in ARCANA:
     w(f"assets/{NS}/textures/item/card/{a[0]}.png", card_imgs[a[0]])
-    w(f"assets/{NS}/items/card/{a[0]}.json", {"hand_animation_on_swap": False, "model": item_model(f"card/{a[0]}", f"card/{a[0]}")})
+    w(f"assets/{NS}/items/card/{a[0]}.json", {"hand_animation_on_swap": False, "model": hide_in_gui(item_model(f"card/{a[0]}", f"card/{a[0]}"))})
 
 w(f"assets/{NS}/items/ui/empty.json", {"model": {"type": "minecraft:empty"}})
 
@@ -418,7 +424,9 @@ for k in range(3):
     w(f"assets/{NS}/models/item/bow_pulling_{k}.json", {"parent": f"{NS}:item/bow", "textures": {"layer0": f"{NS}:item/bow_pulling_{k}"}})
 bowdef = json.load(open(f"{VAN}/items/bow.json"))
 s = json.dumps(bowdef).replace("minecraft:item/bow", f"{NS}:item/bow")
-w(f"assets/{NS}/items/bow.json", json.loads(s))
+bowj = json.loads(s)
+bowj["model"] = hide_in_gui(bowj["model"])
+w(f"assets/{NS}/items/bow.json", bowj)
 
 # ---------------------------------------------------------------- vanilla HUD tweaks
 clear = Image.new("RGBA", (182, 5), (0, 0, 0, 0))
@@ -431,6 +439,8 @@ for kind in ("", "absorbing_", "frozen_", "poisoned_", "withered_", "hardcore_",
 HEARTS += ["vehicle_container"]
 for hname in HEARTS:
     w(f"assets/minecraft/textures/gui/sprites/hud/heart/{hname}.png", Image.new("RGBA", (9, 9), (0, 0, 0, 0)))
+for f, size in (("hotbar", (182, 22)), ("hotbar_selection", (24, 23)), ("hotbar_offhand_left", (29, 24)), ("hotbar_offhand_right", (29, 24))):
+    w(f"assets/minecraft/textures/gui/sprites/hud/{f}.png", Image.new("RGBA", size, (0, 0, 0, 0)))
 for f in ("experience_bar_background", "experience_bar_progress"):
     w(f"assets/minecraft/textures/gui/sprites/hud/{f}.png", Image.new("RGBA", (182, 5), (0, 0, 0, 0)))
 for f in ("food_empty", "food_full", "food_half", "food_empty_hunger", "food_full_hunger", "food_half_hunger"):
