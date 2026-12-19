@@ -1,0 +1,10 @@
+name: BowConquest
+version: '${version}'
+main: io.github.savamiso2.bowconquest.BowConquestPlugin
+api-version: '26.3'
+description: 弓PvP 拠点占領戦（タロット15キャラ・マップ自動生成）
+authors: [savamiso2]
+permissions:
+  bowconquest.admin:
+    description: 試合の開始・停止、マップ生成、チーム編成
+    default: op

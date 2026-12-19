@@ -1,0 +1,102 @@
+# BowConquest 設定。数値はすべて仮（仕様書 v0.1 準拠）。/bp reload で読み直し。
+
+match:
+  # 試合を始められる最少人数。1にするとソロでテストできる
+  min-players: 2
+  duration-seconds: 720          # 12分
+  pick-seconds: 25               # キャラ選択の時間
+  countdown-seconds: 5
+  end-seconds: 10                # 結果表示の後ロビーに戻すまで
+  points-per-second-per-point: 1
+  # 人数ごとの自動調整（合計人数 >= players の行のうち一番下が使われる）
+  scaling:
+    - { players: 0,  points: 3, map-size: small,  respawn-seconds: 6,  target-score: 400 }
+    - { players: 10, points: 3, map-size: medium, respawn-seconds: 8,  target-score: 500 }
+    - { players: 17, points: 5, map-size: large,  respawn-seconds: 10, target-score: 700 }
+  # チーム人数が少ない側の復活時間を短くする秒数
+  underdog-respawn-bonus-seconds: 2
+  spawn-invulnerable-ticks: 40
+  # 敵陣に入った敵が受ける毎秒ダメージ
+  base-intruder-damage: 4
+
+capture:
+  radius: 4.5
+  seconds-to-capture: 8          # 1人で取る時間
+  max-counted-players: 3         # 何人分まで速くなるか
+  # 自軍拠点の中での補給
+  ammo-refill-interval-ticks: 40 # 2秒に1本
+  heal-per-second: 1
+  safe-spawn-enemy-radius: 15    # 近くに敵がいる拠点からは復活できない
+
+bow:
+  max-health: 20
+  damage:
+    full-head: 14
+    full-body: 7
+    half: 4
+    weak: 2
+  full-charge: 0.95              # これ以上の force をフルチャージ扱い
+  half-charge: 0.5
+  # 目線からこの高さ以内に刺さったら頭
+  headshot-band: 0.45
+  arrows-on-spawn: 16
+  max-arrows: 24
+  hit-knockback: 0.35
+
+ult:
+  charge-needed: 60
+  per-damage: 1.0
+  per-capture-second: 1.0
+  per-capture-complete: 8.0
+
+hud:
+  actionbar-interval-ticks: 4
+
+map:
+  world-name: bowpvp_arena
+  base-y: 64
+  # 前回生成したマップを試合開始時に作り直すか
+  regenerate-each-match: true
+  blocks-per-tick: 40000
+  sizes:
+    small:  { length: 96,  width: 56 }
+    medium: { length: 124, width: 72 }
+    large:  { length: 164, width: 92 }
+  # 見た目は後でリソースパックで差し替える前提の仮ブロック
+  palette:
+    foundation: minecraft:stone
+    ground-top: minecraft:grass_block
+    mid-top: minecraft:smooth_stone
+    high-top: minecraft:polished_andesite
+    cliff: minecraft:stone_bricks
+    ramp: minecraft:stone_brick_stairs
+    cover: minecraft:mossy_cobblestone
+    cover-low: minecraft:mossy_cobblestone_wall
+    pillar: minecraft:deepslate_bricks
+    building-wall: minecraft:oak_planks
+    building-frame: minecraft:stripped_oak_log
+    building-roof: minecraft:spruce_slab
+    ladder: minecraft:ladder
+    border: minecraft:deepslate_tiles
+    point-neutral: minecraft:white_concrete
+    point-red: minecraft:red_concrete
+    point-blue: minecraft:blue_concrete
+    point-floor: minecraft:smooth_quartz
+    base-red: minecraft:red_terracotta
+    base-blue: minecraft:blue_terracotta
+    temp-wall: minecraft:polished_tuff
+    ice-wall: minecraft:packed_ice
+    scaffold: minecraft:bamboo_planks
+
+# カスタムモデル（リソースパック）を使うときは true にし、
+# assets/<namespace>/items/skill/<スキルID>.json などを用意する
+models:
+  enabled: false
+  namespace: bowconquest
+
+lobby:
+  # 空なら最初のワールドのスポーン
+  world: ''
+  x: 0
+  y: 0
+  z: 0
