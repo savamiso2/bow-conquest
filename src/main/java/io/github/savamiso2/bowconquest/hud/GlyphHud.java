@@ -17,9 +17,9 @@ import static io.github.savamiso2.bowconquest.hud.GlyphText.*;
  * 下（アクションバー）: 矢の本数、スキル1、スキル2、ウルト（バッジの中にクールダウン秒数）。
  */
 public final class GlyphHud {
-    private static final int SCORE_SLOT = 24;
-    private static final int TIMER_SLOT = 40;
-    private static final int GAP = 3;
+    private static final int SCORE_SLOT = 28;
+    private static final int TIMER_SLOT = 44;
+    private static final int GAP = 4;
     private static final int POINT_GAP = 6;
 
     private final BowConquestPlugin plugin;

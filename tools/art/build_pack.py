@@ -97,6 +97,21 @@ class Fonts:
 F = Fonts()
 
 
+import pixfont2
+
+
+def styled(mask, col, shadow=(18, 10, 23, 150)):
+    h, wd = mask.shape
+    img = np.zeros((h + 1, wd + 1, 4), np.uint8)
+    sh = np.zeros((h + 1, wd + 1), bool)
+    sh[1:, 1:] = mask
+    img[sh] = shadow
+    m = np.zeros((h + 1, wd + 1), bool)
+    m[:h, :wd] = mask
+    img[m] = hexrgb(col)
+    return Image.fromarray(img, "RGBA")
+
+
 def outlined(mask, col, pad=1, outline=VOID):
     h, wd = mask.shape
     m = np.zeros((h + 2 * pad, wd + 2 * pad), bool)
@@ -126,25 +141,25 @@ SK_IN = F.alias("ui", "skills", SK, 9, 8)
 UL_IN = F.alias("ui", "ults", UL, 9, 8)
 
 # --- digits (outlined) for overlays and counters
-dig_cells = [[outlined(pixfont.mask(c), PAPER) for c in "0123456789./x:"]]
-NUM_HUD = F.sheet("hud", "digits", dig_cells, 9, 4)       # centred on a badge
-NUM_TOP = F.alias("top", "digits", NUM_HUD, 9, 8)          # on the score line
-NUM_UI = F.alias("ui", "digits", NUM_HUD, 9, 8)
-dig_y = [[outlined(pixfont.mask(c), YELLOW) for c in "0123456789./x:"]]
-NUM_HUD_Y = F.sheet("hud", "digits_y", dig_y, 9, 4)
-dig_r = [[outlined(pixfont.mask(c), "#e2595e") for c in "0123456789./x:"]]
-NUM_HUD_R = F.sheet("hud", "digits_r", dig_r, 9, 4)
+dig_cells = [[styled(pixfont2.mask(c), PAPER) for c in "0123456789./x:"]]
+NUM_HUD = F.sheet("hud", "digits", dig_cells, 10, 5)       # centred on a badge
+NUM_TOP = F.alias("top", "digits", NUM_HUD, 10, 9)          # on the score line
+NUM_UI = F.alias("ui", "digits", NUM_HUD, 10, 8)
+dig_y = [[styled(pixfont2.mask(c), YELLOW) for c in "0123456789./x:"]]
+NUM_HUD_Y = F.sheet("hud", "digits_y", dig_y, 10, 5)
+dig_r = [[styled(pixfont2.mask(c), "#e2595e") for c in "0123456789./x:"]]
+NUM_HUD_R = F.sheet("hud", "digits_r", dig_r, 10, 5)
 
 # --- arrow count icon (12x12) and bow lock mark
-am = raster(arrow((21.5, 2.5), -45, 26, head=8, shaft=3.4), 10)
-ARROW_ICON = F.sheet("hud", "arrow_icon", [[outlined(am, PAPER)]], 12, 6)
+am = raster(arrow((22, 2), -45, 28, head=9, shaft=2.4), 9)
+ARROW_ICON = F.sheet("hud", "arrow_icon", [[styled(am, PAPER)]], 10, 5)
 lock = raster(U(arrow((21.5, 2.5), -45, 26, head=8, shaft=3.4)), 10)
 xm = np.zeros((10, 10), bool)
 for i in range(10):
     xm[i, i] = xm[i, 9 - i] = True
     if i < 9:
         xm[i, i + 1] = xm[i, 8 - i] = True
-LOCK = F.sheet("hud", "lock", [[outlined(xm, "#e2595e")]], 12, 6)
+LOCK = F.sheet("hud", "lock", [[styled(xm, "#e2595e")]], 11, 5)
 
 # --- cards
 card_imgs = {a[0]: card(a[0], a[1], a[3]) for a in ARCANA}
@@ -155,69 +170,73 @@ CARD_BIG = F.alias("ui", "cards", CARD_UI, 40, 32)
 panel = Image.new("RGBA", (232, 13), hexrgb(VOID, 170))
 PANEL = F.sheet("top", "panel", [[panel]], 13, 9)
 
-BW, BH = 81, 7
+BW, BH = 84, 5
+TRACK = (18, 10, 23, 150)
 
 
 def score_bar(team, lvl, levels=40):
-    col = TEAM[team][0]
+    """3-dot tall parallelogram, ends cut at 45 degrees, thin dark track, no outline"""
+    col = hexrgb(TEAM[team][0])
     img = np.zeros((BH, BW, 4), np.uint8)
-    img[:, :] = hexrgb(VOID)
-    img[1:-1, 1:-1] = hexrgb(INK)
-    inner = BW - 2
-    n = round(inner * lvl / levels)
-    if n:
-        if team == "red":
-            img[1:-1, 1:1 + n] = hexrgb(col)
-        else:
-            img[1:-1, BW - 1 - n:BW - 1] = hexrgb(col)
-    # quarter ticks
-    for q in (1, 2, 3):
-        x = 1 + round(inner * q / 4)
-        img[1, x] = hexrgb(VOID)
-        img[-2, x] = hexrgb(VOID)
+    L = BW - 4          # usable length along the bar
+    n = round(L * lvl / levels)
+    for r in range(3):
+        off = 2 - r if team == "red" else r      # red leans "/", blue mirrors "\"
+        for i in range(L):
+            x = off + i
+            filled = (i < n) if team == "red" else (i >= L - n)
+            img[r, x] = col if filled else TRACK
+    # thin underline accent in team colour, full length (identifies the side)
+    for i in range(L):
+        x = i + (0 if team == "red" else 2)
+        img[4, x] = (*col[:3], 110)
     return Image.fromarray(img, "RGBA")
 
 
-BAR_R = F.sheet("top", "bar_red", [[score_bar("red", l)] for l in range(41)], 7, 7)
-BAR_B = F.sheet("top", "bar_blue", [[score_bar("blue", l)] for l in range(41)], 7, 7)
+BAR_R = F.sheet("top", "bar_red", [[score_bar("red", l)] for l in range(41)], 5, 6)
+BAR_B = F.sheet("top", "bar_blue", [[score_bar("blue", l)] for l in range(41)], 5, 6)
 
-PB = 18
-pt_shape = box(0.8, 0.8, 17.2, 17.2).buffer(-4).buffer(4, resolution=16)
+PB, PH = 17, 11
 
 
 def point_badge(letter, rim, fill):
-    cm = raster(pt_shape, PB, units=PB)
-    rim_m = erode(cm, 1, diag=True)
-    ink_m = erode(rim_m, 2, diag=True)
-    lm = np.zeros((PB, PB), bool)
-    lm[5:12, 6:11] = pixfont.mask(letter)
-    img = np.zeros((PB, PB, 4), np.uint8)
-    img[cm] = hexrgb(VOID)
-    img[rim_m] = hexrgb(rim)
-    img[ink_m] = hexrgb(fill)
-    img[dilate(lm, 1) & ink_m] = hexrgb(VOID)
-    img[lm] = hexrgb(PAPER)
+    """slanted tag. rim = accent (owner or yellow when contested), fill = body"""
+    img = np.zeros((PH, PB, 4), np.uint8)
+    for r in range(PH):
+        off = (PH - 1 - r) // 3
+        for x in range(off, off + 14):
+            img[r, x] = hexrgb(fill, 225)
+    # accent bar along the bottom
+    for x in range(0, 14):
+        img[PH - 1, x] = hexrgb(rim)
+        img[PH - 2, x] = hexrgb(rim)
+    lm = pixfont2.mask(letter)          # 9 x 7
+    ys, xs = np.where(lm)
+    for y, x in zip(ys, xs):
+        if y < PH - 2:
+            img[y, x + 5] = hexrgb(PAPER)
     return Image.fromarray(img, "RGBA")
 
 
-STATES = [("neutral", NEUTRAL[0], INK), ("red", TEAM["red"][0], TEAM["red"][1]), ("blue", TEAM["blue"][0], TEAM["blue"][1]),
-          ("neutral_c", YELLOW, INK), ("red_c", YELLOW, TEAM["red"][1]), ("blue_c", YELLOW, TEAM["blue"][1])]
+STATES = [("neutral", "#8a7a86", "#3a2e40"), ("red", "#ff8a8e", TEAM["red"][0]), ("blue", "#8cc2ff", TEAM["blue"][0]),
+          ("neutral_c", YELLOW, "#3a2e40"), ("red_c", YELLOW, TEAM["red"][0]), ("blue_c", YELLOW, TEAM["blue"][0])]
 pt_cells = [[point_badge(L, rim, fill) for (_, rim, fill) in STATES] for L in "ABCDE"]
-POINT = F.sheet("top", "points", pt_cells, 16, -6)
-POINT_WORLD = F.alias("world", "points", POINT, 16, 12)
+POINT = F.sheet("top", "points", pt_cells, 11, -5)
+POINT_WORLD = F.alias("world", "points", POINT, 11, 8)
 
 
 def cap_bar(team, lvl):
-    img = np.zeros((4, PB, 4), np.uint8)
-    img[:, :] = hexrgb(VOID)
-    img[1:-1, 1:-1] = hexrgb(INK)
-    n = round((PB - 2) * lvl / 8)
-    if n:
-        img[1:-1, 1:1 + n] = hexrgb(TEAM[team][0])
+    img = np.zeros((2, PB, 4), np.uint8)
+    L = 14
+    n = round(L * lvl / 8)
+    for r in range(2):
+        off = 1 - r
+        for i in range(L):
+            img[r, off + i] = hexrgb(TEAM[team][0]) if i < n else TRACK
     return Image.fromarray(img, "RGBA")
 
 
-CAP = {t: F.sheet("top", "cap_" + t, [[cap_bar(t, l) for l in range(9)]], 4, -24)[0] for t in ("red", "blue")}
+CAP = {t: F.sheet("top", "cap_" + t, [[cap_bar(t, l) for l in range(9)]], 2, -18)[0] for t in ("red", "blue")}
 
 # --- hit markers (subtitle, drawn 2x)
 def marker(kind):

@@ -64,7 +64,7 @@
   {
    "type": "bitmap",
    "file": "bowconquest:font/digits.png",
-   "height": 9,
+   "height": 10,
    "ascent": 8,
    "chars": [
     ""

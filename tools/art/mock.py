@@ -58,7 +58,7 @@ paste(card(a[0], a[1], role), hx + 3 + 8 * 20, H - 19, 16 / 40)
 dig = sheet("digits")
 def digit_img(ch, sh=dig):
     i = "0123456789./x:".index(ch)
-    return cell(sh, 0, i, 7, 9)
+    return cell(sh, 0, i, sh.width // 14, sh.height)
 y0 = H - 59 - 10
 ab = []
 arrow_i = sheet("arrow_icon")
@@ -67,17 +67,17 @@ b2 = badge(G[s2](), shape[s2], role, "cooldown")
 bu = fill_level(badge(G[u](), "diamond", role), badge(G[u](), "diamond", role, "cooldown"), 5, 8)
 total = 12 + 1 + 16 + 2 + 21 + 3 + 21 + 5 + 21
 x = (W - total) // 2
-paste(arrow_i, x, y0 + 4); x += 13
+paste(arrow_i, x, y0 + 5); x += 12
 for ch in "14":
-    paste(digit_img(ch), x, y0 + 6); x += 8
+    paste(digit_img(ch), x, y0 + 5); x += 9
 x += 2
 for b, num in ((b1, None), (b2, "9"), (bu, None)):
     w = paste(b, x, y0, 0.5)
     if num:
-        nw = len(num) * 8
+        nw = len(num) * 9
         xx = x + (w - nw) // 2 + 1
         for ch in num:
-            paste(digit_img(ch), xx, y0 + 6); xx += 8
+            paste(digit_img(ch), xx, y0 + 5); xx += 9
     x += w + 4
 
 # top bar
@@ -90,22 +90,22 @@ for ch in "312":
     pass
 def num(s, x, y):
     for ch in s:
-        paste(digit_img(ch), x, y); x += 8
+        paste(digit_img(ch), x, y); x += 9
     return x
-num("312", x + 24 - 24, ty)
-x += 24 + 3
-paste(cell(bars_r, 25, 0, 81, 7), x, ty + 1); x += 82 + 3
-num("07:41", x, ty); x += 40 + 3
-paste(cell(bars_b, 19, 0, 81, 7), x, ty + 1); x += 82 + 3
+num("312", x + 28 - 27, ty)
+x += 28 + 4
+paste(cell(bars_r, 25, 0, bars_r.width, 5), x, ty + 3); x += bars_r.width + 1 + 4
+num("07:41", x + 1, ty); x += 44 + 4
+paste(cell(bars_b, 19, 0, bars_b.width, 5), x, ty + 3); x += bars_b.width + 1 + 4
 num("245", x, ty)
-px = (W - (3 * 17 + 2 * 6)) // 2
+px = (W - (3 * 18 + 2 * 6)) // 2
 for i, st in enumerate((1, 3, 2)):
-    paste(cell(pts, i, st, 18, 18), px, ty + 14, 16 / 18)
+    paste(cell(pts, i, st, 17, 11), px, ty + 14)
     if i == 1:
-        paste(cell(capr, 0, 5, 18, 4), px - 1, ty + 32)
-    px += 17 + 6
+        paste(cell(capr, 0, 5, 17, 2), px, ty + 27)
+    px += 18 + 6
 # point label in world
-paste(cell(pts, 1, 3, 18, 18), 205, 96, 1.4)
+paste(cell(pts, 1, 3, 17, 11), 200, 100, 2)
 # crosshair + hit marker
 d.line((W // 2 - 4, H // 2, W // 2 + 4, H // 2), fill=(255, 255, 255, 255))
 d.line((W // 2, H // 2 - 4, W // 2, H // 2 + 4), fill=(255, 255, 255, 255))

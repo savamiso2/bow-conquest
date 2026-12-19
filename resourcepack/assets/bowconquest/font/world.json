@@ -3,8 +3,8 @@
   {
    "type": "bitmap",
    "file": "bowconquest:font/points.png",
-   "height": 16,
-   "ascent": 12,
+   "height": 11,
+   "ascent": 8,
    "chars": [
     "",
     "",
