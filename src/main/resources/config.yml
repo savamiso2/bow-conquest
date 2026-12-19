@@ -95,8 +95,8 @@ resource-pack:
   enabled: true
   # 内蔵HTTPサーバーのポート。外から届くように開けておく
   port: 8163
-  # プレイヤーから見たサーバーのアドレス。空なら server.properties の server-ip
-  # （それも空なら配信できないので警告を出し、文字だけのHUDになる）
+  # プレイヤーから見たサーバーのアドレス。空なら server.properties の server-ip、
+  # それも空なら、プレイヤーがサーバー一覧に入れたアドレスをそのまま使う（ふつうは空でOK）
   public-host: ''
   # 外部（Webサーバー等）に置く場合のURL。書くと内蔵サーバーは使わない（plugins/BowConquest/pack.zip を置いてね）
   url: ''

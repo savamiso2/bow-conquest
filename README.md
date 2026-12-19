@@ -77,7 +77,7 @@ Paper **26.3**（Java 25）向けのプラグイン。仕様書「弓PvP ゲー�
 ## 見た目（専用リソースパック）
 リソースパックはプラグインjarに入っていて、プラグインが自分で配る（内蔵HTTPサーバー）。入場前に送って、適用が終わってから入場させる。
 
-1. `config.yml` の `resource-pack.public-host` に、プレイヤーから見たサーバーのアドレスを書く（空なら server.properties の server-ip）
+1. `config.yml` の `resource-pack.public-host` は、ふつうは空でよい（プレイヤーが接続に使ったアドレスで配る）。プロキシ越しなどで違うアドレスにしたいときだけ書く
 2. `resource-pack.port`（初期値 8163）を外から届くように開ける
 3. Webサーバー等に置きたいときは `resource-pack.url` にURLを書き、`plugins/BowConquest/pack.zip` に同じzipを置く（SHA-1をそこから計算する）
 

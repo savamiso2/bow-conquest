@@ -34,6 +34,7 @@ public final class PackServer implements Listener {
     private byte[] bytes;
     private String sha1;
     private URI uri;
+    private String path;
 
     public PackServer(BowConquestPlugin plugin) {
         this.plugin = plugin;
@@ -61,11 +62,6 @@ public final class PackServer implements Listener {
                 plugin.getLogger().info("リソースパックは外部URLから配信します: " + s.packUrl + "（SHA-1 " + sha1 + "）");
                 return;
             }
-            if (s.packHost.isEmpty()) {
-                plugin.getLogger().warning("resource-pack.public-host も server-ip も空なので、リソースパックを配信できません。"
-                        + "config.yml の resource-pack.public-host にプレイヤーから見えるアドレスを書いてください（文字だけのHUDで動きます）");
-                return;
-            }
             http = HttpServer.create(new InetSocketAddress(s.packPort), 0);
             http.createContext("/", ex -> {
                 try (ex) {
@@ -80,8 +76,10 @@ public final class PackServer implements Listener {
             });
             http.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
             http.start();
-            uri = URI.create("http://" + s.packHost + ":" + s.packPort + "/pack-" + sha1.substring(0, 12) + ".zip");
-            plugin.getLogger().info("リソースパックを配信中: " + uri);
+            path = "/pack-" + sha1.substring(0, 12) + ".zip";
+            uri = URI.create("http://" + (s.packHost.isEmpty() ? "localhost" : s.packHost) + ":" + s.packPort + path);
+            plugin.getLogger().info("リソースパックを配信中（ポート " + s.packPort + "）。"
+                    + (s.packHost.isEmpty() ? "アドレスはプレイヤーが接続に使ったものを使います" : "アドレス: " + s.packHost));
         } catch (Exception e) {
             plugin.getLogger().log(Level.WARNING, "リソースパックの配信を始められませんでした", e);
             uri = null;
@@ -97,7 +95,7 @@ public final class PackServer implements Listener {
         return uri != null;
     }
 
-    public ResourcePackRequest request(CompletableFuture<Boolean> done) {
+    public ResourcePackRequest request(CompletableFuture<Boolean> done, URI uri) {
         Settings s = plugin.settings();
         return ResourcePackRequest.resourcePackRequest()
                 .packs(ResourcePackInfo.resourcePackInfo()
@@ -119,7 +117,16 @@ public final class PackServer implements Listener {
     public void onConfigure(AsyncPlayerConnectionConfigureEvent e) {
         if (!active()) return;
         CompletableFuture<Boolean> done = new CompletableFuture<>();
-        e.getConnection().getAudience().sendResourcePacks(request(done));
+        URI target = uri;
+        // public-host を書いていなければ、プレイヤーが接続に使ったアドレス（サーバー一覧に入れたもの）で配る
+        if (plugin.settings().packHost.isEmpty() && path != null) {
+            java.net.InetSocketAddress vh = e.getConnection().getVirtualHost();
+            String host = vh == null ? "localhost" : vh.getHostString();
+            if (host.endsWith(".")) host = host.substring(0, host.length() - 1);
+            if (host.contains(":")) host = "[" + host + "]";
+            target = URI.create("http://" + host + ":" + plugin.settings().packPort + path);
+        }
+        e.getConnection().getAudience().sendResourcePacks(request(done, target));
         try {
             done.get(60, TimeUnit.SECONDS);
         } catch (Exception ignored) {

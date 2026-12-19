@@ -120,7 +120,7 @@ public final class Settings {
         packUrl = c.getString("resource-pack.url", "").trim();
         packPrompt = c.getString("resource-pack.prompt", "弓PvPの専用リソースパック（アイコン・HUD・画面エフェクト）を適用します");
         String vis = String.valueOf(c.get("visuals.enabled", "auto"));
-        boolean delivering = packEnabled && (!packUrl.isEmpty() || !packHost.isEmpty());
+        boolean delivering = packEnabled;
         modelsEnabled = vis.equalsIgnoreCase("auto") ? delivering : Boolean.parseBoolean(vis);
         gadgetModels = modelsEnabled && c.getBoolean("visuals.gadget-models", false);
         modelNamespace = "bowconquest";
