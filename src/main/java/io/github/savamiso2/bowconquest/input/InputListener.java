@@ -123,7 +123,11 @@ public final class InputListener implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onHeld(PlayerItemHeldEvent e) {
         GamePlayer gp = game().get(e.getPlayer());
-        if (gp != null && game().running() && gp.alive()) e.setCancelled(true); // 常に弓を持つ
+        if (gp != null && game().running() && gp.alive()) {
+            e.setCancelled(true); // 常に弓を持つ
+            // 自陣で9キー（キャラカードの枠）を押したらキャラ変更
+            if (e.getNewSlot() == 8 && game().inOwnBase(gp)) plugin.characterMenu().open(e.getPlayer());
+        }
     }
 
     @EventHandler(ignoreCancelled = true)

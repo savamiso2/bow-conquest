@@ -243,8 +243,9 @@ public final class GameManager {
     public void pick(Player p, Arcana a) {
         GamePlayer gp = get(p);
         if (gp == null) { p.sendMessage(Text.err("試合に参加していません。")); return; }
-        if (gp.state == GamePlayer.State.ALIVE && phase == Phase.RUNNING) {
-            p.sendMessage(Text.err("キャラは試合前か、倒されて復活を待つ間だけ変えられます。"));
+        boolean swapInBase = gp.state == GamePlayer.State.ALIVE && phase == Phase.RUNNING;
+        if (swapInBase && !inOwnBase(gp)) {
+            p.sendMessage(Text.err("試合中にキャラを変えられるのは、自陣にいる間か復活待ちの間だけです。"));
             return;
         }
         if (taken(gp.team, a, gp)) {
@@ -262,6 +263,17 @@ public final class GameManager {
             if (m != null && m != p) m.sendMessage(Text.c("  " + p.getName() + " → " + a.title(), a.role.color));
         }
         if (phase == Phase.RUNNING && gp.state == GamePlayer.State.PICKING) respawn(gp);
+        if (swapInBase && changed) {
+            // その場で持ち替え。スキルのクールダウンは新しいキャラなので空にする
+            gp.resetLife();
+            gp.cooldownUntil[0] = gp.cooldownUntil[1] = 0;
+            p.removePotionEffect(PotionEffectType.SLOWNESS);
+            int arrows = arrows(p);
+            equip(gp);
+            int now = arrows(p);
+            if (now < arrows) giveArrows(p, arrows - now);
+            Fx.cast(p.getLocation(), org.bukkit.Color.fromRGB(a.role.color.value()), Sound.ITEM_ARMOR_EQUIP_CHAIN);
+        }
         if (phase == Phase.PICKING) equipLobby(gp);
     }
 
@@ -299,6 +311,12 @@ public final class GameManager {
             default -> {}
         }
         if (phase != Phase.IDLE) plugin.postFx().tick(players.values());
+    }
+
+    /** 生きていて自陣の中にいるか（自陣ならキャラを変えられる）。 */
+    public boolean inOwnBase(GamePlayer gp) {
+        Player p = gp.player();
+        return p != null && arena != null && gp.alive() && arena.baseZones.get(gp.team).contains(p.getLocation().toVector());
     }
 
     private void keepInBase() {
@@ -368,6 +386,14 @@ public final class GameManager {
                 }
                 if (second && p.getHealth() < maxHealth(p)) heal(gp, c.healPerSecond);
             }
+            boolean inBase = arena.baseZones.get(gp.team).contains(loc.toVector());
+            if (inBase && !gp.wasInBase) {
+                p.sendMessage(Text.info("自陣ではキャラを変えられます: ").append(
+                        Component.text("[キャラ変更]", NamedTextColor.LIGHT_PURPLE)
+                                .clickEvent(ClickEvent.callback(x -> plugin.characterMenu().open(p)))
+                                .hoverEvent(HoverEvent.showText(Component.text("9キー（キャラカード）でも開けます")))));
+            }
+            gp.wasInBase = inBase;
             if (second) {
                 BoundingBox enemyBase = arena.baseZones.get(gp.team.other());
                 if (enemyBase.contains(loc.toVector())) {

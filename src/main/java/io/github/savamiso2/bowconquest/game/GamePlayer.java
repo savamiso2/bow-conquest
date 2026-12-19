@@ -46,6 +46,7 @@ public final class GamePlayer {
     public double captureCarry;  // ウルトの端数
     /** ホットバーのスキル表示の最後の状態（描き直しの判定用） */
     public final String[] slotState = new String[3];
+    public boolean wasInBase;
 
     public int kills, deaths, captures;
     public double damageDealt;
