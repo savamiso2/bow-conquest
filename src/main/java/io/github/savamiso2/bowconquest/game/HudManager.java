@@ -45,7 +45,7 @@ public final class HudManager {
             st.prefix(Component.text("[" + t.label + "] ", t.text));
             st.setAllowFriendlyFire(false);
             st.setCanSeeFriendlyInvisibles(true);
-            st.setOption(org.bukkit.scoreboard.Team.Option.NAME_TAG_VISIBILITY, org.bukkit.scoreboard.Team.OptionStatus.FOR_OWN_TEAM);
+            st.setOption(org.bukkit.scoreboard.Team.Option.NAME_TAG_VISIBILITY, org.bukkit.scoreboard.Team.OptionStatus.FOR_OTHER_TEAMS);
             st.setOption(org.bukkit.scoreboard.Team.Option.COLLISION_RULE, org.bukkit.scoreboard.Team.OptionStatus.FOR_OWN_TEAM);
         }
         side = board.registerNewObjective("bowconquest", Criteria.DUMMY, Component.text("弓 拠点占領戦", NamedTextColor.GOLD));
