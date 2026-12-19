@@ -216,11 +216,12 @@ public final class GlyphHud {
 
     public Component inlineSkill(String id) {
         String g = Glyphs.INLINE.get(id);
-        return g == null ? Component.empty() : glyph(g, UI);
+        // 子にフォントが継がれないよう、親はフォントなしにして後ろに空白を付ける
+        return g == null ? Component.empty() : Component.textOfChildren(glyph(g, UI), Component.text(" "));
     }
 
     public Component card(String arcanaId, boolean big) {
         String g = (big ? Glyphs.CARD_BIG : Glyphs.CARD).get(arcanaId);
-        return g == null ? Component.empty() : glyph(g, UI);
+        return g == null ? Component.empty() : Component.textOfChildren(glyph(g, UI), Component.text(" "));
     }
 }
