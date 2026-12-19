@@ -26,13 +26,13 @@ def const(n): return dec(re.search(r"String %s = \"([^\"]*)\"" % n, J).group(1))
 def mp(n):
     body = re.search(r"Map<String, String> %s = Map.ofEntries\((.*?)\);" % n, J, re.S).group(1)
     return {k: dec(v) for k, v in re.findall(r'Map.entry\("([^"]+)", "([^"]*)"\)', body)}
-W, H = 480, 270
+W, H = 640, 360
 img = Image.new("RGBA", (W, H))
 bg = np.zeros((H, W, 3))
 for y in range(H):
     t = y / H
-    bg[y] = (np.array([120, 170, 215]) * (1 - t) + np.array([200, 215, 225]) * t) if y < 140 else np.array([92, 120, 70]) * (1.1 - (y - 140) / 300)
-bg[115:160, 60:160] = [130, 128, 135]; bg[100:160, 330:420] = [140, 135, 130]; bg[140:200, 200:280] = [110, 105, 100]
+    bg[y] = (np.array([120, 170, 215]) * (1 - t) + np.array([200, 215, 225]) * t) if y < 180 else np.array([92, 120, 70]) * (1.1 - (y - 180) / 400)
+bg[140:200, 60:200] = [130, 128, 135]; bg[120:200, 420:560] = [140, 135, 130]; bg[180:260, 270:370] = [110, 105, 100]
 img = Image.fromarray(bg.astype(np.uint8)).convert("RGBA")
 def draw(text, x, texttop):
     for ch in text:
@@ -55,24 +55,39 @@ for i in range(10):
 a = ARCANA[3]  # hermit
 top = H - 72
 SK, UL = mp("SKILL"), mp("ULT")
-draw(mp("CARD_HUD")[a[0]], cx - 208, top)
+L = min(0, 222 - cx); R = max(0, cx - 214)
+draw(mp("CARD_HUD")[a[0]], cx - 208 + L, top)
 hp = 14
-draw(digits(str(hp), const("NUM_HP")), cx - 188, top)
-draw(const("HP")[hp], cx - 188, top)
+draw(digits(str(hp), const("NUM_HP")), cx - 188 + L, top)
+draw(const("HP")[hp], cx - 188 + L, top)
 ug = UL[a[6]][2 + 5]
 uw = width(ug); ux = -uw // 2
-draw(const("KEY_ULT")[2], cx + ux - 13, top)
+# ring (what text.fsh draws)
+import math
+fill = 0.65; rc = (169, 122, 224)
+ring = Image.new("RGBA", (48, 48))
+for yy in range(48):
+    for xx in range(48):
+        px, py = (xx + .5) / 48 - .5, (yy + .5) / 48 - .5
+        r = math.hypot(px, py) * 48
+        if r > 23.6 or r < 18.4: continue
+        t = (math.atan2(px, -py) % (2 * math.pi)) / (2 * math.pi)
+        if r > 22.6 or r < 19.4: ring.putpixel((xx, yy), (18, 10, 23, 216))
+        elif t <= fill: ring.putpixel((xx, yy), rc + (255,))
+        else: ring.putpixel((xx, yy), (18, 10, 23, 140))
+img.alpha_composite(ring, (cx + ux + (uw - 49) // 2, top + 7 - (70 - 65)))
+draw(const("KEY_ULT")[2], cx + ux - 19, top)
 draw(ug, cx + ux, top)
 t = digits("65", const("NUM_ULT")) + const("PCT")
 draw(t, cx + ux + (uw - width(t)) // 2, top)
 for i, (sid, st, x, key) in enumerate(((a[4], 1, 98, 0), (a[5], 2, 123, 1))):
     g = SK[sid][st]; w = width(g)
-    draw(const("KEY")[key], cx + x + (w - width(const("KEY")[key])) // 2, top)
-    draw(g, cx + x, top)
+    draw(const("KEY")[key], cx + R + x + (w - width(const("KEY")[key])) // 2, top)
+    draw(g, cx + R + x, top)
     if st == 2:
-        n = digits("9", const("NUM_HUD")); draw(n, cx + x + (w - width(n)) // 2, top)
-draw(const("ARROW"), cx + 150, top)
-draw(digits("14", const("NUM_HUD")), cx + 162, top)
+        n = digits("9", const("NUM_HUD")); draw(n, cx + R + x + (w - width(n)) // 2, top)
+draw(const("ARROW"), cx + R + 150, top)
+draw(digits("14", const("NUM_HUD")), cx + R + 162, top)
 # ---- top bossbar (approx: title text top at y=3)
 tt = 3
 x = cx - 132

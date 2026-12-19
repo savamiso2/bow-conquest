@@ -162,11 +162,19 @@
   },
   {
    "type": "bitmap",
+   "file": "bowconquest:font/ult_ring.png",
+   "height": 48,
+   "ascent": 5,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
    "file": "bowconquest:font/hp.png",
    "height": 6,
    "ascent": -51,
    "chars": [
-    "",
     "",
     "",
     "",
@@ -186,7 +194,8 @@
     "",
     "",
     "",
-    ""
+    "",
+    ""
    ]
   },
   {
@@ -195,7 +204,6 @@
    "height": 6,
    "ascent": -51,
    "chars": [
-    "",
     "",
     "",
     "",
@@ -215,7 +223,8 @@
     "",
     "",
     "",
-    ""
+    "",
+    ""
    ]
   },
   {
@@ -224,7 +233,7 @@
    "height": 20,
    "ascent": -39,
    "chars": [
-    ""
+    ""
    ]
   }
  ]

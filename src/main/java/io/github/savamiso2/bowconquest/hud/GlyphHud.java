@@ -110,9 +110,13 @@ public final class GlyphHud {
         final TextComponent.Builder b = Component.text();
         int cur = -HALF;
 
+        /** 今の色（コアシェーダーへの合図）。白=そのまま、LEFT/RIGHT=画面の端へ寄せる。 */
+        int color = WHITE;
+
         void put(int x, String glyphs) {
             if (glyphs == null || glyphs.isEmpty()) return;
-            b.append(shift(x - cur)).append(glyph(glyphs, HUD));
+            b.append(shift(x - cur)).append(Component.text(glyphs, net.kyori.adventure.text.format.TextColor.color(color))
+                    .font(HUD).shadowColor(net.kyori.adventure.text.format.ShadowColor.none()));
             cur = x + width(glyphs);
         }
 
@@ -127,6 +131,9 @@ public final class GlyphHud {
         }
     }
 
+    // text.vsh（パックのコアシェーダー）が見る色
+    private static final int WHITE = 0xFFFFFF, LEFT = 0xFE0101, RIGHT = 0xFE0102;
+
     private static final int CARD_X = -208, HP_X = -188;
     private static final int S1_X = 98, S2_X = 123, AMMO_X = 150, LOCK_X = 186;
 
@@ -134,6 +141,7 @@ public final class GlyphHud {
         Line l = new Line();
         Player p = gp.player();
         // 左下: キャラカードと体力
+        l.color = LEFT;
         String card = Glyphs.CARD_HUD.get(gp.arcana.id());
         l.put(CARD_X, card);
         int hp = p == null ? 0 : (int) Math.ceil(p.getHealth());
@@ -142,9 +150,11 @@ public final class GlyphHud {
         l.put(HP_X, String.valueOf(at(low ? Glyphs.HP_LOW : Glyphs.HP, Math.max(0, Math.min(20, hp)))));
 
         // 中央: ウルト
+        l.color = WHITE;
         ult(l, gp);
 
         // 右下: スキル2つ（キー表示つき）と矢の本数
+        l.color = RIGHT;
         skill(l, gp, 0, plugin.skills().get(gp.arcana.skill1), S1_X, Glyphs.KEY.charAt(0), now);
         skill(l, gp, 1, plugin.skills().get(gp.arcana.skill2), S2_X, Glyphs.KEY.charAt(1), now);
         l.put(AMMO_X, Glyphs.ARROW);
@@ -193,7 +203,14 @@ public final class GlyphHud {
         }
         int w = width(g);
         int x = -w / 2;
-        l.put(x - 13, Glyphs.KEY_ULT.substring(2, 3));
+        // 円ゲージ（シェーダーが描く）: R=253, G=溜まり具合, B=役割
+        int fill = (int) Math.round(Math.max(0, Math.min(1, ratio)) * 255);
+        if ((gp.armed != null && gp.armedIsUlt) || gp.lightShots > 0) fill = 255;
+        int rw = width(Glyphs.ULT_RING);
+        l.color = (253 << 16) | (fill << 8) | gp.arcana.role.ordinal();
+        l.put(x + (w - rw) / 2, Glyphs.ULT_RING);
+        l.color = WHITE;
+        l.put(x - 19, Glyphs.KEY_ULT.substring(2, 3));
         l.put(x, g);
         if (top != null) l.center(x, w, top);
         if (inside != null) l.center(x, w, inside);

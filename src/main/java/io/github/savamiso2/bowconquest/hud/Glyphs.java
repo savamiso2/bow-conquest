@@ -8,7 +8,7 @@ public final class Glyphs {
 
     public static final int BASE = 0xE000;
     /** advance (px) of each generated glyph, index = codepoint - BASE */
-    public static final int[] ADV = {20,20,20,21,21,21,21,21,21,21,21,21,20,20,20,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,20,20,20,20,20,20,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,9,9,9,10,10,10,10,10,10,10,10,10,9,9,9,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,9,9,9,9,9,9,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,7,6,7,7,7,7,7,7,7,7,4,7,7,5,7,6,7,7,7,7,7,7,7,7,4,7,7,5,7,6,7,7,7,7,7,7,7,7,4,7,7,5,7,6,7,7,7,7,7,7,7,7,4,7,7,5,7,6,7,7,7,7,7,7,7,7,4,7,7,5,7,6,7,7,7,7,7,7,7,7,4,7,7,5,7,6,7,7,7,7,7,7,7,7,4,7,7,5,7,6,7,7,7,7,7,7,7,7,4,7,7,5,10,12,12,12,12,12,12,12,6,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,35,35,35,35,35,35,35,35,35,35,35,35,35,35,35,233,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,9,9,9};
+    public static final int[] ADV = {20,20,20,21,21,21,21,21,21,21,21,21,20,20,20,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,20,20,20,20,20,20,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,21,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,40,9,9,9,10,10,10,10,10,10,10,10,10,9,9,9,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,9,9,9,9,9,9,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,7,6,7,7,7,7,7,7,7,7,4,7,7,5,7,6,7,7,7,7,7,7,7,7,4,7,7,5,7,6,7,7,7,7,7,7,7,7,4,7,7,5,7,6,7,7,7,7,7,7,7,7,4,7,7,5,7,6,7,7,7,7,7,7,7,7,4,7,7,5,7,6,7,7,7,7,7,7,7,7,4,7,7,5,7,6,7,7,7,7,7,7,7,7,4,7,7,5,7,6,7,7,7,7,7,7,7,7,4,7,7,5,10,12,12,12,12,12,12,12,6,49,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,91,15,15,15,15,15,15,15,15,15,15,15,15,15,15,15,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,35,35,35,35,35,35,35,35,35,35,35,35,35,35,35,233,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,83,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,18,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,16,9,9,9};
 
     /** skill id -> [ready, active, cooldown] (actionbar size) */
     public static final Map<String, String> SKILL = Map.ofEntries(
@@ -107,37 +107,37 @@ public final class Glyphs {
             Map.entry("war_banner", "\uE1CC"),
             Map.entry("maelstrom", "\uE1D6"));
     public static final Map<String, String> CARD = Map.ofEntries(
-            Map.entry("chariot", "\uE283"),
-            Map.entry("devil", "\uE284"),
-            Map.entry("tower", "\uE285"),
-            Map.entry("hermit", "\uE286"),
-            Map.entry("magician", "\uE287"),
-            Map.entry("star", "\uE288"),
-            Map.entry("high_priestess", "\uE289"),
-            Map.entry("moon", "\uE28A"),
-            Map.entry("fool", "\uE28B"),
-            Map.entry("emperor", "\uE28C"),
-            Map.entry("hanged_man", "\uE28D"),
-            Map.entry("justice", "\uE28E"),
-            Map.entry("temperance", "\uE28F"),
-            Map.entry("sun", "\uE290"),
-            Map.entry("wheel_of_fortune", "\uE291"));
+            Map.entry("chariot", "\uE284"),
+            Map.entry("devil", "\uE285"),
+            Map.entry("tower", "\uE286"),
+            Map.entry("hermit", "\uE287"),
+            Map.entry("magician", "\uE288"),
+            Map.entry("star", "\uE289"),
+            Map.entry("high_priestess", "\uE28A"),
+            Map.entry("moon", "\uE28B"),
+            Map.entry("fool", "\uE28C"),
+            Map.entry("emperor", "\uE28D"),
+            Map.entry("hanged_man", "\uE28E"),
+            Map.entry("justice", "\uE28F"),
+            Map.entry("temperance", "\uE290"),
+            Map.entry("sun", "\uE291"),
+            Map.entry("wheel_of_fortune", "\uE292"));
     public static final Map<String, String> CARD_BIG = Map.ofEntries(
-            Map.entry("chariot", "\uE2A1"),
-            Map.entry("devil", "\uE2A2"),
-            Map.entry("tower", "\uE2A3"),
-            Map.entry("hermit", "\uE2A4"),
-            Map.entry("magician", "\uE2A5"),
-            Map.entry("star", "\uE2A6"),
-            Map.entry("high_priestess", "\uE2A7"),
-            Map.entry("moon", "\uE2A8"),
-            Map.entry("fool", "\uE2A9"),
-            Map.entry("emperor", "\uE2AA"),
-            Map.entry("hanged_man", "\uE2AB"),
-            Map.entry("justice", "\uE2AC"),
-            Map.entry("temperance", "\uE2AD"),
-            Map.entry("sun", "\uE2AE"),
-            Map.entry("wheel_of_fortune", "\uE2AF"));
+            Map.entry("chariot", "\uE2A2"),
+            Map.entry("devil", "\uE2A3"),
+            Map.entry("tower", "\uE2A4"),
+            Map.entry("hermit", "\uE2A5"),
+            Map.entry("magician", "\uE2A6"),
+            Map.entry("star", "\uE2A7"),
+            Map.entry("high_priestess", "\uE2A8"),
+            Map.entry("moon", "\uE2A9"),
+            Map.entry("fool", "\uE2AA"),
+            Map.entry("emperor", "\uE2AB"),
+            Map.entry("hanged_man", "\uE2AC"),
+            Map.entry("justice", "\uE2AD"),
+            Map.entry("temperance", "\uE2AE"),
+            Map.entry("sun", "\uE2AF"),
+            Map.entry("wheel_of_fortune", "\uE2B0"));
     /** digits 0-9 then . / x */
     public static final String NUM_HUD = "\uE1E0\uE1E1\uE1E2\uE1E3\uE1E4\uE1E5\uE1E6\uE1E7\uE1E8\uE1E9\uE1EA\uE1EB\uE1EC\uE1ED";
     public static final String NUM_HUD_Y = "\uE20A\uE20B\uE20C\uE20D\uE20E\uE20F\uE210\uE211\uE212\uE213\uE214\uE215\uE216\uE217";
@@ -152,33 +152,34 @@ public final class Glyphs {
     public static final String KEY = "\uE252\uE253\uE254";
     public static final String KEY_ULT = "\uE255\uE256\uE257";
     public static final String PCT = "\uE258";
-    public static final String HP = "\uE259\uE25A\uE25B\uE25C\uE25D\uE25E\uE25F\uE260\uE261\uE262\uE263\uE264\uE265\uE266\uE267\uE268\uE269\uE26A\uE26B\uE26C\uE26D";
-    public static final String HP_LOW = "\uE26E\uE26F\uE270\uE271\uE272\uE273\uE274\uE275\uE276\uE277\uE278\uE279\uE27A\uE27B\uE27C\uE27D\uE27E\uE27F\uE280\uE281\uE282";
+    public static final String ULT_RING = "\uE259";
+    public static final String HP = "\uE25A\uE25B\uE25C\uE25D\uE25E\uE25F\uE260\uE261\uE262\uE263\uE264\uE265\uE266\uE267\uE268\uE269\uE26A\uE26B\uE26C\uE26D\uE26E";
+    public static final String HP_LOW = "\uE26F\uE270\uE271\uE272\uE273\uE274\uE275\uE276\uE277\uE278\uE279\uE27A\uE27B\uE27C\uE27D\uE27E\uE27F\uE280\uE281\uE282\uE283";
     public static final Map<String, String> CARD_HUD = Map.ofEntries(
-            Map.entry("chariot", "\uE292"),
-            Map.entry("devil", "\uE293"),
-            Map.entry("tower", "\uE294"),
-            Map.entry("hermit", "\uE295"),
-            Map.entry("magician", "\uE296"),
-            Map.entry("star", "\uE297"),
-            Map.entry("high_priestess", "\uE298"),
-            Map.entry("moon", "\uE299"),
-            Map.entry("fool", "\uE29A"),
-            Map.entry("emperor", "\uE29B"),
-            Map.entry("hanged_man", "\uE29C"),
-            Map.entry("justice", "\uE29D"),
-            Map.entry("temperance", "\uE29E"),
-            Map.entry("sun", "\uE29F"),
-            Map.entry("wheel_of_fortune", "\uE2A0"));
+            Map.entry("chariot", "\uE293"),
+            Map.entry("devil", "\uE294"),
+            Map.entry("tower", "\uE295"),
+            Map.entry("hermit", "\uE296"),
+            Map.entry("magician", "\uE297"),
+            Map.entry("star", "\uE298"),
+            Map.entry("high_priestess", "\uE299"),
+            Map.entry("moon", "\uE29A"),
+            Map.entry("fool", "\uE29B"),
+            Map.entry("emperor", "\uE29C"),
+            Map.entry("hanged_man", "\uE29D"),
+            Map.entry("justice", "\uE29E"),
+            Map.entry("temperance", "\uE29F"),
+            Map.entry("sun", "\uE2A0"),
+            Map.entry("wheel_of_fortune", "\uE2A1"));
     public static final String LOCK = "\uE251";
-    public static final String PANEL = "\uE2B0";
-    public static final String BAR_RED = "\uE2B1\uE2B2\uE2B3\uE2B4\uE2B5\uE2B6\uE2B7\uE2B8\uE2B9\uE2BA\uE2BB\uE2BC\uE2BD\uE2BE\uE2BF\uE2C0\uE2C1\uE2C2\uE2C3\uE2C4\uE2C5\uE2C6\uE2C7\uE2C8\uE2C9\uE2CA\uE2CB\uE2CC\uE2CD\uE2CE\uE2CF\uE2D0\uE2D1\uE2D2\uE2D3\uE2D4\uE2D5\uE2D6\uE2D7\uE2D8\uE2D9";
-    public static final String BAR_BLUE = "\uE2DA\uE2DB\uE2DC\uE2DD\uE2DE\uE2DF\uE2E0\uE2E1\uE2E2\uE2E3\uE2E4\uE2E5\uE2E6\uE2E7\uE2E8\uE2E9\uE2EA\uE2EB\uE2EC\uE2ED\uE2EE\uE2EF\uE2F0\uE2F1\uE2F2\uE2F3\uE2F4\uE2F5\uE2F6\uE2F7\uE2F8\uE2F9\uE2FA\uE2FB\uE2FC\uE2FD\uE2FE\uE2FF\uE300\uE301\uE302";
+    public static final String PANEL = "\uE2B1";
+    public static final String BAR_RED = "\uE2B2\uE2B3\uE2B4\uE2B5\uE2B6\uE2B7\uE2B8\uE2B9\uE2BA\uE2BB\uE2BC\uE2BD\uE2BE\uE2BF\uE2C0\uE2C1\uE2C2\uE2C3\uE2C4\uE2C5\uE2C6\uE2C7\uE2C8\uE2C9\uE2CA\uE2CB\uE2CC\uE2CD\uE2CE\uE2CF\uE2D0\uE2D1\uE2D2\uE2D3\uE2D4\uE2D5\uE2D6\uE2D7\uE2D8\uE2D9\uE2DA";
+    public static final String BAR_BLUE = "\uE2DB\uE2DC\uE2DD\uE2DE\uE2DF\uE2E0\uE2E1\uE2E2\uE2E3\uE2E4\uE2E5\uE2E6\uE2E7\uE2E8\uE2E9\uE2EA\uE2EB\uE2EC\uE2ED\uE2EE\uE2EF\uE2F0\uE2F1\uE2F2\uE2F3\uE2F4\uE2F5\uE2F6\uE2F7\uE2F8\uE2F9\uE2FA\uE2FB\uE2FC\uE2FD\uE2FE\uE2FF\uE300\uE301\uE302\uE303";
     /** [letter A-E] -> states: neutral, red, blue, neutral_contested, red_contested, blue_contested */
-    public static final String[] POINT = {"\uE303\uE304\uE305\uE306\uE307\uE308", "\uE309\uE30A\uE30B\uE30C\uE30D\uE30E", "\uE30F\uE310\uE311\uE312\uE313\uE314", "\uE315\uE316\uE317\uE318\uE319\uE31A", "\uE31B\uE31C\uE31D\uE31E\uE31F\uE320"};
-    public static final String[] POINT_WORLD = {"\uE321\uE322\uE323\uE324\uE325\uE326", "\uE327\uE328\uE329\uE32A\uE32B\uE32C", "\uE32D\uE32E\uE32F\uE330\uE331\uE332", "\uE333\uE334\uE335\uE336\uE337\uE338", "\uE339\uE33A\uE33B\uE33C\uE33D\uE33E"};
-    public static final String CAP_RED = "\uE33F\uE340\uE341\uE342\uE343\uE344\uE345\uE346\uE347";
-    public static final String CAP_BLUE = "\uE348\uE349\uE34A\uE34B\uE34C\uE34D\uE34E\uE34F\uE350";
+    public static final String[] POINT = {"\uE304\uE305\uE306\uE307\uE308\uE309", "\uE30A\uE30B\uE30C\uE30D\uE30E\uE30F", "\uE310\uE311\uE312\uE313\uE314\uE315", "\uE316\uE317\uE318\uE319\uE31A\uE31B", "\uE31C\uE31D\uE31E\uE31F\uE320\uE321"};
+    public static final String[] POINT_WORLD = {"\uE322\uE323\uE324\uE325\uE326\uE327", "\uE328\uE329\uE32A\uE32B\uE32C\uE32D", "\uE32E\uE32F\uE330\uE331\uE332\uE333", "\uE334\uE335\uE336\uE337\uE338\uE339", "\uE33A\uE33B\uE33C\uE33D\uE33E\uE33F"};
+    public static final String CAP_RED = "\uE340\uE341\uE342\uE343\uE344\uE345\uE346\uE347\uE348";
+    public static final String CAP_BLUE = "\uE349\uE34A\uE34B\uE34C\uE34D\uE34E\uE34F\uE350\uE351";
     /** hit, headshot, kill */
-    public static final String MARKER = "\uE351\uE352\uE353";
+    public static final String MARKER = "\uE352\uE353\uE354";
 }

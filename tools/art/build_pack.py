@@ -239,6 +239,9 @@ def hp_bar(v, low):
     return Image.fromarray(img, "RGBA")
 
 
+# ult ring: nearly transparent square; the core text shader draws the ring on it.
+# (Without the shader its alpha is under the 0.1 cut-off, so it simply disappears.)
+RING = F.sheet("hud", "ult_ring", [[Image.new("RGBA", (48, 48), (255, 255, 255, 20))]], 48, asc(70))
 HP = F.sheet("hud", "hp", [[hp_bar(v, False)] for v in range(21)], 6, asc(14))
 HP_LOW = F.sheet("hud", "hp_low", [[hp_bar(v, True)] for v in range(21)], 6, asc(14))
 
@@ -545,8 +548,13 @@ for name, (block, uniforms, body) in SHADERS.items():
              "uniforms": {"BlitConfig": [{"name": "ColorModulate", "type": "vec4", "value": [1.0, 1.0, 1.0, 1.0]}]}},
         ]})
 
+# ---------------------------------------------------------------- core text shader (26.3 only)
+HERE = os.path.dirname(os.path.abspath(__file__))
+for f in ("text.vsh", "text.fsh"):
+    w(f"assets/minecraft/shaders/core/{f}", open(os.path.join(HERE, "shaders", f)).read())
+
 # ---------------------------------------------------------------- pack.mcmeta
-w("pack.mcmeta", {"pack": {"description": "BowConquest", "min_format": 97, "max_format": 104}})
+w("pack.mcmeta", {"pack": {"description": "BowConquest", "min_format": 97, "max_format": 97}})
 icon = badges["pierce_arrow"]["ready"].resize((128, 128), Image.NEAREST)
 w("pack.png", icon)
 
@@ -585,6 +593,7 @@ for n, v in (("NUM_ULT", NUM_ULT[0]), ("NUM_HP", NUM_HP[0]), ("NUM_HP_R", NUM_HP
 L.append(f"    /** L, Q, F */\n    public static final String KEY = {jstr(KEY[0])};\n")
 L.append(f"    public static final String KEY_ULT = {jstr(KEY_ULT[0])};\n")
 L.append(f"    public static final String PCT = {jstr(PCT[0])};\n")
+L.append(f"    public static final String ULT_RING = {jstr(RING[0])};\n")
 L.append(f"    public static final String HP = {jstr(''.join(HP))};\n")
 L.append(f"    public static final String HP_LOW = {jstr(''.join(HP_LOW))};\n")
 L.append(jmap("CARD_HUD", [(a[0], jstr(CARD_HUD[0][i])) for i, a in enumerate(ARCANA)]))
