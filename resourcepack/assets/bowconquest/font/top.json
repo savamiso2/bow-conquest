@@ -20,8 +20,8 @@
   },
   {
    "type": "bitmap",
-   "file": "bowconquest:font/bar_red.png",
-   "height": 5,
+   "file": "bowconquest:font/bar_red_a6.png",
+   "height": 6,
    "ascent": 6,
    "chars": [
     "",
@@ -69,8 +69,8 @@
   },
   {
    "type": "bitmap",
-   "file": "bowconquest:font/bar_blue.png",
-   "height": 5,
+   "file": "bowconquest:font/bar_blue_a6.png",
+   "height": 6,
    "ascent": 6,
    "chars": [
     "",

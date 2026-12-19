@@ -2,8 +2,8 @@
  "providers": [
   {
    "type": "bitmap",
-   "file": "bowconquest:font/markers.png",
-   "height": 8,
+   "file": "bowconquest:font/markers_a16.png",
+   "height": 16,
    "ascent": 16,
    "chars": [
     ""

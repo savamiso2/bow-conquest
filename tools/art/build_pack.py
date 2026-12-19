@@ -39,6 +39,22 @@ def w(path, data):
 
 
 # ---------------------------------------------------------------- fonts
+
+def pad_cells(img, n_rows, n_cols, height, ascent):
+    """Minecraft rejects bitmap fonts with ascent > height. Add empty rows under each cell instead."""
+    ch_h, ch_w = img.height // n_rows, img.width // n_cols
+    if ascent <= height:
+        return img, height
+    scale = height / ch_h
+    p = 1
+    while not (abs(p * scale - round(p * scale)) < 1e-9 and height + round(p * scale) >= ascent):
+        p += 1
+    out = Image.new("RGBA", (img.width, (ch_h + p) * n_rows), (0, 0, 0, 0))
+    for r in range(n_rows):
+        out.paste(img.crop((0, r * ch_h, img.width, (r + 1) * ch_h)), (0, r * (ch_h + p)))
+    return out, height + round(p * scale)
+
+
 class Fonts:
     def __init__(self):
         self.cp = 0xE000
@@ -65,7 +81,12 @@ class Fonts:
                 s += ch
             rows.append(s)
         w(f"assets/{NS}/textures/font/{name}.png", img)
-        self.fonts.setdefault(font, []).append({"type": "bitmap", "file": f"{NS}:font/{name}.png", "height": height, "ascent": ascent, "chars": rows})
+        fname, fh = name, height
+        if ascent > height:
+            pimg, fh = pad_cells(img, len(cells), len(cells[0]), height, ascent)
+            fname = f"{name}_a{ascent}"
+            w(f"assets/{NS}/textures/font/{fname}.png", pimg)
+        self.fonts.setdefault(font, []).append({"type": "bitmap", "file": f"{NS}:font/{fname}.png", "height": fh, "ascent": ascent, "chars": rows})
         return rows
 
     def alias(self, font, name, rows_like, height, ascent):
@@ -86,7 +107,12 @@ class Fonts:
                 s += chr(self.cp)
                 self.cp += 1
             rows.append(s)
-        self.fonts.setdefault(font, []).append({"type": "bitmap", "file": f"{NS}:font/{name}.png", "height": height, "ascent": ascent, "chars": rows})
+        fname, fh = name, height
+        if ascent > height:
+            pimg, fh = pad_cells(img, n_r, n_c, height, ascent)
+            fname = f"{name}_a{ascent}"
+            w(f"assets/{NS}/textures/font/{fname}.png", pimg)
+        self.fonts.setdefault(font, []).append({"type": "bitmap", "file": f"{NS}:font/{fname}.png", "height": fh, "ascent": ascent, "chars": rows})
         return rows
 
     def write(self):
