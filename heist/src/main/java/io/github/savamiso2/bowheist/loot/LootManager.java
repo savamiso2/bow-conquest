@@ -36,6 +36,7 @@ public final class LootManager {
     private final List<Entity> spawned = new ArrayList<>();
     private final Map<UUID, List<PouchItem>> bags = new HashMap<>();
     private final Map<AbstractArrow, Vector> arrows = new HashMap<>();
+    private final Map<Long, CacheMenu.Cache> caches = new HashMap<>();
 
     public LootManager(Match match) {
         this.match = match;
@@ -45,31 +46,106 @@ public final class LootManager {
 
     public void populate(Floor f) {
         double mult = FLOOR_MULT[Math.min(f.index, FLOOR_MULT.length - 1)];
+        // 大物: 自陣寄りはときどき軽い物、中間は部屋に1つ、中央は2つ
         Map<String, Integer> bigsPerCell = new HashMap<>();
         for (Floor.Spot s : f.spots) {
             String cell = s.col() + "," + s.row();
             int nb = bigsPerCell.getOrDefault(cell, 0);
             switch (s.zone()) {
                 case OWN -> {
-                    if (rnd.nextDouble() < 0.18) both(f, s, () -> new PouchItem(LootType.ARROW, 0, 4, null));
-                    else if (rnd.nextDouble() < 0.08) both(f, s, () -> PouchItem.of(LootType.BANDAGE));
-                    else if (rnd.nextDouble() < 0.55)
-                        both(f, s, small(mult, LootType.COIN, LootType.RING, LootType.KEY, LootType.SCROLL));
+                    if (nb < 1 && rnd.nextDouble() < 0.35) {
+                        bigsPerCell.put(cell, nb + 1);
+                        bothBig(f, s, rnd.nextBoolean() ? BigType.POT : BigType.PAINTING, mult * 0.8);
+                    }
                 }
                 case MIDDLE -> {
                     if (nb < 1) {
                         bigsPerCell.put(cell, nb + 1);
                         bothBig(f, s, rnd.nextBoolean() ? BigType.POT : BigType.PAINTING, mult);
-                    } else if (rnd.nextDouble() < 0.22) both(f, s, () -> new PouchItem(LootType.ARROW, 0, 6, null));
-                    else if (rnd.nextDouble() < 0.6)
-                        both(f, s, small(mult, LootType.RING, LootType.GEM, LootType.CHALICE, LootType.SCROLL, LootType.IDOL));
+                    }
                 }
                 case CENTER -> {
                     if (nb < 2) {
                         bigsPerCell.put(cell, nb + 1);
                         bothBig(f, s, rnd.nextBoolean() ? BigType.BUST : BigType.CHEST, mult);
-                    } else both(f, s, small(mult, LootType.GEM, LootType.IDOL, LootType.CROWN, LootType.CHALICE));
+                    }
                 }
+            }
+        }
+        // 小物: 箱の中。点対称の相方と中身は同じ
+        for (Floor.Cache c : f.caches) {
+            List<java.util.function.Supplier<PouchItem>> spec = new ArrayList<>();
+            switch (c.zone()) {
+                case OWN -> {
+                    int n = 2 + rnd.nextInt(2);
+                    for (int i = 0; i < n; i++) {
+                        double x = rnd.nextDouble();
+                        if (x < 0.3) spec.add(arrows(LootType.ARROW, 4 + rnd.nextInt(3)));
+                        else if (x < 0.42) spec.add(() -> PouchItem.of(LootType.BANDAGE));
+                        else spec.add(small(mult, LootType.COIN, LootType.RING, LootType.KEY, LootType.SCROLL));
+                    }
+                }
+                case MIDDLE -> {
+                    int n = 3 + rnd.nextInt(2);
+                    for (int i = 0; i < n; i++) {
+                        double x = rnd.nextDouble();
+                        if (x < 0.22) spec.add(arrows(LootType.ARROW, 6));
+                        else if (x < 0.3) spec.add(arrows(rnd.nextBoolean() ? LootType.ARROW_SMOKE : LootType.ARROW_SOUND, 1));
+                        else if (x < 0.38) spec.add(() -> PouchItem.of(LootType.BANDAGE));
+                        else spec.add(small(mult, LootType.RING, LootType.GEM, LootType.CHALICE, LootType.SCROLL, LootType.IDOL));
+                    }
+                }
+                case CENTER -> {
+                    int n = 3 + rnd.nextInt(3);
+                    for (int i = 0; i < n; i++) {
+                        double x = rnd.nextDouble();
+                        if (x < 0.15) spec.add(arrows(LootType.ARROW_HEAVY, 1));
+                        else spec.add(small(mult, LootType.GEM, LootType.IDOL, LootType.CROWN, LootType.CHALICE));
+                    }
+                }
+            }
+            java.util.Collections.shuffle(spec, rnd);
+            for (Location at : List.of(c.block(), c.mirror())) {
+                CacheMenu.Cache cache = new CacheMenu.Cache(at.toBlockLocation());
+                for (var make : spec) cache.items.add(make.get());
+                caches.put(key(at), cache);
+            }
+        }
+    }
+
+    private java.util.function.Supplier<PouchItem> arrows(LootType t, int n) {
+        return () -> new PouchItem(t, 0, n, null);
+    }
+
+    private static long key(Location l) {
+        return ((long) l.getBlockX() & 0x3FFFFFL) << 42 | ((long) l.getBlockZ() & 0x3FFFFFL) << 20 | ((long) l.getBlockY() & 0xFFFFFL);
+    }
+
+    // ------------------------------------------------------------------ caches (あさる箱)
+
+    public CacheMenu.Cache cacheAt(org.bukkit.block.Block b) {
+        return caches.get(key(b.getLocation()));
+    }
+
+    /** 開いている箱の中身を少しずつ見せる。離れすぎたら閉じる。 */
+    public void tickCaches() {
+        for (CacheMenu.Cache c : caches.values()) {
+            if (c.viewers.isEmpty()) continue;
+            for (CacheMenu m : new ArrayList<>(c.viewers)) {
+                Player p = m.raider().player();
+                if (p == null || !p.isValid() || !m.raider().inside()
+                        || p.getLocation().distanceSquared(c.block.clone().add(0.5, 0.5, 0.5)) > 36) {
+                    if (p != null) p.closeInventory();
+                    else m.closed();
+                }
+            }
+            if (c.tick()) {
+                Location at = c.block.clone().add(0.5, 0.8, 0.5);
+                at.getWorld().playSound(at, Sound.ITEM_ARMOR_EQUIP_LEATHER, 0.5f, 1.3f + rnd.nextFloat() * 0.3f);
+                for (CacheMenu m : new ArrayList<>(c.viewers)) m.render();
+            } else if (!c.done() && c.progress % 5 == 0) {
+                Location at = c.block.clone().add(0.5, 0.8, 0.5);
+                at.getWorld().playSound(at, Sound.BLOCK_BARREL_OPEN, 0.15f, 1.8f);
             }
         }
     }
@@ -78,11 +154,6 @@ public final class LootManager {
         LootType t = pool[rnd.nextInt(pool.length)];
         int v = (int) Math.round((t.minValue + rnd.nextInt(t.maxValue - t.minValue + 1)) * mult);
         return () -> new PouchItem(t, v, 1, null);
-    }
-
-    private void both(Floor f, Floor.Spot s, java.util.function.Supplier<PouchItem> make) {
-        drop(s.loc(), make.get(), new Vector());
-        drop(Dungeon.mirror(f, s.loc()), make.get(), new Vector());
     }
 
     private void bothBig(Floor f, Floor.Spot s, BigType t, double mult) {
@@ -451,5 +522,6 @@ public final class LootManager {
         spawned.clear();
         bags.clear();
         arrows.clear();
+        caches.clear();
     }
 }

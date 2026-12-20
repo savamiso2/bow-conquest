@@ -64,7 +64,7 @@ import java.util.UUID;
 public final class Match {
     public enum Phase { IDLE, PREP, FLOOR, SHOP, RESULT }
 
-    public static final int SLOT_BOW = 0, SLOT_HANDS = 1, SLOT_POUCH = 8, SLOT_ARROWS = 9;
+    public static final int SLOT_BOW = 0, SLOT_POUCH = 8, SLOT_ARROWS = 9;
     private static final NamespacedKey CARRY_SPEED = new NamespacedKey(K.NS, "carry_speed");
     private static final NamespacedKey CARRY_JUMP = new NamespacedKey(K.NS, "carry_jump");
 
@@ -390,8 +390,6 @@ public final class Match {
                 }
                 r.extractTicks = onPad ? r.extractTicks + 1 : 0;
                 if (r.extractTicks >= s().extractSeconds * 20) extract(p, r);
-                // 右クリックを離したのに掴んだままなら離す（念のため）
-                if (r.carrying != null && !p.isHandRaised() && tick - r.carryTick > 4) dropCarry(p, r);
                 if (tick % 10 == 0) syncArrows(p, r);
             } else if (r.state == Raider.State.DEAD && r.respawnAt > 0 && tick >= r.respawnAt) {
                 respawn(p, r);
@@ -416,6 +414,7 @@ public final class Match {
         }
 
         loot.tick(tick);
+        loot.tickCaches();
         padDeposits(f);
 
         boolean anyoneLeft = raiders.values().stream().anyMatch(r -> r.inside() || (r.state == Raider.State.DEAD && r.respawnAt > 0));
@@ -535,7 +534,6 @@ public final class Match {
         PlayerInventory inv = p.getInventory();
         inv.clear();
         inv.setItem(SLOT_BOW, Items.bow());
-        inv.setItem(SLOT_HANDS, Items.hands());
         inv.setItem(SLOT_POUCH, Items.pouch());
         inv.setHeldItemSlot(SLOT_BOW);
         carrySlow(p, null);
@@ -609,9 +607,20 @@ public final class Match {
         return true;
     }
 
-    // ------------------------------------------------------------------ carrying (右クリック長押しの間だけ掴む)
+    // ------------------------------------------------------------------ carrying（弓で左クリック: 掴む / シフト+左クリック: 降ろす / 右クリック: 投げる）
 
-    /** 手を持って右クリックを押し始めた。目線の先の大物を掴む。 */
+    /** 左クリック（腕振り）。持っていなければ掴む、持っていてシフト中なら降ろす。 */
+    public void swing(Player p, Raider r) {
+        if (phase != Phase.FLOOR || !r.inside() || tick - r.lastUse <= 2) return;
+        if (r.carrying == null) {
+            tryGrab(p, r);
+        } else if (p.isSneaking() && tick - r.carryTick >= 4) {
+            dropCarry(p, r);
+            p.playSound(p.getLocation(), Sound.BLOCK_WOOD_PLACE, 0.5f, 1.2f);
+        }
+    }
+
+    /** 目線の先の大物を掴む。 */
     public void tryGrab(Player p, Raider r) {
         if (phase != Phase.FLOOR || !r.inside() || r.carrying != null) return;
         org.joml.Vector3d local = new org.joml.Vector3d();
@@ -640,10 +649,11 @@ public final class Match {
         }
     }
 
-    /** 掴んだまま左クリック: 押し出して投げる。 */
+    /** 掴んだまま右クリック: 押し出して投げる。 */
     public void shove(Player p, Raider r) {
         BigLoot b = r.carrying;
         if (b == null || tick - r.carryTick < 4) return;
+        r.throwTick = tick;
         List<UUID> all = new ArrayList<>(b.grabbers.keySet());
         loot.shove(b, p);
         for (UUID u : all) onCarryLost(u);
@@ -750,6 +760,14 @@ public final class Match {
         PouchMenu.open(p, r);
     }
 
+    /** チェスト・樽を右クリック: あさる画面を開く。 */
+    public void openCache(Player p, Raider r, org.bukkit.block.Block block) {
+        if (phase != Phase.FLOOR || !r.inside() || r.carrying != null) return;
+        io.github.savamiso2.bowheist.loot.CacheMenu.Cache c = loot.cacheAt(block);
+        if (c == null) return;
+        io.github.savamiso2.bowheist.loot.CacheMenu.open(p, r, c);
+    }
+
     public void openShop(Player p, Raider r) {
         ShopMenu.open(p, r, () -> vault(r.side));
     }
@@ -814,7 +832,7 @@ public final class Match {
             BigLoot c = r.carrying;
             String crew = c.grabbers.size() > 1 ? "（" + c.grabbers.size() + "人で）" : c.mass * BigLoot.G > io.github.savamiso2.bowheist.loot.LootManager.STRENGTH ? "（重い！もう1人いると持ち上がる）" : "";
             return Component.text().append(Glyph.icon(Glyph.HAND)).append(Component.text(" " + c.type.name + "  " + c.value() + "（耐久 " + c.hp + "/" + c.type.hp + "）" + crew, Items.GOLD))
-                    .append(Component.text("   離す: 落とす  左クリック: 投げる", muted)).build();
+                    .append(Component.text("   右クリック: 投げる  シフト+左クリック: 降ろす", muted)).build();
         }
         TextComponent.Builder b = Component.text();
         b.append(Glyph.icon(Glyph.ARROW)).append(Component.text(" "));

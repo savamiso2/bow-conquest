@@ -184,6 +184,17 @@ def hand():
     return outline(im)
 
 
+def unknown_icon():
+    """まだ見えていない箱の中身。布をかぶった影と「？」。"""
+    im = canvas(1, 1); d = ImageDraw.Draw(im)
+    c = rgb("#5a4a3c")
+    d.rounded_rectangle((2, 3, 13, 14), 3, fill=c)
+    q = rgb("#d8c7b0")
+    d.rectangle((6, 5, 9, 5), fill=q); d.rectangle((10, 6, 10, 8), fill=q); d.rectangle((5, 6, 5, 6), fill=q)
+    d.rectangle((8, 9, 9, 9), fill=q); d.rectangle((7, 10, 8, 10), fill=q); d.rectangle((7, 12, 8, 12), fill=q)
+    return outline(im)
+
+
 def pouch_icon():
     im = canvas(1, 1); d = ImageDraw.Draw(im)
     l = rgb("#7b5233")
@@ -209,7 +220,7 @@ SMALL = {  # id: (img, w, h)
     "arrow_smoke": (arrow_icon(SILVER_D, rgb("#9c9aa3"), 2, puff), 1, 1),
     "arrow_sound": (arrow_icon(SILVER, rgb("#f2c14e"), 2, bell), 1, 1),
 }
-OTHER_ICONS = {"bag": bag(), "hand": hand(), "pouch": pouch_icon()}
+OTHER_ICONS = {"bag": bag(), "hand": hand(), "pouch": pouch_icon(), "unknown": unknown_icon()}
 
 
 def flat_model(path, tex):
@@ -240,9 +251,6 @@ for sid, (img, wc, hc) in SMALL.items():
 for sid, img in OTHER_ICONS.items():
     w(f"assets/{NS}/textures/item/ui/{sid}.png", img)
     m = flat_model(f"ui/{sid}", f"ui/{sid}")
-    if sid == "hand":  # 抱えている間に手に持つアイテム。手元には何も描かない
-        m = {"type": "minecraft:select", "property": "minecraft:display_context",
-             "cases": [{"when": ["gui"], "model": m}], "fallback": {"type": "minecraft:empty"}}
     w(f"assets/{NS}/items/ui/{sid}.json", {"model": m})
 
 

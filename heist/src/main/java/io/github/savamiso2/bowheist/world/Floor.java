@@ -39,4 +39,9 @@ public final class Floor {
     public enum Zone { OWN, MIDDLE, CENTER }
 
     public record Spot(Location loc, Zone zone, int col, int row, boolean mirrored) {}
+
+    /** あされる箱（チェスト・樽）。mirror は点対称の相方（中身を同じにする）。 */
+    public record Cache(Location block, Location mirror, Zone zone) {}
+
+    public final List<Cache> caches = new ArrayList<>();
 }

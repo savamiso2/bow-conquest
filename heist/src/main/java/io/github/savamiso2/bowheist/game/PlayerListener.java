@@ -8,7 +8,6 @@ import io.github.savamiso2.bowheist.pouch.PouchItem;
 import io.github.savamiso2.bowheist.pouch.PouchMenu;
 import io.github.savamiso2.bowheist.pouch.ShopMenu;
 import io.papermc.paper.event.player.PlayerArmSwingEvent;
-import io.papermc.paper.event.player.PlayerStopUsingItemEvent;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
@@ -168,20 +167,14 @@ public final class PlayerListener implements Listener {
 
     // ------------------------------------------------------------------ carrying
 
+    /** 弓を持って左クリック: 掴む。持っている間にシフト+左クリック: 降ろす。 */
     @EventHandler
     public void onSwing(PlayerArmSwingEvent e) {
         Player p = e.getPlayer();
         Raider r = active(p);
-        if (r == null || r.carrying == null) return;
-        match.shove(p, r);
-    }
-
-    @EventHandler
-    public void onStopUsing(PlayerStopUsingItemEvent e) {
-        Player p = e.getPlayer();
-        Raider r = active(p);
-        if (r == null || r.carrying == null || !"hands".equals(Items.ui(e.getItem()))) return;
-        match.dropCarry(p, r);
+        if (r == null || e.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) return;
+        if (p.getInventory().getItemInMainHand().getType() != org.bukkit.Material.BOW) return;
+        match.swing(p, r);
     }
 
     // ------------------------------------------------------------------ keys
@@ -223,7 +216,23 @@ public final class PlayerListener implements Listener {
         Raider r = active(p);
         if (r == null) return;
         if (e.getAction() == Action.RIGHT_CLICK_AIR || e.getAction() == Action.RIGHT_CLICK_BLOCK) {
-            if ("hands".equals(Items.ui(e.getItem()))) match.tryGrab(p, r);
+            r.lastUse = match.tick();
+            boolean bow = e.getItem() != null && e.getItem().getType() == org.bukkit.Material.BOW;
+            if (bow && r.carrying != null) {
+                // 持っている間は弓を引けない。右クリックで投げる
+                e.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
+                e.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
+                match.shove(p, r);
+                return;
+            }
+            if (bow && match.tick() - r.throwTick < 10) e.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
+            if (e.getAction() == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null
+                    && match.loot().cacheAt(e.getClickedBlock()) != null) {
+                e.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
+                e.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
+                match.openCache(p, r, e.getClickedBlock());
+                return;
+            }
             if ("pouch".equals(Items.ui(e.getItem()))) {
                 e.setCancelled(true);
                 if (match.phase() == Match.Phase.FLOOR && r.inside() || match.phase() == Match.Phase.PREP || match.phase() == Match.Phase.SHOP) {
@@ -245,6 +254,14 @@ public final class PlayerListener implements Listener {
         Raider r = active(p);
         PouchMenu pm = PouchMenu.of(e.getView().getTopInventory());
         ShopMenu sm = ShopMenu.of(e.getView().getTopInventory());
+        io.github.savamiso2.bowheist.loot.CacheMenu cm = io.github.savamiso2.bowheist.loot.CacheMenu.of(e.getView().getTopInventory());
+        if (cm != null) {
+            e.setCancelled(true);
+            if (e.getClickedInventory() == e.getView().getTopInventory() && cm.raider().inside()) {
+                if (cm.take(p, e.getRawSlot())) match.syncArrows(p, cm.raider());
+            }
+            return;
+        }
         if (pm != null) {
             e.setCancelled(true);
             if (e.getClickedInventory() == e.getView().getTopInventory()) {
@@ -278,6 +295,8 @@ public final class PlayerListener implements Listener {
 
     @EventHandler
     public void onClose(InventoryCloseEvent e) {
+        io.github.savamiso2.bowheist.loot.CacheMenu cm = io.github.savamiso2.bowheist.loot.CacheMenu.of(e.getInventory());
+        if (cm != null) cm.closed();
         PouchMenu pm = PouchMenu.of(e.getInventory());
         if (pm == null) return;
         pm.raider().selected = null;

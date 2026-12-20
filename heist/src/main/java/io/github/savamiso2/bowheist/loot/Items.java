@@ -3,10 +3,8 @@ package io.github.savamiso2.bowheist.loot;
 import io.github.savamiso2.bowheist.K;
 import io.github.savamiso2.bowheist.pouch.PouchItem;
 import io.papermc.paper.datacomponent.DataComponentTypes;
-import io.papermc.paper.datacomponent.item.Consumable;
 import io.papermc.paper.datacomponent.item.CustomModelData;
 import io.papermc.paper.datacomponent.item.ItemLore;
-import io.papermc.paper.datacomponent.item.consumable.ItemUseAnimation;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
@@ -85,29 +83,15 @@ public final class Items {
         it.setData(DataComponentTypes.CUSTOM_NAME, plain("弓", NamedTextColor.WHITE));
         it.setData(DataComponentTypes.UNBREAKABLE);
         it.setData(DataComponentTypes.LORE, ItemLore.lore(List.of(plain("Q: 矢の種類を切り替え", MUTED),
-                plain("F: ポーチを開く", MUTED))));
+                plain("F: ポーチを開く", MUTED),
+                plain("大物に左クリック: 掴む / シフト+左クリック: 降ろす / 右クリック: 投げる", MUTED),
+                plain("チェスト・樽を右クリック: あさる", MUTED))));
         return it;
     }
 
     public static ItemStack pouch() {
         ItemStack it = base(Material.PAPER, "ui/pouch", plain("ポーチ（右クリック / F）", GOLD));
         it.editPersistentDataContainer(pdc -> pdc.set(K.UI, PersistentDataType.STRING, "pouch"));
-        return it;
-    }
-
-    /** 大物を掴む手。持って右クリック長押しの間だけ掴む（移動は遅くならないようにする）。 */
-    public static ItemStack hands() {
-        ItemStack it = base(Material.PAPER, "ui/hand", plain("手（右クリック長押しで掴む）", GOLD));
-        it.setData(DataComponentTypes.CONSUMABLE, Consumable.consumable()
-                .consumeSeconds(3600f).animation(ItemUseAnimation.NONE).hasConsumeParticles(false).build());
-        it.setData(DataComponentTypes.USE_EFFECTS, io.papermc.paper.datacomponent.item.UseEffects.useEffects()
-                .canSprint(true).speedMultiplier(1.0f).interactVibrations(false).build());
-        it.setData(DataComponentTypes.LORE, ItemLore.lore(List.of(
-                plain("大物に向けて右クリック長押し: 掴む（離すと落とす）", MUTED),
-                plain("振りながら離す: 勢いで飛ぶ", MUTED),
-                plain("掴んだまま左クリック: 投げる", MUTED),
-                plain("重い物は2人で掴むと持ち上がる", MUTED))));
-        it.editPersistentDataContainer(pdc -> pdc.set(K.UI, PersistentDataType.STRING, "hands"));
         return it;
     }
 

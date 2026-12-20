@@ -1,20 +1,6 @@
 {
  "model": {
-  "type": "minecraft:select",
-  "property": "minecraft:display_context",
-  "cases": [
-   {
-    "when": [
-     "gui"
-    ],
-    "model": {
-     "type": "minecraft:model",
-     "model": "bowheist:item/ui/hand"
-    }
-   }
-  ],
-  "fallback": {
-   "type": "minecraft:empty"
-  }
+  "type": "minecraft:model",
+  "model": "bowheist:item/ui/hand"
  }
 }
