@@ -124,7 +124,7 @@ public final class Settings {
         String vis = String.valueOf(c.get("visuals.enabled", "auto"));
         boolean delivering = packEnabled;
         modelsEnabled = vis.equalsIgnoreCase("auto") ? delivering : Boolean.parseBoolean(vis);
-        gadgetModels = modelsEnabled && c.getBoolean("visuals.gadget-models", false);
+        gadgetModels = modelsEnabled && c.getBoolean("visuals.gadget-3d", true);
         spectatorDialog = c.getBoolean("visuals.spectator-dialog", false);
         modelNamespace = "bowconquest";
 

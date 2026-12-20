@@ -51,22 +51,29 @@ public final class GadgetManager {
                 base.getX() + size.getX() / 2, base.getY() + size.getY(), base.getZ() + size.getZ() / 2);
         int now = plugin.game().tick();
         Gadget g = new Gadget(type, owner.id, owner.team, base, box, hp, lifetimeTicks <= 0 ? Integer.MAX_VALUE : now + lifetimeTicks);
-        g.visuals.add(visual(base, type, look, size));
+        g.visuals.add(visual(base, type, look, size, owner.team));
         // チーム色の小さな目印
         g.visuals.add(marker(base.clone().add(0, size.getY() + 0.15, 0), owner.team));
         gadgets.add(g);
         return g;
     }
 
-    private Entity visual(Location at, String type, BlockData look, Vector size) {
-        if (plugin.settings().gadgetModels) {
+    /** 3Dモデルがある置き物（tools/art/gadget_models.py）。 */
+    private static final java.util.Set<String> MODELS = java.util.Set.of("war_banner", "hang_trap", "lantern_trap", "sonar_arrow", "edict_stake");
+
+    private Entity visual(Location at, String type, BlockData look, Vector size, Team team) {
+        if (plugin.settings().gadgetModels && MODELS.contains(type)) {
             ItemStack it = new ItemStack(Material.PAPER);
             it.setData(DataComponentTypes.ITEM_MODEL, Key.key(plugin.settings().modelNamespace, "gadget/" + type));
-            return at.getWorld().spawn(at.clone().add(0, size.getY() / 2, 0), ItemDisplay.class, d -> {
+            if (team != null) it.setData(DataComponentTypes.CUSTOM_MODEL_DATA,
+                    io.papermc.paper.datacomponent.item.CustomModelData.customModelData().addColor(team.color).build());
+            // モデルは実寸で作ってあり、原点（モデルの中心）が地面の高さに来るようにしてある
+            return at.getWorld().spawn(at, ItemDisplay.class, d -> {
                 d.setItemStack(it);
+                d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
                 d.setPersistent(false);
-                d.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(),
-                        new Vector3f((float) size.getX(), (float) size.getY(), (float) size.getZ()), new AxisAngle4f()));
+                d.setShadowRadius(0.35f);
+                d.setShadowStrength(0.6f);
             });
         }
         return at.getWorld().spawn(at, BlockDisplay.class, d -> {

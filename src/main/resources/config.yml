@@ -107,8 +107,8 @@ resource-pack:
 visuals:
   # auto: パックを配れるときだけ専用の見た目を使う / true / false
   enabled: auto
-  # 置き物の3Dモデル（まだ試作なので既定はオフ。オフならブロックで表示）
-  gadget-models: false
+  # 置き物の3Dモデル（オフならブロックで表示）
+  gadget-3d: true
   # 復活待ち（スペクテイター）のキャラ選択をチェストでなくボタン型の画面にする
   spectator-dialog: false
 

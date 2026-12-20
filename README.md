@@ -117,7 +117,7 @@ python3 tools/art/build_pack.py   # resourcepack/ と src/.../hud/Glyphs.java �
 - バッジの描き方と色: `tools/art/badge.py`
 - カード: `tools/art/cards.py`
 - HUD・フォント・シェーダー・アイテム定義: `tools/art/build_pack.py`
-- 置き物の3Dモデルの案（影絵）: `tools/art/gadgets.py`（まだモデル化していない。`visuals.gadget-models` は false のまま）
+- 置き物の3Dモデル: `tools/art/gadget_models.py`（進軍旗・吊り網・ランタン罠・聴診矢・勅令の杭。実寸で作り display.fixed で拡大、旗の布はチーム色で着色）。`python3 tools/art/gadget_models.py out.png` でプレビュー。`visuals.gadget-3d: false` でブロック表示に戻る。影絵の案は `tools/art/gadgets.py`
 
 演出（パーティクルと音）は `util/Fx.java`、画面エフェクトの出し分けは `hud/PostFx.java`、HUDの組み立ては `hud/GlyphHud.java`。
 

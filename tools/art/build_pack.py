@@ -461,6 +461,8 @@ for a in ARCANA:
     w(f"assets/{NS}/textures/item/card_dim/{a[0]}.png", Image.fromarray(im.astype(np.uint8), "RGBA"))
     w(f"assets/{NS}/items/card_dim/{a[0]}.json", {"model": item_model(f"card_dim/{a[0]}", f"card_dim/{a[0]}")})
 
+import gadget_models
+gadget_models.write_all(A, NS)
 w(f"assets/{NS}/items/ui/empty.json", {"model": {"type": "minecraft:empty"}})
 
 # bow: vanilla shapes recoloured into the project palette
