@@ -730,8 +730,8 @@ public final class Match {
         int left = phaseEnd - tick;
         float progress = Math.max(0f, Math.min(1f, left / (float) Math.max(1, phaseEnd - phaseStart)));
         TextComponent.Builder b = Component.text();
-        Component vaults = Glyph.icon(Glyph.COIN).append(Component.text(" 赤 " + Glyph.money(vault(Side.RED)), Side.RED.color))
-                .append(Component.text("   ")).append(Component.text("青 " + Glyph.money(vault(Side.BLUE)), Side.BLUE.color));
+        Component vaults = Component.text().append(Glyph.icon(Glyph.COIN)).append(Component.text(" 赤 " + Glyph.money(vault(Side.RED)), Side.RED.color))
+                .append(Component.text("   ")).append(Component.text("青 " + Glyph.money(vault(Side.BLUE)), Side.BLUE.color)).build();
         switch (phase) {
             case PREP, SHOP -> b.append(Component.text("第" + (floorIndex + 1) + "階の準備  ", NamedTextColor.WHITE))
                     .append(Glyph.icon(Glyph.CLOCK)).append(Component.text(" " + clock(left) + "     ", NamedTextColor.WHITE)).append(vaults);
@@ -773,8 +773,8 @@ public final class Match {
         }
         if (r.carrying != null) {
             BigLoot c = r.carrying;
-            return Glyph.icon(Glyph.HAND).append(Component.text(" " + c.type.name + "  " + c.value() + "（耐久 " + c.hp + "/" + c.type.hp + "）", Items.GOLD))
-                    .append(Component.text("   左クリック: 降ろす  右長押し: 投げる", muted));
+            return Component.text().append(Glyph.icon(Glyph.HAND)).append(Component.text(" " + c.type.name + "  " + c.value() + "（耐久 " + c.hp + "/" + c.type.hp + "）", Items.GOLD))
+                    .append(Component.text("   左クリック: 降ろす  右長押し: 投げる", muted)).build();
         }
         TextComponent.Builder b = Component.text();
         b.append(Glyph.icon(Glyph.ARROW)).append(Component.text(" "));
