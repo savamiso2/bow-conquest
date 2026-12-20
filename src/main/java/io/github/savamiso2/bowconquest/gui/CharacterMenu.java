@@ -39,7 +39,7 @@ import java.util.List;
 
 /**
  * キャラ選択。普段はチェスト型の画面（リソースパックの背景付き）で、カードはタロットの番号順に5枚ずつ3段。
- * スペクテイター（復活待ち・途中参加）はバニラの仕様でチェストをクリックできないので、そのときだけDialogで出す。
+ * スペクテイター（復活待ち・途中参加）もチェストで選ぶ。config の visuals.spectator-dialog を true にするとその間だけDialog。
  */
 public final class CharacterMenu implements Listener {
     private static final int SIZE = 54;
@@ -80,7 +80,7 @@ public final class CharacterMenu implements Listener {
     public void open(Player p) {
         GamePlayer gp = plugin.game().get(p);
         if (gp == null) return;
-        if (p.getGameMode() == GameMode.SPECTATOR) {
+        if (p.getGameMode() == GameMode.SPECTATOR && plugin.settings().spectatorDialog) {
             openDialog(p, gp);
             return;
         }

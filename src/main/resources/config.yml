@@ -109,6 +109,8 @@ visuals:
   enabled: auto
   # 置き物の3Dモデル（まだ試作なので既定はオフ。オフならブロックで表示）
   gadget-models: false
+  # 復活待ち（スペクテイター）のキャラ選択をチェストでなくボタン型の画面にする
+  spectator-dialog: false
 
 lobby:
   # 空なら最初のワールドのスポーン

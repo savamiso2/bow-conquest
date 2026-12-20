@@ -40,6 +40,8 @@ public final class Settings {
 
     public final boolean modelsEnabled;
     public final boolean gadgetModels;
+    /** スペクテイター中のキャラ選択をDialogにする（チェストが押せないサーバー向けの逃げ道）。 */
+    public final boolean spectatorDialog;
     public final String modelNamespace;
 
     public final boolean packEnabled, packRequired;
@@ -123,6 +125,7 @@ public final class Settings {
         boolean delivering = packEnabled;
         modelsEnabled = vis.equalsIgnoreCase("auto") ? delivering : Boolean.parseBoolean(vis);
         gadgetModels = modelsEnabled && c.getBoolean("visuals.gadget-models", false);
+        spectatorDialog = c.getBoolean("visuals.spectator-dialog", false);
         modelNamespace = "bowconquest";
 
         lobbyWorld = c.getString("lobby.world", "");
