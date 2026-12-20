@@ -34,8 +34,17 @@ public final class Fx {
         viewer.spawnParticle(Particle.DUST, at, count, spread, spread, spread, 0, new Particle.DustOptions(color, size));
     }
 
+    /** 26.x では FLASH などが色を必須にしたので、必要な粒子には既定の値を渡す。 */
+    private static Object data(Particle particle) {
+        Class<?> t = particle.getDataType();
+        if (t == Color.class) return Color.WHITE;
+        if (t == Float.class) return 0f;
+        if (t == Integer.class) return 0;
+        return null;
+    }
+
     public static void burst(Location at, Particle particle, int count, double spread, double speed) {
-        at.getWorld().spawnParticle(particle, at, count, spread, spread, spread, speed, null, true);
+        at.getWorld().spawnParticle(particle, at, count, spread, spread, spread, speed, data(particle), true);
     }
 
     /** 地面に円を描く（予告表示など）。 */
@@ -63,7 +72,7 @@ public final class Fx {
         d.normalize().multiply(step);
         Location l = from.clone();
         for (double t = 0; t < len; t += step) {
-            from.getWorld().spawnParticle(particle, l, 1, 0, 0, 0, 0, null, true);
+            from.getWorld().spawnParticle(particle, l, 1, 0, 0, 0, 0, data(particle), true);
             l.add(d);
         }
     }
