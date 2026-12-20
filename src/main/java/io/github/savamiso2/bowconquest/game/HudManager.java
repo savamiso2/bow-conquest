@@ -31,10 +31,12 @@ public final class HudManager {
     private BossBar redBar, blueBar, topBar;
     private final List<String> entries = new ArrayList<>();
     private final java.util.Map<CapturePoint, org.bukkit.entity.TextDisplay> labels = new java.util.HashMap<>();
+    private final io.github.savamiso2.bowconquest.hud.TabList tab;
 
     HudManager(BowConquestPlugin plugin, GameManager game) {
         this.plugin = plugin;
         this.game = game;
+        this.tab = new io.github.savamiso2.bowconquest.hud.TabList(plugin);
     }
 
     void setup() {
@@ -82,6 +84,7 @@ public final class HudManager {
         if (blueBar != null) p.hideBossBar(blueBar);
         if (topBar != null) p.hideBossBar(topBar);
         plugin.feed().detach(p);
+        tab.reset(p);
         p.setScoreboard(Bukkit.getScoreboardManager().getMainScoreboard());
     }
 
@@ -111,6 +114,7 @@ public final class HudManager {
     void teardown() {
         for (org.bukkit.entity.TextDisplay d : labels.values()) d.remove();
         labels.clear();
+        tab.resetAll();
         if (side != null) side.unregister();
         board = null;
         side = null;
@@ -137,6 +141,7 @@ public final class HudManager {
         blueBar.progress(Math.min(1f, blue / (float) target));
 
         labels();
+        tab.update(game);
         List<Component> lines = new ArrayList<>();
         lines.add(Component.text(clock, NamedTextColor.WHITE));
         lines.add(Component.empty());

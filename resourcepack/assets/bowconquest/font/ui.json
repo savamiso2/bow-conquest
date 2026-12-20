@@ -186,6 +186,24 @@
    "chars": [
     ""
    ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/cards.png",
+   "height": 8,
+   "ascent": 7,
+   "chars": [
+    ""
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/tab_stripe.png",
+   "height": 8,
+   "ascent": 7,
+   "chars": [
+    ""
+   ]
   }
  ]
 }

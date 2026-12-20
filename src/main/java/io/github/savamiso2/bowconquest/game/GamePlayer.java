@@ -83,7 +83,9 @@ public final class GamePlayer {
     public final String[] slotState = new String[3];
     public boolean wasInBase;
 
-    public int kills, deaths, captures;
+    public int kills, deaths, assists, captures;
+    /** 最近このプレイヤーに当てた人と tick（アシスト判定）。 */
+    public final java.util.Map<UUID, Integer> hitBy = new java.util.HashMap<>();
     public double damageDealt;
 
     public GamePlayer(Player p, Team team) {

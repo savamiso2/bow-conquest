@@ -350,6 +350,10 @@ for k in range(9):
     pw = 1 << k
     FEED_PANEL.append(F.sheet("ui", f"feed_panel_{pw}", [[Image.new("RGBA", (pw, 12), (18, 10, 23, 175))]], 12, 10)[0])
 
+# --- Tab list rows: tiny card (row height) and a team stripe tinted by text colour
+TAB_CARD = F.alias("ui", "cards", CARD_UI, 8, 7)
+TAB_STRIPE = F.sheet("ui", "tab_stripe", [[Image.new("RGBA", (2, 8), (255, 255, 255, 255))]], 8, 7)
+
 # --- negative / positive space
 adv = {}
 for i in range(9):
@@ -440,6 +444,9 @@ w(f"assets/{NS}/items/bow.json", bowj)
 clear = Image.new("RGBA", (182, 5), (0, 0, 0, 0))
 w("assets/minecraft/textures/gui/sprites/boss_bar/white_background.png", clear)
 w("assets/minecraft/textures/gui/sprites/boss_bar/white_progress.png", clear)
+# Tab list: hide the ping bars (the scoreboard rows carry their own stats)
+for pn in ("ping_1", "ping_2", "ping_3", "ping_4", "ping_5", "ping_unknown"):
+    w(f"assets/minecraft/textures/gui/sprites/icon/{pn}.png", Image.new("RGBA", (10, 8), (0, 0, 0, 0)))
 HEARTS = ["container", "container_blinking", "container_hardcore", "container_hardcore_blinking"]
 for kind in ("", "absorbing_", "frozen_", "poisoned_", "withered_", "hardcore_", "absorbing_hardcore_", "frozen_hardcore_", "poisoned_hardcore_", "withered_hardcore_", "vehicle_"):
     for part in ("full", "half"):
@@ -627,6 +634,8 @@ L.append(f"    public static final String CAP_BLUE = {jstr(CAP['blue'])};\n")
 L.append(f"    /** feed: hit, headshot, kill markers at text size */\n    public static final String FEED_MARK = {jstr(FEED_MARK[0])};\n")
 L.append(f"    public static final String FEED_BOW = {jstr(FEED_BOW[0])};\n")
 L.append(f"    /** feed backdrop pieces, widths 1,2,4..256 */\n    public static final String FEED_PANEL = {jstr(''.join(FEED_PANEL))};\n")
+L.append(jmap("TAB_CARD", [(a[0], jstr(TAB_CARD[0][i])) for i, a in enumerate(ARCANA)]))
+L.append(f"    public static final String TAB_STRIPE = {jstr(TAB_STRIPE[0])};\n")
 L.append(f"    /** hit, headshot, kill */\n    public static final String MARKER = {jstr(HIT[0])};\n")
 L.append("}\n")
 os.makedirs(os.path.dirname(JAVA), exist_ok=True)

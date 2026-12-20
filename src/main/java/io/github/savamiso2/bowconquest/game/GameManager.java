@@ -555,6 +555,7 @@ public final class GameManager {
             victim.lastAttacker = attacker.id;
             victim.lastAttackedTick = tick;
             attacker.damageDealt += amount;
+            victim.hitBy.put(attacker.id, tick);
             addUlt(attacker, amount * cfg().ultPerDamage);
         }
         double hp = p.getHealth() - amount;
@@ -602,6 +603,12 @@ public final class GameManager {
         p.teleport(at.clone().add(0, 3, 0));
         p.getInventory().clear();
         Component feed;
+        for (var en : victim.hitBy.entrySet()) {
+            if (tick - en.getValue() > 200 || (killer != null && en.getKey().equals(killer.id))) continue;
+            GamePlayer helper = get(en.getKey());
+            if (helper != null && helper.team != victim.team) helper.assists++;
+        }
+        victim.hitBy.clear();
         if (killer != null) {
             killer.kills++;
             plugin.passives().onKill(killer);
