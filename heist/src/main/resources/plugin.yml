@@ -1,0 +1,18 @@
+name: BowHeist
+version: '${version}'
+main: io.github.savamiso2.bowheist.BowHeistPlugin
+api-version: '26.3'
+description: 弓の持ち帰り型2チーム戦（3階層・ポーチ・抱え運び）
+authors: [savamiso2]
+commands:
+  heist:
+    description: 持ち帰り戦の操作
+    usage: /heist <start|stop|skip|team|join|status>
+    permission: bowheist.play
+permissions:
+  bowheist.admin:
+    description: 試合の開始・停止、チーム分け
+    default: op
+  bowheist.play:
+    description: チームに入る、状況を見る
+    default: true

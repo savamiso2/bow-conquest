@@ -1,0 +1,23 @@
+# BowHeist の設定。数値はすべて仮。
+
+world-name: bowheist
+
+timing:
+  prep-seconds: 60          # 試合前の準備（ショップ）
+  shop-seconds: 60          # 階と階の間のショップ
+  floor-seconds: [420, 420, 480]       # 各階の制限時間
+  exit-open-seconds: [180, 180, 240]   # 各階で出口が開くまで
+  extract-seconds: 3        # 出口の上に立ち続ける時間
+  respawn-seconds: 30       # 1・2階の復帰までの時間
+  result-seconds: 20
+
+starting-vault: 100        # 試合開始時の金庫（準備中のショップ用。両チーム同じ）
+wipe-penalty: 0.10          # 3階で全滅したチームの金庫の減り方
+
+resource-pack:
+  enabled: true
+  port: 8164                # 占領戦(8163)と別のポート
+  public-host: ""           # 空ならプレイヤーが接続に使ったアドレスで配る
+  url: ""                   # 外部URLで配るとき
+  required: true
+  prompt: "弓の持ち帰り戦の専用リソースパックを適用します"

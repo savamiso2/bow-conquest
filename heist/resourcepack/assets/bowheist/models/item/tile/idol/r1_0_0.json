@@ -1,0 +1,6 @@
+{
+ "parent": "minecraft:item/generated",
+ "textures": {
+  "layer0": "bowheist:item/tile/idol/r1_0_0"
+ }
+}
