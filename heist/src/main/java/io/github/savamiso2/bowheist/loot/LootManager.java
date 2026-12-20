@@ -51,7 +51,7 @@ public final class LootManager {
             int nb = bigsPerCell.getOrDefault(cell, 0);
             switch (s.zone()) {
                 case OWN -> {
-                    if (rnd.nextDouble() < 0.12) both(f, s, () -> new PouchItem(LootType.ARROW, 0, 4, null));
+                    if (rnd.nextDouble() < 0.18) both(f, s, () -> new PouchItem(LootType.ARROW, 0, 4, null));
                     else if (rnd.nextDouble() < 0.08) both(f, s, () -> PouchItem.of(LootType.BANDAGE));
                     else if (rnd.nextDouble() < 0.55)
                         both(f, s, small(mult, LootType.COIN, LootType.RING, LootType.KEY, LootType.SCROLL));
@@ -60,7 +60,7 @@ public final class LootManager {
                     if (nb < 1) {
                         bigsPerCell.put(cell, nb + 1);
                         bothBig(f, s, rnd.nextBoolean() ? BigType.POT : BigType.PAINTING, mult);
-                    } else if (rnd.nextDouble() < 0.15) both(f, s, () -> new PouchItem(LootType.ARROW, 0, 4, null));
+                    } else if (rnd.nextDouble() < 0.22) both(f, s, () -> new PouchItem(LootType.ARROW, 0, 6, null));
                     else if (rnd.nextDouble() < 0.6)
                         both(f, s, small(mult, LootType.RING, LootType.GEM, LootType.CHALICE, LootType.SCROLL, LootType.IDOL));
                 }
@@ -97,7 +97,6 @@ public final class LootManager {
 
     public BigLoot spawnBig(BigType t, int value, Location at) {
         BigLoot b = new BigLoot(t, value, at);
-        b.onGround = true;
         b.spawn();
         bigs.add(b);
         return b;
@@ -161,41 +160,74 @@ public final class LootManager {
         return false;
     }
 
-    // ------------------------------------------------------------------ carrying
+    // ------------------------------------------------------------------ grabbing (REPO式: 掴んだ点をばねで引っぱる)
 
-    public BigLoot byEntity(Entity e) {
-        for (BigLoot b : bigs) if (b.owns(e)) return b;
-        return null;
-    }
+    /** 1人が出せる力の上限。重さ×G がこれを超える物は1人だと持ち上がらず引きずる。 */
+    public static final double STRENGTH = 0.15;
+    private static final double SPRING = 0.32, DAMP = 0.6, BREAK = 3.6;
 
     public BigLoot carriedBy(UUID player) {
-        for (BigLoot b : bigs) if (player.equals(b.carrier)) return b;
+        for (BigLoot b : bigs) if (b.grabbers.containsKey(player)) return b;
         return null;
     }
 
-    public void grab(BigLoot b, Player p) {
-        b.carrier = p.getUniqueId();
-        b.lastToucher = p.getUniqueId();
-        b.thief = null;
-        b.onGround = false;
-        b.vel.zero();
-        p.playSound(p.getLocation(), Sound.ITEM_ARMOR_EQUIP_LEATHER, 1f, 0.8f);
+    /** 目線の先で一番近い大物。hitLocal に掴んだ点、戻り値の距離は out[0]。 */
+    public BigLoot aim(Player p, double reach, org.joml.Vector3d hitLocal, double[] out) {
+        Location eye = p.getEyeLocation();
+        org.joml.Vector3d o = new org.joml.Vector3d(eye.getX(), eye.getY(), eye.getZ());
+        Vector dv = eye.getDirection();
+        org.joml.Vector3d d = new org.joml.Vector3d(dv.getX(), dv.getY(), dv.getZ()).normalize();
+        // 壁越しには掴めない
+        RayTraceResult wall = p.getWorld().rayTraceBlocks(eye, dv, reach, org.bukkit.FluidCollisionMode.NEVER, true);
+        double limit = wall == null ? reach : wall.getHitPosition().distance(eye.toVector());
+        BigLoot best = null;
+        double bestT = limit;
+        org.joml.Vector3d tmp = new org.joml.Vector3d();
+        for (BigLoot b : bigs) {
+            if (b.world != p.getWorld()) continue;
+            double t = b.ray(o, d, bestT, tmp);
+            if (t >= 0 && t < bestT) {
+                bestT = t;
+                best = b;
+                hitLocal.set(tmp);
+            }
+        }
+        out[0] = bestT;
+        return best;
     }
 
-    /** 手を離す。throwVel が null ならそっと置く。 */
-    public void release(BigLoot b, Vector throwVel) {
-        Player p = b.carrier == null ? null : org.bukkit.Bukkit.getPlayer(b.carrier);
-        b.carrier = null;
-        if (throwVel != null) b.vel.copy(throwVel);
-        else if (p != null) b.vel.copy(p.getVelocity().multiply(0.5));
-        if (p != null) {
-            // 壁の中に埋まらないよう、ふさがっていたら足元へ
-            if (b.blockedAt(b.pos.getX(), b.pos.getY(), b.pos.getZ())) b.pos.copy(p.getLocation().toVector().add(new Vector(0, 0.1, 0)));
-            p.playSound(p.getLocation(), Sound.ENTITY_ITEM_FRAME_REMOVE_ITEM, 1f, 0.7f);
-        }
+    public void grab(BigLoot b, Player p, org.joml.Vector3d local, double dist, int now) {
+        b.grabbers.put(p.getUniqueId(), new BigLoot.Grab(new org.joml.Vector3d(local), Math.max(1.3, Math.min(2.6, dist)), now));
+        b.lastToucher = p.getUniqueId();
+        b.wake();
+        p.playSound(p.getLocation(), Sound.BLOCK_BEACON_POWER_SELECT, 0.35f, 1.8f);
+    }
+
+    /** 手を離す。勢いはそのまま残る（振りながら離すと飛んでいく）。 */
+    public void release(BigLoot b, UUID player) {
+        if (b.grabbers.remove(player) == null) return;
+        b.wake();
+        Player p = org.bukkit.Bukkit.getPlayer(player);
+        if (p != null) p.playSound(p.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, 0.3f, 1.8f);
+    }
+
+    /** 左クリックで押し出すように投げる。 */
+    public void shove(BigLoot b, Player p) {
+        Vector dv = p.getEyeLocation().getDirection();
+        double share = Math.max(1, b.grabbers.size());
+        double speed = 0.55 * Math.min(1.0, 2.2 / (b.mass / share));
+        org.joml.Vector3d j = new org.joml.Vector3d(dv.getX(), dv.getY() + 0.12, dv.getZ()).normalize().mul(speed * b.mass);
+        BigLoot.Grab g = b.grabbers.get(p.getUniqueId());
+        org.joml.Vector3d r = g == null ? new org.joml.Vector3d() : b.rot.transform(new org.joml.Vector3d(g.local));
+        b.impulse(j, r.mul(0.5));
+        for (UUID u : new ArrayList<>(b.grabbers.keySet())) release(b, u);
+        b.lastToucher = p.getUniqueId();
+        p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.8f, 0.7f);
     }
 
     public void remove(BigLoot b) {
+        for (UUID u : new ArrayList<>(b.grabbers.keySet())) match.onCarryLost(u);
+        b.grabbers.clear();
         b.remove();
         bigs.remove(b);
     }
@@ -208,50 +240,63 @@ public final class LootManager {
 
     // ------------------------------------------------------------------ tick
 
-    public void tick() {
-        // 抱えている物を目の前へ
+    public void tick(int now) {
         for (BigLoot b : new ArrayList<>(bigs)) {
-            if (b.carrier != null) {
-                Player p = org.bukkit.Bukkit.getPlayer(b.carrier);
-                if (p == null || !p.isOnline()) {
-                    release(b, null);
+            // 掴んでいる人ごとに、掴んだ点を目線の先へ引っぱる力
+            b.force.zero();
+            b.torque.zero();
+            for (var en : new ArrayList<>(b.grabbers.entrySet())) {
+                Player p = org.bukkit.Bukkit.getPlayer(en.getKey());
+                BigLoot.Grab g = en.getValue();
+                if (p == null || !p.isOnline() || p.getWorld() != b.world) {
+                    release(b, en.getKey());
+                    match.onCarryLost(en.getKey());
                     continue;
                 }
                 Location eye = p.getEyeLocation();
-                Vector dir = eye.getDirection().setY(0);
-                if (dir.lengthSquared() < 1e-6) dir = new Vector(0, 0, 1);
-                dir.normalize();
-                Vector target = eye.toVector().add(dir.multiply(1.1)).add(new Vector(0, -1.15, 0));
-                if (b.blockedAt(target.getX(), target.getY(), target.getZ())) target = p.getLocation().toVector().add(new Vector(0, 0.9, 0));
-                Vector delta = target.clone().subtract(b.pos).multiply(0.55);
-                b.vel.copy(delta);
-                b.pos.add(delta);
-                b.yaw = p.getYaw();
-                b.move();
-            } else if (b.thief != null) {
-                if (!b.thief.isValid() || b.thief.isDead()) {
-                    b.thief = null;
+                Vector look = eye.getDirection();
+                org.joml.Vector3d target = new org.joml.Vector3d(eye.getX() + look.getX() * g.dist,
+                        eye.getY() + look.getY() * g.dist, eye.getZ() + look.getZ() * g.dist);
+                org.joml.Vector3d r = b.rot.transform(new org.joml.Vector3d(g.local));
+                org.joml.Vector3d gp = new org.joml.Vector3d(r).add(b.pos);
+                org.joml.Vector3d err = new org.joml.Vector3d(target).sub(gp);
+                if (err.length() > BREAK) {
+                    release(b, en.getKey());
+                    match.onCarryLost(en.getKey());
+                    p.playSound(p.getLocation(), Sound.ENTITY_ITEM_BREAK, 0.5f, 1.4f);
                     continue;
                 }
-                Vector target = b.thief.getLocation().toVector().add(new Vector(0, 1.9, 0));
-                b.vel.copy(target.clone().subtract(b.pos));
-                b.pos.copy(target);
-                b.yaw = b.thief.getYaw();
-                b.move();
-            } else {
-                double impact = b.step();
-                if (impact > 0.42) {
-                    b.world.playSound(b.location(), Sound.BLOCK_DECORATED_POT_HIT, 1f, 0.8f);
-                    match.noise(b.location(), 14);
-                    damage(b, 1);
-                } else if (impact > 0.15) {
-                    b.world.playSound(b.location(), Sound.BLOCK_WOOD_HIT, 0.6f, 0.9f);
-                }
-                if (!b.onGround || b.vel.lengthSquared() > 1e-6) b.move();
+                Vector pv = p.getVelocity();
+                org.joml.Vector3d vrel = b.pointVelocity(r).sub(pv.getX(), 0, pv.getZ());
+                double share = b.mass / b.grabbers.size();
+                org.joml.Vector3d f = err.mul(SPRING * share).fma(-DAMP * share, vrel);
+                f.y += BigLoot.G * share; // 重さを打ち消す
+                if (f.length() > STRENGTH) f.normalize(STRENGTH);
+                b.force.add(f);
+                b.torque.add(new org.joml.Vector3d(r).cross(f));
+                b.wake();
+                beam(p, gp, now);
             }
+
+            double impact = b.step();
+            double hurt = impact * b.type.fragile;
+            if (hurt > 0.3 && now - b.lastDamageTick > 6) {
+                b.lastDamageTick = now;
+                b.world.playSound(b.location(), Sound.BLOCK_DECORATED_POT_HIT, (float) Math.min(1.5, 0.6 + impact), 0.8f);
+                damage(b, hurt > 0.6 ? 2 : 1);
+                if (!bigs.contains(b)) continue;
+            } else if (impact > 0.1) {
+                b.world.playSound(b.location(), Sound.BLOCK_WOOD_HIT, (float) Math.min(1, impact * 3), 0.8f);
+            }
+            bumpPlayers(b, now);
+            if (!b.asleep || b.held()) b.sync();
+        }
+        // 大物どうし
+        for (int i = 0; i < bigs.size(); i++) {
+            for (int k = i + 1; k < bigs.size(); k++) collide(bigs.get(i), bigs.get(k));
         }
 
-        // 飛んでいる矢が大物に当たったか
+        // 飛んでいる矢
         Iterator<Map.Entry<AbstractArrow, Vector>> it = arrows.entrySet().iterator();
         while (it.hasNext()) {
             var en = it.next();
@@ -266,31 +311,113 @@ public final class LootManager {
             en.setValue(to);
             if (len < 1e-4) continue;
             d.multiply(1 / len);
+            org.joml.Vector3d o = new org.joml.Vector3d(from.getX(), from.getY(), from.getZ());
+            org.joml.Vector3d dir = new org.joml.Vector3d(d.getX(), d.getY(), d.getZ());
             BigLoot hitBig = null;
             double best = Double.MAX_VALUE;
             for (BigLoot b : bigs) {
-                if (a.getShooter() instanceof Player sp && sp.getUniqueId().equals(b.carrier)) continue;
-                RayTraceResult rt = b.box().expand(0.1).rayTrace(from, d, len);
-                if (rt != null) {
-                    double dist = rt.getHitPosition().distance(from);
-                    if (dist < best) {
-                        best = dist;
-                        hitBig = b;
-                    }
+                if (a.getShooter() instanceof Player sp && b.grabbers.containsKey(sp.getUniqueId())) continue;
+                double t = b.ray(o, dir, len, null);
+                if (t >= 0 && t < best) {
+                    best = t;
+                    hitBig = b;
                 }
             }
             if (hitBig != null) {
                 String type = a.getPersistentDataContainer().get(K.ARROW, PersistentDataType.STRING);
-                int dmg = LootType.ARROW_HEAVY.id.equals(type) ? 3 : 1;
-                Location at = from.clone().add(d.clone().multiply(best)).toLocation(a.getWorld());
+                boolean heavy = LootType.ARROW_HEAVY.id.equals(type);
+                org.joml.Vector3d hit = new org.joml.Vector3d(o).fma(best, dir);
+                Location at = new Location(a.getWorld(), hit.x, hit.y, hit.z);
                 a.getWorld().spawnParticle(Particle.BLOCK, at, 12, 0.1, 0.1, 0.1, Material_CLAY_DATA);
                 a.getWorld().playSound(at, Sound.BLOCK_DECORATED_POT_HIT, 1f, 1.2f);
+                Vector av = a.getVelocity();
+                org.joml.Vector3d j = new org.joml.Vector3d(av.getX(), av.getY(), av.getZ()).mul(heavy ? 0.35 : 0.12);
+                hitBig.impulse(j, hit.sub(hitBig.pos));
                 if (a.getShooter() instanceof Player sp) hitBig.lastToucher = sp.getUniqueId();
-                damage(hitBig, dmg);
+                damage(hitBig, heavy ? 3 : 1);
                 a.remove();
                 it.remove();
             }
         }
+    }
+
+    private void beam(Player p, org.joml.Vector3d to, int now) {
+        if (now % 2 != 0) return;
+        Location hand = p.getEyeLocation().add(0, -0.35, 0);
+        Vector side = hand.getDirection().crossProduct(new Vector(0, 1, 0));
+        if (side.lengthSquared() > 1e-6) hand.add(side.normalize().multiply(0.3));
+        Raider r = match.raider(p);
+        org.bukkit.Color c = r == null ? org.bukkit.Color.WHITE
+                : r.side == io.github.savamiso2.bowheist.game.Side.RED ? org.bukkit.Color.fromRGB(0xFF8A8A) : org.bukkit.Color.fromRGB(0x8AC4FF);
+        Particle.DustOptions dust = new Particle.DustOptions(c, 0.55f);
+        Vector a = hand.toVector(), d = new Vector(to.x, to.y, to.z).subtract(a);
+        int n = (int) Math.max(3, d.length() * 4);
+        for (int i = 1; i <= n; i++) {
+            double t = i / (double) n;
+            // 少したわませる
+            double sag = Math.sin(Math.PI * t) * -0.12;
+            Vector q = a.clone().add(d.clone().multiply(t)).add(new Vector(0, sag, 0));
+            p.getWorld().spawnParticle(Particle.DUST, q.getX(), q.getY(), q.getZ(), 1, 0, 0, 0, 0, dust);
+        }
+    }
+
+    private final Map<UUID, Integer> bumpCd = new HashMap<>();
+
+    /** 走ってくる人に押され、飛んできた物は人に当たる。 */
+    private void bumpPlayers(BigLoot b, int now) {
+        double r = Math.max(b.half.x, Math.max(b.half.y, b.half.z)) * 0.85;
+        for (Player p : b.world.getNearbyPlayers(b.location(), r + 1.5)) {
+            if (p.getGameMode() == org.bukkit.GameMode.SPECTATOR || b.grabbers.containsKey(p.getUniqueId())) continue;
+            Location l = p.getLocation();
+            double cy = Math.max(l.getY(), Math.min(l.getY() + 1.8, b.pos.y));
+            org.joml.Vector3d n = new org.joml.Vector3d(b.pos.x - l.getX(), b.pos.y - cy, b.pos.z - l.getZ());
+            double dist = n.length();
+            double reach = r + 0.35;
+            if (dist >= reach || dist < 1e-6) continue;
+            n.div(dist);
+            Vector pv = p.getVelocity();
+            double approach = -new org.joml.Vector3d(b.vel).sub(pv.getX(), pv.getY(), pv.getZ()).dot(n);
+            double speed = b.vel.length();
+            if (speed > 0.32 && approach > 0.2 && now - bumpCd.getOrDefault(p.getUniqueId(), -100) > 10) {
+                // 飛んできた物が当たった
+                bumpCd.put(p.getUniqueId(), now);
+                double dmg = Math.min(8, (speed - 0.25) * 10 * Math.min(2, b.mass / 2));
+                Player src = b.lastToucher == null ? null : org.bukkit.Bukkit.getPlayer(b.lastToucher);
+                match.hitByObject(p, src, dmg, new Vector(-n.x, 0.25, -n.z).multiply(0.4 + speed));
+                b.impulse(new org.joml.Vector3d(n).mul(approach * b.mass * 0.7), new org.joml.Vector3d());
+                damage(b, 1);
+                return;
+            }
+            // 人が押す
+            b.pos.fma((reach - dist) * 0.4, new org.joml.Vector3d(n.x, 0, n.z));
+            double push = Math.max(0, pv.getX() * n.x + pv.getZ() * n.z);
+            b.vel.add(n.x * (0.02 + push * 0.6) / Math.max(1, b.mass / 2), 0.0, n.z * (0.02 + push * 0.6) / Math.max(1, b.mass / 2));
+            b.wake();
+        }
+    }
+
+    private void collide(BigLoot a, BigLoot b) {
+        if (a.world != b.world) return;
+        double ra = (a.half.x + a.half.y + a.half.z) / 3 * 1.15, rb = (b.half.x + b.half.y + b.half.z) / 3 * 1.15;
+        org.joml.Vector3d n = new org.joml.Vector3d(b.pos).sub(a.pos);
+        double dist = n.length();
+        if (dist >= ra + rb || dist < 1e-6) return;
+        n.div(dist);
+        double depth = ra + rb - dist;
+        double wa = a.invMass / (a.invMass + b.invMass), wb = 1 - wa;
+        a.pos.fma(-depth * wa, n);
+        b.pos.fma(depth * wb, n);
+        double vn = new org.joml.Vector3d(b.vel).sub(a.vel).dot(n);
+        if (vn < 0) {
+            double j = -(1.3) * vn / (a.invMass + b.invMass);
+            a.vel.fma(-j * a.invMass, n);
+            b.vel.fma(j * b.invMass, n);
+            if (-vn > 0.3) {
+                a.world.playSound(a.location(), Sound.BLOCK_DECORATED_POT_HIT, 1f, 1f);
+            }
+        }
+        a.wake();
+        b.wake();
     }
 
     private static final org.bukkit.block.data.BlockData Material_CLAY_DATA = org.bukkit.Material.TERRACOTTA.createBlockData();
@@ -302,21 +429,18 @@ public final class LootManager {
             return;
         }
         b.refresh();
-        match.noise(b.location(), 12);
     }
 
     private void shatter(BigLoot b) {
         Location at = b.location().add(0, 0.4, 0);
         b.world.playSound(at, Sound.BLOCK_DECORATED_POT_SHATTER, 1.2f, 0.9f);
         b.world.spawnParticle(Particle.BLOCK, at, 40, 0.3, 0.3, 0.3, Material_CLAY_DATA);
-        if (b.carrier != null) match.onCarryLost(b.carrier);
         int n = 3 + rnd.nextInt(3);
         int each = Math.max(1, (int) Math.round(b.baseValue * 0.15));
         for (int i = 0; i < n; i++) {
             Vector v = new Vector(rnd.nextDouble() - 0.5, 0.35, rnd.nextDouble() - 0.5).multiply(0.4);
             drop(at, new PouchItem(LootType.SHARD, each, 1, b.type.name + "の欠片"), v);
         }
-        match.noise(at, 18);
         remove(b);
     }
 

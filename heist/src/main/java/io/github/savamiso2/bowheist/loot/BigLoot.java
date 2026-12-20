@@ -1,49 +1,94 @@
 package io.github.savamiso2.bowheist.loot;
 
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Display;
-import org.bukkit.entity.Interaction;
 import org.bukkit.entity.ItemDisplay;
-import org.bukkit.entity.Mob;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.util.BoundingBox;
 import org.bukkit.util.Transformation;
-import org.bukkit.util.Vector;
-import org.joml.AxisAngle4f;
+import org.joml.Quaterniond;
+import org.joml.Quaternionf;
+import org.joml.Vector3d;
 import org.joml.Vector3f;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
-/** 抱えて運ぶ大物。見た目はアイテムディスプレイ、当たり判定はインタラクション。揺れや落下は自前の簡単な物理。 */
+/**
+ * 抱えて運ぶ大物。直方体の剛体として、位置・速度・向き（四元数）・角速度を持つ。
+ * 角・辺・面の点をブロックとの接触点にして、反発と摩擦の撃力で解く（1tickを4分割）。
+ * 見た目はアイテムディスプレイ1体。毎tick位置と向きを補間つきで送る。
+ */
 public final class BigLoot {
-    public static final double HALF = 0.45, TALL = 0.9;
+    public static final double G = 0.045;          // ブロック/tick²
+    private static final int SUB = 4;
+    private static final double RESTITUTION = 0.28, FRICTION = 0.55;
 
     public final BigType type;
     public final int baseValue;
     public int hp;
     public final World world;
-    public final Vector pos;          // 底の中心
-    public final Vector vel = new Vector();
-    public boolean onGround;
-    public float yaw;
-    public UUID carrier;
-    public Mob thief;
+    public final Vector3d pos = new Vector3d();      // 中心
+    public final Vector3d vel = new Vector3d();      // ブロック/tick
+    public final Vector3d ang = new Vector3d();      // ラジアン/tick（ワールド座標）
+    public final Quaterniond rot = new Quaterniond();
+    public final Vector3d half;
+    public final double mass, invMass;
+    private final Vector3d invInertia;               // ローカル座標の慣性の逆数
+    private final List<Vector3d> samples = new ArrayList<>();
+
+    /** 掴んでいる人ごとの、掴んだ点（ローカル）と腕の長さ。 */
+    public final Map<UUID, Grab> grabbers = new LinkedHashMap<>();
     public UUID lastToucher;
+    public int padTicks;
+    int sleepTicks;
+    boolean asleep;
+    int lastDamageTick = -100;
+    /** このtickに外から加える力（掴み）。 */
+    final Vector3d force = new Vector3d(), torque = new Vector3d();
+
     ItemDisplay display;
-    Interaction hit;
     TextDisplay label;
     int stage = -1;
+
+    public static final class Grab {
+        public final Vector3d local;
+        public double dist;
+        public int since;
+
+        Grab(Vector3d local, double dist, int since) {
+            this.local = local;
+            this.dist = dist;
+            this.since = since;
+        }
+    }
 
     BigLoot(BigType type, int baseValue, Location at) {
         this.type = type;
         this.baseValue = baseValue;
         this.hp = type.hp;
         this.world = at.getWorld();
-        this.pos = at.toVector();
-        this.yaw = at.getYaw();
+        this.half = new Vector3d(type.hx, type.hy, type.hz);
+        this.pos.set(at.getX(), at.getY() + type.hy + 0.01, at.getZ());
+        this.rot.rotationY(Math.toRadians(-at.getYaw()));
+        this.mass = type.mass;
+        this.invMass = 1 / mass;
+        double a = half.x * 2, b = half.y * 2, c = half.z * 2;
+        this.invInertia = new Vector3d(12 / (mass * (b * b + c * c)), 12 / (mass * (a * a + c * c)), 12 / (mass * (a * a + b * b)));
+        for (int x = -1; x <= 1; x++)
+            for (int y = -1; y <= 1; y++)
+                for (int z = -1; z <= 1; z++)
+                    if (x != 0 || y != 0 || z != 0) samples.add(new Vector3d(x * half.x, y * half.y, z * half.z));
     }
+
+    // ------------------------------------------------------------------ queries
 
     public int value() {
         return (int) Math.round(baseValue * (0.5 + 0.5 * hp / (double) type.hp));
@@ -55,40 +100,182 @@ public final class BigLoot {
         return f > 0.6 ? 1 : f > 0.3 ? 2 : 3;
     }
 
-    public boolean carried() {
-        return carrier != null || thief != null;
+    public boolean held() {
+        return !grabbers.isEmpty();
     }
 
-    public BoundingBox box() {
-        return new BoundingBox(pos.getX() - HALF, pos.getY(), pos.getZ() - HALF, pos.getX() + HALF, pos.getY() + TALL, pos.getZ() + HALF);
+    public double radius() {
+        return half.length();
     }
 
     public Location location() {
-        return new Location(world, pos.getX(), pos.getY(), pos.getZ(), yaw, 0);
+        return new Location(world, pos.x, pos.y, pos.z);
     }
 
-    public boolean owns(org.bukkit.entity.Entity e) {
-        return e != null && (e.equals(hit) || e.equals(display) || e.equals(label));
+    public Vector3d toWorld(Vector3d local) {
+        return rot.transform(new Vector3d(local)).add(pos);
     }
+
+    public BoundingBox bounds() {
+        double r = radius();
+        return new BoundingBox(pos.x - r, pos.y - r, pos.z - r, pos.x + r, pos.y + r, pos.z + r);
+    }
+
+    /** 光線が当たる距離（当たらなければ -1）。hitLocal に当たった点（ローカル）を入れる。 */
+    public double ray(Vector3d origin, Vector3d dir, double maxLen, Vector3d hitLocal) {
+        Quaterniond inv = new Quaterniond(rot).conjugate();
+        Vector3d o = inv.transform(new Vector3d(origin).sub(pos));
+        Vector3d d = inv.transform(new Vector3d(dir));
+        double tmin = 0, tmax = maxLen;
+        double[] oo = {o.x, o.y, o.z}, dd = {d.x, d.y, d.z}, hh = {half.x, half.y, half.z};
+        for (int i = 0; i < 3; i++) {
+            if (Math.abs(dd[i]) < 1e-9) {
+                if (Math.abs(oo[i]) > hh[i]) return -1;
+            } else {
+                double t1 = (-hh[i] - oo[i]) / dd[i], t2 = (hh[i] - oo[i]) / dd[i];
+                if (t1 > t2) {
+                    double t = t1;
+                    t1 = t2;
+                    t2 = t;
+                }
+                tmin = Math.max(tmin, t1);
+                tmax = Math.min(tmax, t2);
+                if (tmin > tmax) return -1;
+            }
+        }
+        if (hitLocal != null) hitLocal.set(o).fma(tmin, d);
+        return tmin;
+    }
+
+    // ------------------------------------------------------------------ dynamics
+
+    Vector3d applyInvInertia(Vector3d worldVec) {
+        Vector3d l = new Quaterniond(rot).conjugate().transform(new Vector3d(worldVec));
+        l.mul(invInertia);
+        return rot.transform(l);
+    }
+
+    /** 点 r（中心からの相対、ワールド）に撃力 J を加える。 */
+    public void impulse(Vector3d j, Vector3d r) {
+        vel.fma(invMass, j);
+        ang.add(applyInvInertia(new Vector3d(r).cross(j)));
+        wake();
+    }
+
+    public Vector3d pointVelocity(Vector3d r) {
+        return new Vector3d(ang).cross(r).add(vel);
+    }
+
+    public void wake() {
+        asleep = false;
+        sleepTicks = 0;
+    }
+
+    /** ブロックにめり込んでいたら深さを返し、normal に押し出す向きを入れる。 */
+    private double penetration(Vector3d w, Vector3d normal) {
+        Block b = world.getBlockAt((int) Math.floor(w.x), (int) Math.floor(w.y), (int) Math.floor(w.z));
+        if (b.isPassable()) return -1;
+        BoundingBox bb = b.getBoundingBox();
+        if (!bb.contains(w.x, w.y, w.z)) return -1;
+        double[][] faces = {
+                {w.x - bb.getMinX(), -1, 0, 0}, {bb.getMaxX() - w.x, 1, 0, 0},
+                {w.y - bb.getMinY(), 0, -1, 0}, {bb.getMaxY() - w.y, 0, 1, 0},
+                {w.z - bb.getMinZ(), 0, 0, -1}, {bb.getMaxZ() - w.z, 0, 0, 1}};
+        double best = Double.MAX_VALUE;
+        double[] pick = null;
+        for (double[] f : faces) {
+            // 押し出した先も固いブロックなら、その面からは出られない
+            double ex = w.x + f[1] * (f[0] + 0.03), ey = w.y + f[2] * (f[0] + 0.03), ez = w.z + f[3] * (f[0] + 0.03);
+            Block nb = world.getBlockAt((int) Math.floor(ex), (int) Math.floor(ey), (int) Math.floor(ez));
+            boolean blocked = !nb.isPassable() && nb.getBoundingBox().contains(ex, ey, ez);
+            double score = f[0] + (blocked ? 10 : 0);
+            if (score < best) {
+                best = score;
+                pick = f;
+            }
+        }
+        if (pick == null) return -1;
+        normal.set(pick[1], pick[2], pick[3]);
+        return pick[0];
+    }
+
+    /** 1tick進める。戻り値はこのtickで一番強かったぶつかりの速さ。 */
+    double step() {
+        if (asleep && force.lengthSquared() == 0) return 0;
+        double dt = 1.0 / SUB, impact = 0;
+        int contactsTotal = 0;
+        Vector3d n = new Vector3d();
+        for (int s = 0; s < SUB; s++) {
+            vel.y -= G * dt;
+            vel.fma(invMass * dt, force);
+            ang.add(applyInvInertia(new Vector3d(torque)).mul(dt));
+            pos.fma(dt, vel);
+            double w = ang.length();
+            if (w > 1e-9) {
+                Quaterniond dq = new Quaterniond().fromAxisAngleRad(ang.x / w, ang.y / w, ang.z / w, w * dt);
+                rot.premul(dq).normalize();
+            }
+            int contacts = 0;
+            for (Vector3d c : samples) {
+                Vector3d wp = rot.transform(new Vector3d(c)).add(pos);
+                double depth = penetration(wp, n);
+                if (depth < 0) continue;
+                contacts++;
+                pos.fma(Math.min(depth, 0.25) * 0.7, n);
+                Vector3d r = wp.sub(pos);
+                Vector3d vp = pointVelocity(r);
+                double vn = vp.dot(n);
+                if (vn >= 0) continue;
+                impact = Math.max(impact, -vn);
+                Vector3d rn = new Vector3d(r).cross(n);
+                double k = invMass + n.dot(applyInvInertia(rn).cross(r));
+                double e = -vn > 0.12 ? RESTITUTION : 0;
+                double j = -(1 + e) * vn / k;
+                Vector3d jv = new Vector3d(n).mul(j);
+                // 摩擦
+                Vector3d vt = new Vector3d(vp).fma(-vn, n);
+                double vtl = vt.length();
+                if (vtl > 1e-6) {
+                    Vector3d t = vt.div(vtl);
+                    Vector3d rt = new Vector3d(r).cross(t);
+                    double kt = invMass + t.dot(applyInvInertia(rt).cross(r));
+                    double jt = Math.max(-vtl / kt, -FRICTION * j);
+                    jv.fma(jt, t);
+                }
+                vel.fma(invMass, jv);
+                ang.add(applyInvInertia(new Vector3d(r).cross(jv)));
+            }
+            if (contacts > 0) ang.mul(0.985);
+            contactsTotal += contacts;
+        }
+        ang.mul(held() ? 0.9 : 0.995);
+        vel.mul(0.995);
+        if (pos.y < -20) pos.y = -20;
+        if (!held() && contactsTotal > 0 && vel.length() < 0.012 && ang.length() < 0.02) {
+            if (++sleepTicks > 10) {
+                asleep = true;
+                vel.zero();
+                ang.zero();
+            }
+        } else sleepTicks = 0;
+        return impact;
+    }
+
+    // ------------------------------------------------------------------ entities
 
     void spawn() {
         Location l = location();
         display = world.spawn(l, ItemDisplay.class, d -> {
             d.setItemStack(Items.big(type, 0));
             d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
-            d.setTransformation(new Transformation(new Vector3f(0, 0.5f, 0), new AxisAngle4f(), new Vector3f(1f), new AxisAngle4f()));
+            d.setTransformation(transform());
             d.setTeleportDuration(2);
-            d.setShadowRadius(0.45f);
-            d.setShadowStrength(0.6f);
+            d.setInterpolationDuration(2);
+            d.setShadowRadius((float) Math.max(half.x, half.z));
+            d.setShadowStrength(0.7f);
             d.setPersistent(false);
         });
-        hit = world.spawn(l, Interaction.class, i -> {
-            i.setInteractionWidth((float) (HALF * 2));
-            i.setInteractionHeight((float) TALL);
-            i.setResponsive(true);
-            i.setPersistent(false);
-        });
-        label = world.spawn(l.clone().add(0, 1.25, 0), TextDisplay.class, t -> {
+        label = world.spawn(l.clone().add(0, radius() + 0.35, 0), TextDisplay.class, t -> {
             t.setBillboard(Display.Billboard.CENTER);
             t.setTeleportDuration(2);
             t.setShadowed(true);
@@ -98,6 +285,11 @@ public final class BigLoot {
         refresh();
     }
 
+    private Transformation transform() {
+        Quaternionf q = new Quaternionf((float) rot.x, (float) rot.y, (float) rot.z, (float) rot.w);
+        return new Transformation(new Vector3f(), q, new Vector3f(1f), new Quaternionf());
+    }
+
     void refresh() {
         int st = crackStage();
         if (st != stage && display != null && display.isValid()) {
@@ -105,90 +297,28 @@ public final class BigLoot {
             stage = st;
         }
         if (label != null && label.isValid()) {
-            label.text(net.kyori.adventure.text.Component.text(type.name + "  " + value(), Items.GOLD)
-                    .append(net.kyori.adventure.text.Component.text("  " + "■".repeat(hp) + "□".repeat(type.hp - hp),
-                            hp * 3 <= type.hp ? net.kyori.adventure.text.format.NamedTextColor.RED : Items.MUTED)));
+            label.text(Component.text(type.name + "  " + value(), Items.GOLD)
+                    .append(Component.text("  " + "■".repeat(Math.max(0, hp)) + "□".repeat(Math.max(0, type.hp - hp)),
+                            hp * 3 <= type.hp ? NamedTextColor.RED : Items.MUTED)));
         }
     }
 
-    void move() {
-        Location l = location();
-        if (display != null && display.isValid()) display.teleport(l);
-        if (hit != null && hit.isValid()) hit.teleport(l);
-        if (label != null && label.isValid()) label.teleport(l.clone().add(0, carried() ? 1.15 : 1.25, 0));
+    /** 見た目を物理の位置・向きに合わせる。 */
+    void sync() {
+        if (display != null && display.isValid()) {
+            display.teleport(location());
+            display.setInterpolationDelay(0);
+            display.setTransformation(transform());
+        }
+        if (label != null && label.isValid()) label.teleport(location().add(0, radius() + 0.35, 0));
     }
 
     void remove() {
         if (display != null) display.remove();
-        if (hit != null) hit.remove();
         if (label != null) label.remove();
     }
 
-    // ------------------------------------------------------------------ physics
-
-    static boolean solid(World w, double x, double y, double z) {
-        Block b = w.getBlockAt((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
-        return b.getType().isSolid() || b.getType() == org.bukkit.Material.BARRIER;
-    }
-
-    boolean blockedAt(double x, double y, double z) {
-        double r = HALF - 0.05;
-        for (double dy : new double[]{0.15, TALL - 0.1}) {
-            if (solid(world, x - r, y + dy, z - r) || solid(world, x + r, y + dy, z - r)
-                    || solid(world, x - r, y + dy, z + r) || solid(world, x + r, y + dy, z + r)) return true;
-        }
-        return false;
-    }
-
-    boolean floorAt(double x, double y, double z) {
-        double r = HALF - 0.1;
-        return solid(world, x, y - 0.01, z) || solid(world, x - r, y - 0.01, z - r) || solid(world, x + r, y - 0.01, z + r)
-                || solid(world, x - r, y - 0.01, z + r) || solid(world, x + r, y - 0.01, z - r);
-    }
-
-    /** 1tick進める。戻り値はぶつかった強さ（0なら衝突なし）。 */
-    double step() {
-        double impact = 0;
-        if (onGround && !floorAt(pos.getX(), pos.getY(), pos.getZ())) onGround = false;
-        if (onGround && vel.lengthSquared() < 1e-4) {
-            vel.zero();
-            return 0;
-        }
-        if (!onGround) vel.setY(vel.getY() - 0.06);
-        double nx = pos.getX() + vel.getX();
-        if (blockedAt(nx, pos.getY(), pos.getZ())) {
-            impact = Math.max(impact, Math.abs(vel.getX()));
-            vel.setX(-vel.getX() * 0.25);
-        } else pos.setX(nx);
-        double nz = pos.getZ() + vel.getZ();
-        if (blockedAt(pos.getX(), pos.getY(), nz)) {
-            impact = Math.max(impact, Math.abs(vel.getZ()));
-            vel.setZ(-vel.getZ() * 0.25);
-        } else pos.setZ(nz);
-        double ny = pos.getY() + vel.getY();
-        if (vel.getY() <= 0 && floorAt(pos.getX(), ny, pos.getZ())) {
-            impact = Math.max(impact, -vel.getY());
-            pos.setY(Math.floor(ny - 0.01) + 1);
-            vel.setY(0);
-            if (!onGround) {
-                vel.setX(vel.getX() * 0.5);
-                vel.setZ(vel.getZ() * 0.5);
-            }
-            onGround = true;
-        } else if (vel.getY() > 0 && blockedAt(pos.getX(), ny, pos.getZ())) {
-            impact = Math.max(impact, vel.getY());
-            vel.setY(0);
-        } else {
-            pos.setY(ny);
-            onGround = false;
-        }
-        if (onGround) {
-            vel.setX(vel.getX() * 0.55);
-            vel.setZ(vel.getZ() * 0.55);
-            yaw += (float) (vel.length() * 40);
-        }
-        vel.multiply(0.98);
-        if (pos.getY() < -10) pos.setY(-10);
-        return impact;
+    public boolean owns(org.bukkit.entity.Entity e) {
+        return e != null && (e.equals(display) || e.equals(label));
     }
 }

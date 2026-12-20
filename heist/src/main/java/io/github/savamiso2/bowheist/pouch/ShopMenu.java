@@ -23,7 +23,7 @@ public final class ShopMenu implements InventoryHolder {
             new Offer("arrow", "loot/arrow", "矢 8本", LootType.ARROW, 8, 20, "1マス"),
             new Offer("heavy", "loot/arrow_heavy", "重矢 2本", LootType.ARROW_HEAVY, 2, 40, "大物によく効く（耐久-3）"),
             new Offer("smoke", "loot/arrow_smoke", "煙矢 2本", LootType.ARROW_SMOKE, 2, 30, "当たった所に煙。運び役を隠す"),
-            new Offer("sound", "loot/arrow_sound", "音矢 2本", LootType.ARROW_SOUND, 2, 30, "当たった所で音。敵を引き寄せる"),
+            new Offer("sound", "loot/arrow_sound", "音矢 2本", LootType.ARROW_SOUND, 2, 30, "当たった所の近く8マスの敵を3秒光らせる"),
             new Offer("bandage", "loot/bandage", "包帯", LootType.BANDAGE, 1, 25, "ポーチで右クリック: 体力+8"),
             new Offer("expand", "ui/pouch", "ポーチ拡張", null, 0, 60, "6×4 → 6×5（この試合の間）"));
     private static final int[] SLOTS = {10, 11, 12, 13, 14, 16};

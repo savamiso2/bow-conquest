@@ -2,16 +2,13 @@ package io.github.savamiso2.bowheist.game;
 
 import io.github.savamiso2.bowheist.BowHeistPlugin;
 import io.github.savamiso2.bowheist.K;
-import io.github.savamiso2.bowheist.loot.BigLoot;
 import io.github.savamiso2.bowheist.loot.Items;
 import io.github.savamiso2.bowheist.loot.LootType;
-import io.github.savamiso2.bowheist.mob.MobManager;
 import io.github.savamiso2.bowheist.pouch.PouchItem;
 import io.github.savamiso2.bowheist.pouch.PouchMenu;
 import io.github.savamiso2.bowheist.pouch.ShopMenu;
 import io.papermc.paper.event.player.PlayerArmSwingEvent;
 import io.papermc.paper.event.player.PlayerStopUsingItemEvent;
-import io.papermc.paper.event.player.PrePlayerAttackEntityEvent;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
@@ -128,56 +125,11 @@ public final class PlayerListener implements Listener {
         }
     }
 
-    @EventHandler(ignoreCancelled = true)
-    public void onLaunch(ProjectileLaunchEvent e) {
-        if (!match.running()) return;
-        if (e.getEntity() instanceof AbstractArrow a && !(a.getShooter() instanceof Player)) match.loot().track(a);
-    }
-
     @EventHandler
     public void onProjectileHit(ProjectileHitEvent e) {
         if (!match.running() || !(e.getEntity() instanceof AbstractArrow a)) return;
         Location at = e.getHitBlock() != null ? a.getLocation() : e.getHitEntity() != null ? e.getHitEntity().getLocation() : a.getLocation();
         match.arrowLanded(a, at);
-    }
-
-    @EventHandler
-    public void onMobDeath(EntityDeathEvent e) {
-        if (!(e.getEntity() instanceof Mob m)) return;
-        MobManager.Kind k = MobManager.kind(m);
-        if (k == null) return;
-        e.getDrops().clear();
-        e.setDroppedExp(0);
-        match.mobs().onDeath(m);
-        Location at = m.getLocation().add(0, 0.5, 0);
-        switch (k) {
-            case SENTRY -> match.loot().drop(at, new PouchItem(LootType.ARROW, 0, 4, null), new org.bukkit.util.Vector());
-            case PATROL -> {
-                if (Math.random() < 0.5) match.loot().drop(at, new PouchItem(LootType.ARROW, 0, 2, null), new org.bukkit.util.Vector());
-            }
-            case GUARDIAN -> match.loot().drop(at, new PouchItem(LootType.GEM, 60, 1, null), new org.bukkit.util.Vector());
-            case THIEF -> match.loot().drop(at, new PouchItem(LootType.COIN, 15, 1, null), new org.bukkit.util.Vector());
-        }
-    }
-
-    @EventHandler(ignoreCancelled = true)
-    public void onTarget(EntityTargetEvent e) {
-        if (!match.running() || MobManager.kind(e.getEntity()) == null) return;
-        if (MobManager.kind(e.getEntity()) == MobManager.Kind.THIEF) {
-            e.setCancelled(true);
-            return;
-        }
-        if (e.getTarget() instanceof Player p) {
-            Raider r = match.raider(p);
-            if (r == null || !r.inside()) e.setCancelled(true);
-        } else if (e.getTarget() != null && MobManager.kind(e.getTarget()) != null) {
-            e.setCancelled(true);
-        }
-    }
-
-    @EventHandler(ignoreCancelled = true)
-    public void onCombust(EntityCombustEvent e) {
-        if (MobManager.kind(e.getEntity()) != null) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -217,40 +169,11 @@ public final class PlayerListener implements Listener {
     // ------------------------------------------------------------------ carrying
 
     @EventHandler
-    public void onAttackEntity(PrePlayerAttackEntityEvent e) {
-        Player p = e.getPlayer();
-        Raider r = active(p);
-        if (r == null) return;
-        BigLoot b = match.loot().byEntity(e.getAttacked());
-        if (b == null) return;
-        e.setCancelled(true);
-        if (r.carrying == null) match.grab(p, r, b);
-    }
-
-    /** 念のため: インタラクションを殴った時のダメージイベントでも拾えるように。 */
-    @EventHandler
-    public void onHitInteraction(EntityDamageByEntityEvent e) {
-        BigLoot b = match.running() ? match.loot().byEntity(e.getEntity()) : null;
-        if (b == null) return;
-        e.setCancelled(true);
-        if (e.getDamager() instanceof Player p) {
-            Raider r = active(p);
-            if (r != null && r.carrying == null) match.grab(p, r, b);
-        }
-    }
-
-    @EventHandler
-    public void onInteractEntity(PlayerInteractEntityEvent e) {
-        if (active(e.getPlayer()) != null && match.loot().byEntity(e.getRightClicked()) != null) e.setCancelled(true);
-    }
-
-    @EventHandler
     public void onSwing(PlayerArmSwingEvent e) {
         Player p = e.getPlayer();
         Raider r = active(p);
         if (r == null || r.carrying == null) return;
-        if (match.tick() - r.carryTick < 6) return;
-        match.dropCarry(p, r, null);
+        match.shove(p, r);
     }
 
     @EventHandler
@@ -258,13 +181,7 @@ public final class PlayerListener implements Listener {
         Player p = e.getPlayer();
         Raider r = active(p);
         if (r == null || r.carrying == null || !"hands".equals(Items.ui(e.getItem()))) return;
-        match.throwCarry(p, r, e.getTicksHeldFor());
-    }
-
-    @EventHandler(ignoreCancelled = true)
-    public void onHeld(PlayerItemHeldEvent e) {
-        Raider r = active(e.getPlayer());
-        if (r != null && r.carrying != null) e.setCancelled(true);
+        match.dropCarry(p, r);
     }
 
     // ------------------------------------------------------------------ keys
@@ -306,6 +223,7 @@ public final class PlayerListener implements Listener {
         Raider r = active(p);
         if (r == null) return;
         if (e.getAction() == Action.RIGHT_CLICK_AIR || e.getAction() == Action.RIGHT_CLICK_BLOCK) {
+            if ("hands".equals(Items.ui(e.getItem()))) match.tryGrab(p, r);
             if ("pouch".equals(Items.ui(e.getItem()))) {
                 e.setCancelled(true);
                 if (match.phase() == Match.Phase.FLOOR && r.inside() || match.phase() == Match.Phase.PREP || match.phase() == Match.Phase.SHOP) {

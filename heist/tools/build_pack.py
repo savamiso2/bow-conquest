@@ -325,7 +325,20 @@ for name, tex in TEX.items():
     for st in range(4):
         w(f"assets/{NS}/textures/item/big/{name}_{st}.png", crack(tex, st, hash(name) % 1000 + st))
 
+def recenter(elements):
+    """物理の中心とモデルの中心を合わせるため、形の外枠の中心を (8,8,8) に寄せる。"""
+    lo = [min(e["from"][i] for e in elements) for i in range(3)]
+    hi = [max(e["to"][i] for e in elements) for i in range(3)]
+    off = [8 - (lo[i] + hi[i]) / 2 for i in range(3)]
+    for e in elements:
+        e["from"] = [e["from"][i] + off[i] for i in range(3)]
+        e["to"] = [e["to"][i] + off[i] for i in range(3)]
+    return [(hi[i] - lo[i]) / 32 for i in range(3)]
+
+
 for bid, elements in BIG.items():
+    half = recenter(elements)
+    print("half extents", bid, half)
     a, b = BIG_TEX[bid]
     entries = []
     for st in range(4):
