@@ -70,7 +70,7 @@ final class SupportKit {
                         e.antiHealUntil = now() + 60;
                         Player ep = e.player();
                         if (ep != null) {
-                            ep.sendActionBar(Component.text("⚠ 3秒間 回復できない", NamedTextColor.RED));
+                            plugin.glyphHud().notice(ep, Component.text("⚠ 3秒間 回復できない", NamedTextColor.RED));
                             Fx.burst(ep.getLocation().add(0, 1, 0), Particle.WITCH, 10, 0.4, 0.05);
                         }
                     }
@@ -90,7 +90,7 @@ final class SupportKit {
                     if (m.state == GamePlayer.State.DEAD && m.deathLoc != null && now() - m.deathTick <= 160) down.add(m);
                 }
                 if (down.isEmpty()) {
-                    p.sendActionBar(Component.text("生き返らせられる味方がいない", NamedTextColor.GRAY));
+                    plugin.glyphHud().notice(p, Component.text("生き返らせられる味方がいない", NamedTextColor.GRAY));
                     return false;
                 }
                 down.sort(Comparator.comparingDouble(m -> m.deathLoc.getWorld() == p.getWorld() ? m.deathLoc.distanceSquared(p.getLocation()) : 1e9));
@@ -233,7 +233,7 @@ final class SupportKit {
                 if (hp > tp.getHealth() && target.antiHealUntil <= now()) tp.setHealth(Math.min(game().maxHealth(tp), hp));
                 target.history.clear();
                 Fx.sound(back, Sound.BLOCK_RESPAWN_ANCHOR_CHARGE, 1.2f, 1.6f);
-                if (target != gp) tp.sendActionBar(Component.text("運命の輪に巻き戻された", NamedTextColor.AQUA));
+                if (target != gp) plugin.glyphHud().notice(tp, Component.text("運命の輪に巻き戻された", NamedTextColor.AQUA));
                 return true;
             }
         });

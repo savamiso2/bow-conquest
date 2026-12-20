@@ -398,7 +398,7 @@ public final class GameManager {
                 BoundingBox enemyBase = arena.baseZones.get(gp.team.other());
                 if (enemyBase.contains(loc.toVector())) {
                     damage(gp, null, c.baseIntruderDamage, "敵陣");
-                    p.sendActionBar(Component.text("敵陣の中にいる！", NamedTextColor.RED));
+                    plugin.glyphHud().notice(p, Component.text("敵陣の中にいる！", NamedTextColor.RED));
                 }
             }
             if (gp.sniperUntil > 0 && tick >= gp.sniperUntil) gp.sniperUntil = 0;
@@ -608,7 +608,7 @@ public final class GameManager {
             Player kp = killer.player();
             if (kp != null) {
                 Fx.sound(kp, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1, 0.8f);
-                kp.sendActionBar(Component.text("撃破 " + p.getName(), NamedTextColor.GOLD));
+                plugin.glyphHud().notice(kp, Component.text("撃破 " + p.getName(), NamedTextColor.GOLD));
             }
             feed = Component.text(killer.name, killer.team.text).append(Component.text(" ➶ ", NamedTextColor.GRAY))
                     .append(Component.text(p.getName(), victim.team.text)).append(Component.text("（" + cause + "）", NamedTextColor.DARK_GRAY));
@@ -782,7 +782,7 @@ public final class GameManager {
         if (p == null || !target.alive()) return;
         if (plugin.passives().hidden(target)) return;
         p.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, ticks, 0, false, false, true));
-        p.sendActionBar(Component.text("⚠ 位置がバレた（" + by + "）", NamedTextColor.RED));
+        plugin.glyphHud().notice(p, Component.text("⚠ 位置がバレた（" + by + "）", NamedTextColor.RED));
         Fx.sound(p, Sound.BLOCK_NOTE_BLOCK_PLING, 0.7f, 0.5f);
     }
 
@@ -790,7 +790,7 @@ public final class GameManager {
         for (GamePlayer gp : team(team)) {
             Player p = gp.player();
             if (p == null) continue;
-            p.sendActionBar(msg);
+            plugin.glyphHud().notice(p, msg);
             Fx.sound(p, Sound.BLOCK_NOTE_BLOCK_BELL, 0.8f, 1.6f);
         }
     }

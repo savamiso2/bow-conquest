@@ -8,6 +8,7 @@ import io.github.savamiso2.bowconquest.game.Team;
 import io.github.savamiso2.bowconquest.skill.Skill;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.entity.Player;
 
 import static io.github.savamiso2.bowconquest.hud.GlyphText.*;
@@ -160,7 +161,62 @@ public final class GlyphHud {
         l.put(AMMO_X, Glyphs.ARROW);
         l.put(AMMO_X + 12, digits(String.valueOf(arrows), arrows == 0 ? Glyphs.NUM_HUD_R : Glyphs.NUM_HUD));
         if (gp.lockUntil > now) l.put(LOCK_X, Glyphs.LOCK);
+
+        // 中央上: お知らせ（ヒット、スキルの結果など）。シェーダーが上へ持ち上げる
+        Object[] n = notices.get(gp.id);
+        if (n != null) {
+            if ((int) n[1] <= now) notices.remove(gp.id);
+            else {
+                String text = (String) n[0];
+                int w = noticeWidth(text);
+                l.color = (254 << 16) | (3 << 8) | (int) n[2];
+                l.b.append(shift(-w / 2 - l.cur)).append(Component.text(text, net.kyori.adventure.text.format.TextColor.color(l.color))
+                        .shadowColor(net.kyori.adventure.text.format.ShadowColor.none()));
+                l.cur = -w / 2 + w;
+            }
+        }
         return l.done();
+    }
+
+    private final java.util.Map<java.util.UUID, Object[]> notices = new java.util.HashMap<>();
+
+    /**
+     * アクションバーに出していた短いお知らせ。パックのHUDがあるときはHUDの行に混ぜて出す
+     * （別のアクションバーを送るとHUDが一瞬消えてちらつくため）。
+     */
+    public void notice(Player p, Component msg) {
+        var g = plugin.game();
+        io.github.savamiso2.bowconquest.game.GamePlayer gp = g.get(p);
+        if (!plugin.settings().modelsEnabled || gp == null || !gp.alive() || gp.arcana == null || !g.running()) {
+            p.sendActionBar(msg);
+            return;
+        }
+        String text = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(msg);
+        net.kyori.adventure.text.format.TextColor c = msg.color();
+        if (c == null) {
+            for (Component ch : msg.children()) if (ch.color() != null) { c = ch.color(); break; }
+        }
+        notices.put(p.getUniqueId(), new Object[]{text, g.tick() + 40, colorIndex(c)});
+        p.sendActionBar(actionbar(gp, g.arrows(p), g.tick()));
+    }
+
+    private static int colorIndex(net.kyori.adventure.text.format.TextColor c) {
+        if (c == null) return 1;
+        var n = net.kyori.adventure.text.format.NamedTextColor.nearestTo(c);
+        if (n == NamedTextColor.RED || n == NamedTextColor.DARK_RED) return 2;
+        if (n == NamedTextColor.GOLD || n == NamedTextColor.YELLOW) return 3;
+        if (n == NamedTextColor.AQUA || n == NamedTextColor.DARK_AQUA || n == NamedTextColor.BLUE || n == NamedTextColor.DARK_BLUE) return 4;
+        if (n == NamedTextColor.GRAY || n == NamedTextColor.DARK_GRAY) return 5;
+        if (n == NamedTextColor.LIGHT_PURPLE || n == NamedTextColor.DARK_PURPLE) return 6;
+        if (n == NamedTextColor.GREEN || n == NamedTextColor.DARK_GREEN) return 7;
+        return 1;
+    }
+
+    /** バニラのフォントでのおおよその幅（全角は9px）。 */
+    private static int noticeWidth(String s) {
+        int w = 0;
+        for (char ch : s.toCharArray()) w += ch < 128 ? Feed.textWidth(String.valueOf(ch)) : 9;
+        return w;
     }
 
     private void skill(Line l, GamePlayer gp, int slot, Skill s, int x, char key, int now) {

@@ -45,7 +45,7 @@ final class SniperKit {
             public boolean cast(GamePlayer gp, Player p) {
                 RayTraceResult hit = p.getWorld().rayTraceBlocks(p.getEyeLocation(), p.getEyeLocation().getDirection(), 28);
                 if (hit == null || hit.getHitBlock() == null) {
-                    p.sendActionBar(Component.text("届く壁がない", NamedTextColor.GRAY));
+                    plugin.glyphHud().notice(p, Component.text("届く壁がない", NamedTextColor.GRAY));
                     return false;
                 }
                 Location target = hit.getHitPosition().toLocation(p.getWorld());
@@ -274,7 +274,7 @@ final class SniperKit {
                 if (vp == null) return;
                 v.starMarkTeam = gp.team;
                 v.starMarkUntil = now() + 80;
-                vp.sendActionBar(Component.text("⚠ 星の印を付けられた", NamedTextColor.GOLD));
+                plugin.glyphHud().notice(vp, Component.text("⚠ 星の印を付けられた", NamedTextColor.GOLD));
                 game().alertTeam(gp.team, Component.text("★ " + vp.getName() + " に星の印（味方の矢+2）", NamedTextColor.GOLD), vp.getLocation());
                 Vfx.Piece star = vfx().box(vp.getLocation(), bd(Material.GOLD_BLOCK),
                         Vfx.centered(new Vector3f(0.35f), new Quaternionf().rotationXYZ(0.785f, 0, 0.785f), new Vector3f(0, 2.5f, 0)), 80, Kits.GOLD, null);
@@ -338,7 +338,7 @@ final class SniperKit {
             doll.remove();
             plugin.game().reveal(by, 60, "幻影");
             Player bp = by.player();
-            if (bp != null) bp.sendActionBar(Component.text("分身だった！", NamedTextColor.LIGHT_PURPLE));
+            if (bp != null) plugin.glyphHud().notice(bp, Component.text("分身だった！", NamedTextColor.LIGHT_PURPLE));
         });
         Vector step = dir.clone().normalize().multiply(0.26);
         plugin.skillTicker().repeat(1, life, t -> {

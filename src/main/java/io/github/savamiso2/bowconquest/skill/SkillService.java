@@ -50,7 +50,7 @@ public final class SkillService {
                 return;
             }
             if (!g.ultReady(gp)) {
-                p.sendActionBar(Component.text("ウルトがまだ溜まっていない（" + (int) (gp.ult / plugin.settings().ultNeeded * 100) + "%）", NamedTextColor.GRAY));
+                plugin.glyphHud().notice(p, Component.text("ウルトがまだ溜まっていない（" + (int) (gp.ult / plugin.settings().ultNeeded * 100) + "%）", NamedTextColor.GRAY));
                 Fx.sound(p, Sound.BLOCK_NOTE_BLOCK_BASS, 0.6f, 0.7f);
                 return;
             }
@@ -71,7 +71,7 @@ public final class SkillService {
         }
         if (s.maxCharges > 1) {
             if (charges(gp, slot, s) <= 0) {
-                p.sendActionBar(Component.text(s.name + " はあと " + String.format("%.1f", (gp.cooldownUntil[slot] - now) / 20.0) + "秒", NamedTextColor.GRAY));
+                plugin.glyphHud().notice(p, Component.text(s.name + " はあと " + String.format("%.1f", (gp.cooldownUntil[slot] - now) / 20.0) + "秒", NamedTextColor.GRAY));
                 return;
             }
             if (s.cast(gp, p)) {
@@ -86,7 +86,7 @@ public final class SkillService {
             return;
         }
         if (gp.cooldownUntil[slot] > now) {
-            p.sendActionBar(Component.text(s.name + " はあと " + String.format("%.1f", (gp.cooldownUntil[slot] - now) / 20.0) + "秒", NamedTextColor.GRAY));
+            plugin.glyphHud().notice(p, Component.text(s.name + " はあと " + String.format("%.1f", (gp.cooldownUntil[slot] - now) / 20.0) + "秒", NamedTextColor.GRAY));
             return;
         }
         if (s.kind == Skill.Kind.ARROW) {
@@ -123,7 +123,7 @@ public final class SkillService {
         gp.armed = s;
         gp.armedIsUlt = ult;
         gp.armedSlot = slot;
-        p.sendActionBar(Component.text("次の矢: " + s.name + (ult ? "（ウルト）" : ""), ult ? NamedTextColor.GOLD : NamedTextColor.AQUA));
+        plugin.glyphHud().notice(p, Component.text("次の矢: " + s.name + (ult ? "（ウルト）" : ""), ult ? NamedTextColor.GOLD : NamedTextColor.AQUA));
         Fx.sound(p, Sound.ITEM_CROSSBOW_LOADING_END, 1, ult ? 0.8f : 1.4f);
     }
 
@@ -131,7 +131,7 @@ public final class SkillService {
         gp.armed = null;
         gp.armedIsUlt = false;
         gp.armedSlot = -1;
-        p.sendActionBar(Component.text("装填を解除", NamedTextColor.GRAY));
+        plugin.glyphHud().notice(p, Component.text("装填を解除", NamedTextColor.GRAY));
         Fx.sound(p, Sound.ITEM_CROSSBOW_LOADING_START, 1, 0.6f);
     }
 
@@ -146,7 +146,7 @@ public final class SkillService {
             if (op == null) continue;
             if (o.team == gp.team && !plugin.settings().modelsEnabled) op.sendMessage(Component.text("★ " + p.getName() + " が " + s.name + " を使った", gp.team.text));
             else if (op.getWorld() == p.getWorld() && op.getLocation().distanceSquared(p.getLocation()) < 60 * 60)
-                op.sendActionBar(Component.text("⚠ 敵のウルト: " + s.name, NamedTextColor.RED));
+                plugin.glyphHud().notice(op, Component.text("⚠ 敵のウルト: " + s.name, NamedTextColor.RED));
         }
     }
 

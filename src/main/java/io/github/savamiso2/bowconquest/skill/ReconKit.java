@@ -125,7 +125,7 @@ final class ReconKit {
                 if (vp == null) return;
                 v.moonMarkBy = gp.id;
                 v.moonMarkUntil = now() + 120;
-                vp.sendActionBar(Component.text("⚠ 狩人の印を付けられた", TextColor.color(0xA97AE0)));
+                plugin.glyphHud().notice(vp, Component.text("⚠ 狩人の印を付けられた", TextColor.color(0xA97AE0)));
                 Fx.sound(vp.getLocation(), Sound.BLOCK_SCULK_SHRIEKER_SHRIEK, 0.8f, 1.6f);
                 Vfx.Piece m = vfx().box(vp.getLocation(), bd(Material.SCULK),
                         Vfx.centered(new Vector3f(0.3f), new Quaternionf(), new Vector3f(0, 2.4f, 0)), 120, Kits.VIOLET, null);
@@ -179,9 +179,9 @@ final class ReconKit {
                     if (ep == null || !e.alive()) continue;
                     ep.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, 100, 0, false, false, true));
                     plugin.postFx().pulse(ep, io.github.savamiso2.bowconquest.hud.PostFx.SMOKE, 100);
-                    ep.sendActionBar(Component.text("⚠ 新月 ― 闇が来る", TextColor.color(0xA97AE0)));
+                    plugin.glyphHud().notice(ep, Component.text("⚠ 新月 ― 闇が来る", TextColor.color(0xA97AE0)));
                 }
-                p.sendActionBar(Component.text("もう一度Fで敵の背後へ", NamedTextColor.LIGHT_PURPLE));
+                plugin.glyphHud().notice(p, Component.text("もう一度Fで敵の背後へ", NamedTextColor.LIGHT_PURPLE));
                 return true;
             }
 
@@ -190,13 +190,13 @@ final class ReconKit {
                 RayTraceResult hit = p.getWorld().rayTraceEntities(p.getEyeLocation(), p.getEyeLocation().getDirection(), 40, 0.8,
                         e -> e instanceof Player o && o != p && game().get(o) != null && game().get(o).team != gp.team && game().get(o).alive());
                 if (hit == null || !(hit.getHitEntity() instanceof Player target)) {
-                    p.sendActionBar(Component.text("照準の先に敵がいない", NamedTextColor.GRAY));
+                    plugin.glyphHud().notice(p, Component.text("照準の先に敵がいない", NamedTextColor.GRAY));
                     return;
                 }
                 var block = p.getWorld().rayTraceBlocks(p.getEyeLocation(), target.getEyeLocation().toVector().subtract(p.getEyeLocation().toVector()),
                         p.getEyeLocation().distance(target.getEyeLocation()));
                 if (block != null && block.getHitBlock() != null) {
-                    p.sendActionBar(Component.text("見えている敵にだけ飛べる", NamedTextColor.GRAY));
+                    plugin.glyphHud().notice(p, Component.text("見えている敵にだけ飛べる", NamedTextColor.GRAY));
                     return;
                 }
                 gp.ultRecastUntil = 0;
@@ -236,7 +236,7 @@ final class ReconKit {
             public boolean cast(GamePlayer gp, Player p) {
                 gp.foolCard = (gp.foolCard + 1) % 3;
                 NamedTextColor[] cols = {NamedTextColor.AQUA, NamedTextColor.YELLOW, NamedTextColor.RED};
-                p.sendActionBar(Component.text("運試し: 次の矢は「" + Passives.CARD_NAMES[gp.foolCard] + "」", cols[gp.foolCard]));
+                plugin.glyphHud().notice(p, Component.text("運試し: 次の矢は「" + Passives.CARD_NAMES[gp.foolCard] + "」", cols[gp.foolCard]));
                 Fx.sound(p, Sound.ITEM_BOOK_PAGE_TURN, 1f, 1.2f + gp.foolCard * 0.2f);
                 Material[] looks = {Material.LIGHT_BLUE_STAINED_GLASS, Material.YELLOW_STAINED_GLASS, Material.RED_STAINED_GLASS};
                 Location front = p.getEyeLocation().add(p.getEyeLocation().getDirection().multiply(1.2)).add(0, -0.3, 0);

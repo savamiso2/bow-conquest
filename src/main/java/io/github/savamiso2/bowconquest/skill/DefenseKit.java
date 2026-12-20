@@ -107,7 +107,7 @@ final class DefenseKit {
                 gp.lockUntil = now() + 2;
                 gp.emperorBonus = Math.min(4, gp.shieldBlocked);
                 if (gp.emperorBonus > 0)
-                    p.sendActionBar(Component.text("反撃: 次の1発 +" + gp.emperorBonus, NamedTextColor.AQUA));
+                    plugin.glyphHud().notice(p, Component.text("反撃: 次の1発 +" + gp.emperorBonus, NamedTextColor.AQUA));
                 Fx.sound(p.getLocation(), Sound.ITEM_ARMOR_EQUIP_CHAIN, 1.2f, 1.2f);
                 plugin.skillService().startCooldown(gp, slot, cooldownTicks);
             }
@@ -187,7 +187,7 @@ final class DefenseKit {
                             Location up = ep.getLocation().add(0, 0.9, 0);
                             ep.teleport(up);
                             e.hangY = up.getY();
-                            ep.sendActionBar(Component.text("吊るされた！", NamedTextColor.RED));
+                            plugin.glyphHud().notice(ep, Component.text("吊るされた！", NamedTextColor.RED));
                             Fx.sound(gg.location, Sound.BLOCK_CHAIN_PLACE, 2f, 0.6f);
                             game().alertTeam(gp.team, Component.text("吊り罠に敵がかかった", NamedTextColor.AQUA), gg.location);
                             Vfx.Piece rope = vfx().beam(up.clone().add(0, 4, 0), up.clone().add(0, 1.6, 0), Vfx.chain(Axis.Z), 0.4f, 22, null, null);
@@ -285,7 +285,7 @@ final class DefenseKit {
                     out = vp.getLocation().toVector().subtract(cp.center.toVector()).setY(0);
                     if (out.lengthSquared() < 1e-3) out = imp.arrow().getVelocity().setY(0);
                     power = 1.3 + (cp.radius - Math.min(cp.radius, out.length())) * 0.22;
-                    vp.sendActionBar(Component.text("拠点から押し出された！", NamedTextColor.RED));
+                    plugin.glyphHud().notice(vp, Component.text("拠点から押し出された！", NamedTextColor.RED));
                 } else {
                     out = imp.arrow().getVelocity().setY(0);
                     power = 0.9;
@@ -323,7 +323,7 @@ final class DefenseKit {
                     vp.setFallDistance(0);
                     Fx.sound(na, Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 1.5f, 0.8f);
                     Fx.sound(nb, Sound.ENTITY_ILLUSIONER_MIRROR_MOVE, 1.5f, 0.8f);
-                    vp.sendActionBar(Component.text("天秤で入れ替えられた！", NamedTextColor.RED));
+                    plugin.glyphHud().notice(vp, Component.text("天秤で入れ替えられた！", NamedTextColor.RED));
                 });
             }
         });
@@ -334,7 +334,7 @@ final class DefenseKit {
             public boolean cast(GamePlayer gp, Player p) {
                 CapturePoint cp = game().nearestPoint(p.getLocation(), plugin.settings().captureRadius + 8);
                 if (cp == null) {
-                    p.sendActionBar(Component.text("拠点の近くで使う", NamedTextColor.GRAY));
+                    plugin.glyphHud().notice(p, Component.text("拠点の近くで使う", NamedTextColor.GRAY));
                     return false;
                 }
                 cp.lockdownUntil = now() + 120;

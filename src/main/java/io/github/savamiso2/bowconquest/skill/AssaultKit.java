@@ -60,7 +60,7 @@ final class AssaultKit {
                         gp.freeFull = true;
                         gp.freeFullUntil = now() + 40;
                         Fx.sound(ep.getLocation(), Sound.ENTITY_PLAYER_ATTACK_KNOCKBACK, 1.4f, 0.7f);
-                        p.sendActionBar(Component.text("ヒット！ 次の1発がフルチャージ", NamedTextColor.GOLD));
+                        plugin.glyphHud().notice(p, Component.text("ヒット！ 次の1発がフルチャージ", NamedTextColor.GOLD));
                     }
                 });
                 return true;
@@ -156,7 +156,7 @@ final class AssaultKit {
                 if (sp == null) return;
                 if (imp.hitPlayer() == null) {
                     gp.lockUntil = Math.max(gp.lockUntil, now() + 25);
-                    sp.sendActionBar(Component.text("鎖矢を外した", NamedTextColor.GRAY));
+                    plugin.glyphHud().notice(sp, Component.text("鎖矢を外した", NamedTextColor.GRAY));
                     Fx.sound(sp, Sound.BLOCK_CHAIN_FALL, 1f, 0.6f);
                     return;
                 }
@@ -183,7 +183,7 @@ final class AssaultKit {
             @Override
             public boolean cast(GamePlayer gp, Player p) {
                 if (p.getHealth() <= 5) {
-                    p.sendActionBar(Component.text("体力が足りない", NamedTextColor.GRAY));
+                    plugin.glyphHud().notice(p, Component.text("体力が足りない", NamedTextColor.GRAY));
                     return false;
                 }
                 p.setHealth(p.getHealth() - 4);
@@ -208,7 +208,7 @@ final class AssaultKit {
                 gp.tetherWith = v.id;
                 gp.tetherUntil = now() + 100;
                 gp.ultActiveUntil = now() + 100;
-                vp.sendActionBar(Component.text("⚠ 悪魔と鎖でつながれた！", NamedTextColor.DARK_RED));
+                plugin.glyphHud().notice(vp, Component.text("⚠ 悪魔と鎖でつながれた！", NamedTextColor.DARK_RED));
                 Fx.sound(vp.getLocation(), Sound.ENTITY_WITHER_SPAWN, 0.9f, 1.4f);
                 List<Vfx.Piece> links = new ArrayList<>();
                 for (int i = 0; i < 2; i++) {

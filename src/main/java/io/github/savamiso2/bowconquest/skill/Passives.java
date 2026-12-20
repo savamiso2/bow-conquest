@@ -92,7 +92,7 @@ public final class Passives {
                 if (++gp.crouchTicks == 30) {
                     p.removePotionEffect(PotionEffectType.GLOWING);
                     Fx.sound(p, Sound.BLOCK_CANDLE_EXTINGUISH, 0.8f, 0.8f);
-                    p.sendActionBar(Component.text("静寂: 索敵に映らない", NamedTextColor.LIGHT_PURPLE));
+                    plugin.glyphHud().notice(p, Component.text("静寂: 索敵に映らない", NamedTextColor.LIGHT_PURPLE));
                 }
             } else gp.crouchTicks = 0;
         }
@@ -251,7 +251,7 @@ public final class Passives {
             gp.contractShots--;
             bonus += 2;
             pdc.set(Keys.ARROW_CONTRACT, PersistentDataType.BYTE, (byte) 1);
-            p.sendActionBar(Component.text("血の契約 残り" + gp.contractShots, NamedTextColor.DARK_RED));
+            plugin.glyphHud().notice(p, Component.text("血の契約 残り" + gp.contractShots, NamedTextColor.DARK_RED));
         }
         if (gp.emperorBonus > 0) {
             bonus += gp.emperorBonus;

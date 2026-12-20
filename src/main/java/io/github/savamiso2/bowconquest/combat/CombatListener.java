@@ -175,7 +175,7 @@ public final class CombatListener implements Listener {
             if (head) {
                 Fx.sound(shooter, Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 2f);
                 Fx.sound(shooter, Sound.ENTITY_ARROW_HIT_PLAYER, 1f, 0.6f);
-                shooter.sendActionBar(Component.text("ヘッドショット！ " + (int) dmg, NamedTextColor.GOLD));
+                plugin.glyphHud().notice(shooter, Component.text("ヘッドショット！ " + (int) dmg, NamedTextColor.GOLD));
                 Fx.sound(p, Sound.ENTITY_ITEM_BREAK, 0.8f, 1.6f);
             } else {
                 Fx.sound(shooter, Sound.ENTITY_ARROW_HIT_PLAYER, 1f, 1.2f);

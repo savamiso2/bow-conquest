@@ -8,6 +8,8 @@
 //   rgb (254, 2, B)  feed group  -> kill / ult log, right edge of the line is drawn at +160 from the
 //                    centre, slid to the top-right corner. B picks the colour: 1 red, 2 blue,
 //                    3 paper, 4 keep the texture colour (icons, backdrop)
+//   rgb (254, 3, B)  notice      -> short message in the actionbar line, lifted 34px above the HUD.
+//                    B: 1 paper, 2 red, 3 gold, 4 aqua, 5 gray, 6 purple, 7 green
 //   rgb (253, G, B)  ult ring    -> procedural ring gauge, G = fill 0..255, B = role index
 // Everything else renders exactly like vanilla.
 
@@ -59,6 +61,16 @@ void main() {
         else if (c.b == 2) col = vec4(0.310, 0.608, 0.910, Color.a);
         else if (c.b == 3) col = vec4(1.0, 0.910, 0.784, Color.a);
         else               col = vec4(1.0, 1.0, 1.0, Color.a);
+    } else if (c.r == 254 && c.g == 3 && c.b >= 1 && c.b <= 7) {
+        pos.y -= 34.0;
+        vec3 nc = vec3(1.0, 0.910, 0.784);
+        if (c.b == 2)      nc = vec3(0.886, 0.349, 0.369);
+        else if (c.b == 3) nc = vec3(1.0, 0.847, 0.290);
+        else if (c.b == 4) nc = vec3(0.435, 0.827, 1.0);
+        else if (c.b == 5) nc = vec3(0.70, 0.66, 0.70);
+        else if (c.b == 6) nc = vec3(0.753, 0.549, 1.0);
+        else if (c.b == 7) nc = vec3(0.498, 0.831, 0.541);
+        col = vec4(nc, Color.a);
     } else if (c.r == 253) {
         bcMarker = vec4(1.0, float(c.g) / 255.0, float(c.b), 0.0);
         col = vec4(1.0, 1.0, 1.0, Color.a);
