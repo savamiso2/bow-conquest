@@ -5,7 +5,7 @@ Paper 26.3 用プラグイン。占領戦（BowConquest）とは別のjarで、�
 
 ## 遊び方
 
-1. `BowHeist-0.1.0.jar` を `plugins/` に入れて起動（リソースパックはjarに同梱、ポート8164から自動配信）
+1. `BowHeist-0.1.0.jar` を `plugins/` に入れて起動（リソースパックはjarに同梱、ポート8163から自動配信。占領戦と同じサーバーに入れるときは config.yml でポートを変える）
 2. 参加者がそろったら OP が `/heist start`（チームに入っていない人は自動で赤・青に振り分け）
    - 進行役で観戦したい人は先に `/heist leave`
    - 手動で入れるなら `/heist join red|blue [名前]`

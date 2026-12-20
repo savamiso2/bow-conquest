@@ -16,7 +16,7 @@ wipe-penalty: 0.10          # 3階で全滅したチームの金庫の減り方
 
 resource-pack:
   enabled: true
-  port: 8164                # 占領戦(8163)と別のポート
+  port: 8163                # 占領戦と同じサーバーに入れるときは別の番号に
   public-host: ""           # 空ならプレイヤーが接続に使ったアドレスで配る
   url: ""                   # 外部URLで配るとき
   required: true

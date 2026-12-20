@@ -27,7 +27,7 @@ public final class Settings {
         wipePenalty = c.getDouble("wipe-penalty", 0.10);
         startingVault = c.getInt("starting-vault", 100);
         packEnabled = c.getBoolean("resource-pack.enabled", true);
-        packPort = c.getInt("resource-pack.port", 8164);
+        packPort = c.getInt("resource-pack.port", 8163);
         packHost = c.getString("resource-pack.public-host", "");
         packUrl = c.getString("resource-pack.url", "");
         packRequired = c.getBoolean("resource-pack.required", true);
