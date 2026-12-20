@@ -65,6 +65,28 @@ public enum Arcana {
         return name().toLowerCase(Locale.ROOT);
     }
 
+    /** タロットの番号（ローマ数字を数に直したもの、愚者は0）。 */
+    public int number() {
+        if (numeral.equals("0")) return 0;
+        int v = 0;
+        for (int i = 0; i < numeral.length(); i++) {
+            int x = roman(numeral.charAt(i));
+            v += i + 1 < numeral.length() && roman(numeral.charAt(i + 1)) > x ? -x : x;
+        }
+        return v;
+    }
+
+    private static int roman(char c) {
+        return switch (c) { case 'I' -> 1; case 'V' -> 5; case 'X' -> 10; default -> 0; };
+    }
+
+    /** 番号順に並べた全キャラ（キャラ選択の並び）。 */
+    public static java.util.List<Arcana> byNumber() {
+        java.util.List<Arcana> l = new java.util.ArrayList<>(java.util.List.of(values()));
+        l.sort(java.util.Comparator.comparingInt(Arcana::number));
+        return l;
+    }
+
     public String title() {
         return numeral + " " + displayName;
     }

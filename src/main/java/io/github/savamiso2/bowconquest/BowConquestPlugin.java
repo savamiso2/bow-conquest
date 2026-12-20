@@ -61,6 +61,7 @@ public final class BowConquestPlugin extends JavaPlugin {
 
         getServer().getPluginManager().registerEvents(new CombatListener(this), this);
         getServer().getPluginManager().registerEvents(new InputListener(this), this);
+        getServer().getPluginManager().registerEvents(characterMenu, this);
         getServer().getPluginManager().registerEvents(packServer, this);
 
         BowCommand cmd = new BowCommand(this);

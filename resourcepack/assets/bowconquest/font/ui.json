@@ -204,6 +204,15 @@
    "chars": [
     ""
    ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowconquest:font/pick_bg.png",
+   "height": 222,
+   "ascent": 13,
+   "chars": [
+    ""
+   ]
   }
  ]
 }

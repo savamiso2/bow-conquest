@@ -354,6 +354,50 @@ for k in range(9):
 TAB_CARD = F.alias("ui", "cards", CARD_UI, 8, 7)
 TAB_STRIPE = F.sheet("ui", "tab_stripe", [[Image.new("RGBA", (2, 8), (255, 255, 255, 255))]], 8, 7)
 
+# --- character pick screen (chest GUI). Cards sorted by tarot number, 5 per row in rows 1-3, cols 2-6.
+ROMAN = {"I": 1, "V": 5, "X": 10}
+def roman(n):
+    if n == "0":
+        return 0
+    v = 0
+    for i, ch in enumerate(n):
+        x = ROMAN[ch]
+        v += -x if i + 1 < len(n) and ROMAN[n[i + 1]] > x else x
+    return v
+PICK_ORDER = sorted(ARCANA, key=lambda a: roman(a[1]))
+def pick_bg():
+    W, H = 176, 222
+    img = np.zeros((H, W, 4), np.uint8)
+    img[:, :] = hexrgb(VOID) + (255,) if len(hexrgb(VOID)) == 3 else hexrgb(VOID)
+    edge = hexrgb("#3a2a44")
+    edge = edge if len(edge) == 4 else edge + (255,)
+    img[0, :] = edge; img[-1, :] = edge; img[:, 0] = edge; img[:, -1] = edge
+    # header band
+    band = hexrgb(INK); band = band if len(band) == 4 else band + (255,)
+    img[1:17, 1:-1] = band
+    acc = hexrgb(PAPER); acc = acc if len(acc) == 4 else acc + (255,)
+    img[17, 1:-1] = edge
+
+    def slot(x, y, under=None):
+        dark = (10, 5, 16, 255)
+        img[y - 1:y + 17, x - 1:x + 17] = dark
+        img[y:y + 16, x:x + 16] = band
+        if under is not None:
+            c = hexrgb(under); c = c if len(c) == 4 else c + (255,)
+            img[y + 15:y + 17, x:x + 16] = c
+    for i, a in enumerate(PICK_ORDER):
+        r, c = 1 + i // 5, 2 + i % 5
+        slot(8 + 18 * c, 18 + 18 * r, ROLE[a[3]][0])
+    slot(8 + 18 * 4, 18 + 18 * 5, PAPER)          # current pick
+    img[125, 7:-7] = edge                        # divider above the player inventory
+    for r in range(3):
+        for c in range(9):
+            slot(8 + 18 * c, 140 + 18 * r)
+    for c in range(9):
+        slot(8 + 18 * c, 198)
+    return Image.fromarray(img, "RGBA")
+PICK_BG = F.sheet("ui", "pick_bg", [[pick_bg()]], 222, 13)
+
 # --- negative / positive space
 adv = {}
 for i in range(9):
@@ -408,6 +452,14 @@ for sid, shape, role, slot, a in ult_rows:
 for a in ARCANA:
     w(f"assets/{NS}/textures/item/card/{a[0]}.png", card_imgs[a[0]])
     w(f"assets/{NS}/items/card/{a[0]}.json", {"hand_animation_on_swap": False, "model": hide_in_gui(item_model(f"card/{a[0]}", f"card/{a[0]}"))})
+
+for a in ARCANA:
+    w(f"assets/{NS}/items/card_icon/{a[0]}.json", {"model": item_model(f"card_icon/{a[0]}", f"card/{a[0]}")})
+    im = np.array(card_imgs[a[0]]).astype(float)
+    g = im[:, :, :3].mean(axis=2, keepdims=True)
+    im[:, :, :3] = (im[:, :, :3] * 0.3 + g * 0.7) * 0.35
+    w(f"assets/{NS}/textures/item/card_dim/{a[0]}.png", Image.fromarray(im.astype(np.uint8), "RGBA"))
+    w(f"assets/{NS}/items/card_dim/{a[0]}.json", {"model": item_model(f"card_dim/{a[0]}", f"card_dim/{a[0]}")})
 
 w(f"assets/{NS}/items/ui/empty.json", {"model": {"type": "minecraft:empty"}})
 
@@ -636,6 +688,7 @@ L.append(f"    public static final String FEED_BOW = {jstr(FEED_BOW[0])};\n")
 L.append(f"    /** feed backdrop pieces, widths 1,2,4..256 */\n    public static final String FEED_PANEL = {jstr(''.join(FEED_PANEL))};\n")
 L.append(jmap("TAB_CARD", [(a[0], jstr(TAB_CARD[0][i])) for i, a in enumerate(ARCANA)]))
 L.append(f"    public static final String TAB_STRIPE = {jstr(TAB_STRIPE[0])};\n")
+L.append(f"    /** chest GUI background of the character pick screen (176x222, top-left at the title origin - 8px) */\n    public static final String PICK_BG = {jstr(PICK_BG[0])};\n")
 L.append(f"    /** hit, headshot, kill */\n    public static final String MARKER = {jstr(HIT[0])};\n")
 L.append("}\n")
 os.makedirs(os.path.dirname(JAVA), exist_ok=True)
