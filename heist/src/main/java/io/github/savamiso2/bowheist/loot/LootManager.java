@@ -597,11 +597,11 @@ public final class LootManager {
             depth = hz;
         }
         double wa = a.invMass / (a.invMass + b.invMass), wb = 1 - wa;
-        if (depth < 0.02) return; // ほんの少し触れているだけなら動かさない（眠ったままにする）
-        a.pos.fma(-depth * wa * 0.6, n);
-        b.pos.fma(depth * wb * 0.6, n);
+        double corr = Math.max(0, depth - 0.01) * 0.5;
+        a.pos.fma(-corr * wa, n);
+        b.pos.fma(corr * wb, n);
         double vn = new org.joml.Vector3d(b.vel).sub(a.vel).dot(n);
-        if (vn < 0) {
+        if (vn < -1e-4) {
             double j = -(1.3) * vn / (a.invMass + b.invMass);
             a.vel.fma(-j * a.invMass, n);
             b.vel.fma(j * b.invMass, n);
@@ -609,8 +609,11 @@ public final class LootManager {
                 a.world.playSound(a.location(), Sound.BLOCK_DECORATED_POT_HIT, 1f, 1f);
             }
         }
-        a.wake();
-        b.wake();
+        // 少し触れているだけなら起こさない（隣り合う物が眠れるように）
+        if (depth > 0.03 || -vn > 0.03) {
+            a.wake();
+            b.wake();
+        }
     }
 
     private static final org.bukkit.block.data.BlockData CLAY = org.bukkit.Material.TERRACOTTA.createBlockData();

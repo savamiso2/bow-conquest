@@ -64,6 +64,8 @@ public final class BigLoot {
     int lastDamageTick = -100;
     /** 出てすぐは床に落ち着くまで、ぶつかりで値段が削れない。 */
     int graceUntil = -1;
+    /** 最後のサブステップで上向きの接触がいくつあったか。 */
+    private int lastUp;
     /** このtickに外から加える力（掴み）。 */
     final Vector3d force = new Vector3d(), torque = new Vector3d();
 
@@ -324,43 +326,64 @@ public final class BigLoot {
                 Quaterniond dq = new Quaterniond().fromAxisAngleRad(ang.x / w, ang.y / w, ang.z / w, w * dt);
                 rot.premul(dq).normalize();
             }
-            int contacts = 0;
-            for (double[] ct : contacts()) {
-                Vector3d wp = new Vector3d(ct[0], ct[1], ct[2]);
-                n.set(ct[3], ct[4], ct[5]);
-                double depth = ct[6];
-                contacts++;
-                pos.fma(Math.min(depth, 0.25) * 0.7, n);
-                Vector3d r = wp.sub(pos);
-                Vector3d vp = pointVelocity(r);
-                double vn = vp.dot(n);
-                if (vn >= 0) continue;
-                impact = Math.max(impact, -vn);
-                Vector3d rn = new Vector3d(r).cross(n);
-                double k = invMass + n.dot(applyInvInertia(rn).cross(r));
-                double e = -vn > 0.12 ? RESTITUTION : 0;
-                double j = -(1 + e) * vn / k;
-                Vector3d jv = new Vector3d(n).mul(j);
-                // 摩擦
-                Vector3d vt = new Vector3d(vp).fma(-vn, n);
-                double vtl = vt.length();
-                if (vtl > 1e-6) {
-                    Vector3d t = vt.div(vtl);
-                    Vector3d rt = new Vector3d(r).cross(t);
-                    double kt = invMass + t.dot(applyInvInertia(rt).cross(r));
-                    double jt = Math.max(-vtl / kt, -FRICTION * j);
-                    jv.fma(jt, t);
+            // 接触をまとめて解く: 先に全部の点と法線を固定し、法線の力を累積・クランプしながら数回くり返す。
+            // （1点ずつ順に押し戻すと、底の9点ぶん重なって跳ね上がり、回転も余計に付いて眠れなかった）
+            List<double[]> cts = contacts();
+            int contacts = cts.size();
+            int up = 0;
+            if (contacts > 0) {
+                Vector3d[] R = new Vector3d[contacts], N = new Vector3d[contacts];
+                double[] K = new double[contacts], target = new double[contacts], jn = new double[contacts];
+                for (int c = 0; c < contacts; c++) {
+                    double[] ct = cts.get(c);
+                    R[c] = new Vector3d(ct[0], ct[1], ct[2]).sub(pos);
+                    N[c] = new Vector3d(ct[3], ct[4], ct[5]);
+                    if (N[c].y > 0.5) up++;
+                    Vector3d rn = new Vector3d(R[c]).cross(N[c]);
+                    K[c] = invMass + N[c].dot(applyInvInertia(rn).cross(R[c]));
+                    double vn = pointVelocity(R[c]).dot(N[c]);
+                    if (vn < 0) impact = Math.max(impact, -vn);
+                    target[c] = -vn > 0.12 ? -vn * RESTITUTION : 0;
                 }
-                vel.fma(invMass, jv);
-                ang.add(applyInvInertia(new Vector3d(r).cross(jv)));
+                for (int it = 0; it < 8; it++) {
+                    for (int c = 0; c < contacts; c++) {
+                        Vector3d vp = pointVelocity(R[c]);
+                        double vn = vp.dot(N[c]);
+                        double nj = Math.max(0, jn[c] + (target[c] - vn) / K[c]);
+                        double dj = nj - jn[c];
+                        jn[c] = nj;
+                        Vector3d jv = new Vector3d(N[c]).mul(dj);
+                        // 摩擦（今の法線の力に比例した上限）
+                        Vector3d vt = new Vector3d(vp).fma(-vn, N[c]);
+                        double vtl = vt.length();
+                        if (vtl > 1e-6) {
+                            Vector3d t = vt.div(vtl);
+                            Vector3d rt = new Vector3d(R[c]).cross(t);
+                            double kt = invMass + t.dot(applyInvInertia(rt).cross(R[c]));
+                            double jt = Math.min(vtl / kt, FRICTION * jn[c] / 8);
+                            jv.fma(-jt, t);
+                        }
+                        vel.fma(invMass, jv);
+                        ang.add(applyInvInertia(new Vector3d(R[c]).cross(jv)));
+                    }
+                }
+                // めり込みの押し戻しは、全部の点を合わせて1回ぶんだけ
+                Vector3d moved = new Vector3d();
+                for (int c = 0; c < contacts; c++) {
+                    double d = Math.min(cts.get(c)[6], 0.25) - 0.004 - moved.dot(N[c]);
+                    if (d > 0) moved.fma(d * 0.5, N[c]);
+                }
+                pos.add(moved);
             }
+            lastUp = up;
             if (contacts > 0) ang.mul(type.sphere ? 0.999 : 0.985); // 球はよく転がる
             contactsTotal += contacts;
         }
         ang.mul(held() ? 0.9 : type.sphere ? 0.999 : 0.995);
         vel.mul(0.995);
         if (pos.y < -20) pos.y = -20;
-        if (!held() && contactsTotal > 0 && vel.length() < 0.012 && ang.length() < 0.02) {
+        boolean resting = type.sphere ? lastUp >= 1 : lastUp >= 3; // 傾いたまま固まらないよう、底が床に着いている時だけ眠る
+        if (!held() && contactsTotal > 0 && resting && vel.length() < 0.012 && ang.length() < 0.02) {
             if (++sleepTicks > 10) {
                 asleep = true;
                 vel.zero();
