@@ -3,6 +3,7 @@
 # voicechat-server.properties で spectator_interaction=true と spectator_player_possession=true にする。
 
 world-name: bowheist
+map-seeds: [1001, 2002, 3003]   # 1層・2層・3層のマップ（いつも同じ形）。0 にした層は試合ごとに新しいマップ
 
 timing:
   loadout-seconds: 40       # ラウンド前の装備選択（特殊矢を2つ）

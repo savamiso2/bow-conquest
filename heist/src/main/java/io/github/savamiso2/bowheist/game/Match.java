@@ -114,6 +114,11 @@ public final class Match {
         return floors[round];
     }
 
+    /** 今のラウンド（0〜2）。戦利品の値段の倍率に使う。 */
+    public int round() {
+        return round;
+    }
+
     // ------------------------------------------------------------------ teams
 
     public void join(Player p, Side side) {
@@ -184,9 +189,12 @@ public final class Match {
         world.setGameRule(GameRules.MOB_GRIEFING, false);
         world.setGameRule(GameRules.LOCATOR_BAR, false);
         world.setTime(18000);
-        Dungeon d = new Dungeon(world, System.nanoTime());
+        // 1層・2層・3層はそれぞれ決まったマップ（シード固定）。戦利品の場所と種類は毎回ランダム
         floors = new Floor[ROUNDS];
-        for (int i = 0; i < ROUNDS; i++) floors[i] = d.build(i);
+        for (int i = 0; i < ROUNDS; i++) {
+            long seed = s().mapSeeds[i] != 0 ? s().mapSeeds[i] : System.nanoTime() + i;
+            floors[i] = new Dungeon(world, seed).build(i);
+        }
         for (Side s : Side.values()) vault.put(s, 0);
         for (Raider r : raiders.values()) {
             r.banked = 0;

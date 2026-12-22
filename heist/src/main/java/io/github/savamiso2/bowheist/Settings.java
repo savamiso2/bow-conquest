@@ -7,6 +7,8 @@ import java.util.List;
 /** config.yml の中身。 */
 public final class Settings {
     public final String worldName;
+    /** 1層・2層・3層のマップのシード。0 ならその層は試合ごとに新しいマップ。 */
+    public final long[] mapSeeds = new long[3];
     public final int loadoutSeconds, roundSeconds, resultSeconds;
     public final int[] reinforceAt;
     public final double[] roundMult;
@@ -17,6 +19,9 @@ public final class Settings {
 
     public Settings(FileConfiguration c) {
         worldName = c.getString("world-name", "bowheist");
+        long[] defSeeds = {1001, 2002, 3003};
+        List<Long> ls = c.getLongList("map-seeds");
+        for (int i = 0; i < 3; i++) mapSeeds[i] = i < ls.size() ? ls.get(i) : defSeeds[i];
         loadoutSeconds = c.getInt("timing.loadout-seconds", 40);
         roundSeconds = c.getInt("timing.round-seconds", 360);
         resultSeconds = c.getInt("timing.result-seconds", 20);
