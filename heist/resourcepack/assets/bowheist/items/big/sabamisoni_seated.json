@@ -8,34 +8,34 @@
     "threshold": 0.0,
     "model": {
      "type": "minecraft:model",
-     "model": "bowheist:item/big/golden_idol_0"
+     "model": "bowheist:item/big/sabamisoni_seated_0"
     }
    },
    {
     "threshold": 1.0,
     "model": {
      "type": "minecraft:model",
-     "model": "bowheist:item/big/golden_idol_1"
+     "model": "bowheist:item/big/sabamisoni_seated_1"
     }
    },
    {
     "threshold": 2.0,
     "model": {
      "type": "minecraft:model",
-     "model": "bowheist:item/big/golden_idol_2"
+     "model": "bowheist:item/big/sabamisoni_seated_2"
     }
    },
    {
     "threshold": 3.0,
     "model": {
      "type": "minecraft:model",
-     "model": "bowheist:item/big/golden_idol_3"
+     "model": "bowheist:item/big/sabamisoni_seated_3"
     }
    }
   ],
   "fallback": {
    "type": "minecraft:model",
-   "model": "bowheist:item/big/golden_idol_0"
+   "model": "bowheist:item/big/sabamisoni_seated_0"
   }
  }
 }

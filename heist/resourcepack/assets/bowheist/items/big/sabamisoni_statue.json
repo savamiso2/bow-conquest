@@ -8,34 +8,34 @@
     "threshold": 0.0,
     "model": {
      "type": "minecraft:model",
-     "model": "bowheist:item/big/statue_0"
+     "model": "bowheist:item/big/sabamisoni_statue_0"
     }
    },
    {
     "threshold": 1.0,
     "model": {
      "type": "minecraft:model",
-     "model": "bowheist:item/big/statue_1"
+     "model": "bowheist:item/big/sabamisoni_statue_1"
     }
    },
    {
     "threshold": 2.0,
     "model": {
      "type": "minecraft:model",
-     "model": "bowheist:item/big/statue_2"
+     "model": "bowheist:item/big/sabamisoni_statue_2"
     }
    },
    {
     "threshold": 3.0,
     "model": {
      "type": "minecraft:model",
-     "model": "bowheist:item/big/statue_3"
+     "model": "bowheist:item/big/sabamisoni_statue_3"
     }
    }
   ],
   "fallback": {
    "type": "minecraft:model",
-   "model": "bowheist:item/big/statue_0"
+   "model": "bowheist:item/big/sabamisoni_statue_0"
   }
  }
 }
