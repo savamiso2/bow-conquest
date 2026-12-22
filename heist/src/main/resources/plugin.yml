@@ -7,7 +7,7 @@ authors: [savamiso2]
 commands:
   heist:
     description: 持ち帰り戦の操作
-    usage: /heist <start|stop|skip|team|join|status>
+    usage: /heist <start|stop|skip|team|join|leave|lobby|status|test>
     permission: bowheist.play
 permissions:
   bowheist.admin:

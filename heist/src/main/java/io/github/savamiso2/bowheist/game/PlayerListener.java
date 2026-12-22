@@ -65,6 +65,37 @@ public final class PlayerListener implements Listener {
         match.quit(e.getPlayer());
     }
 
+    // ------------------------------------------------------------------ lobby（ダメージ・空腹・物を落とす・ブロック操作をなくす）
+
+    private boolean inLobby(Entity e) {
+        return e instanceof Player p && plugin.lobby() != null && plugin.lobby().in(p) && p.getGameMode() != org.bukkit.GameMode.CREATIVE;
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onLobbyDamage(EntityDamageEvent e) {
+        if (e.getEntity() instanceof Player p && (match.god(p) || plugin.lobby() != null && plugin.lobby().in(p))) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onLobbyFood(FoodLevelChangeEvent e) {
+        if (e.getEntity() instanceof Player p && plugin.lobby() != null && plugin.lobby().in(p)) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onLobbyDrop(PlayerDropItemEvent e) {
+        if (inLobby(e.getPlayer())) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onLobbyBreak(org.bukkit.event.block.BlockBreakEvent e) {
+        if (inLobby(e.getPlayer())) e.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onLobbyPlace(org.bukkit.event.block.BlockPlaceEvent e) {
+        if (inLobby(e.getPlayer())) e.setCancelled(true);
+    }
+
     // ------------------------------------------------------------------ combat
 
     @EventHandler(ignoreCancelled = true)

@@ -20,6 +20,14 @@ delivery:
   pad-warning-seconds: 15   # 次の搬入口の予告（床が白くなる）
   rest-seconds: 3           # 搬入口の上で止まっていれば搬入
 
+# 単体サーバー用のロビー。入った人はここに集まり、赤・青の床に立ってチームを選ぶ
+lobby:
+  enabled: true
+  world-name: bowheist_lobby
+  auto-start: true          # 両チームに1人以上・合計 min-players 人でカウントダウン開始
+  min-players: 4
+  countdown-seconds: 30
+
 resource-pack:
   enabled: true
   port: 8163                # 占領戦と同じサーバーに入れるときは別の番号に

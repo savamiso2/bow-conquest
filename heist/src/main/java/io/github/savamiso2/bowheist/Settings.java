@@ -16,6 +16,9 @@ public final class Settings {
     public final boolean packEnabled, packRequired;
     public final int packPort;
     public final String packHost, packUrl, packPrompt;
+    public final String lobbyWorld;
+    public final boolean lobbyEnabled, lobbyAutoStart;
+    public final int lobbyMinPlayers, lobbyCountdown;
 
     public Settings(FileConfiguration c) {
         worldName = c.getString("world-name", "bowheist");
@@ -37,6 +40,11 @@ public final class Settings {
         packUrl = c.getString("resource-pack.url", "");
         packRequired = c.getBoolean("resource-pack.required", true);
         packPrompt = c.getString("resource-pack.prompt", "専用リソースパックを適用します");
+        lobbyEnabled = c.getBoolean("lobby.enabled", true);
+        lobbyWorld = c.getString("lobby.world-name", "bowheist_lobby");
+        lobbyAutoStart = c.getBoolean("lobby.auto-start", true);
+        lobbyMinPlayers = c.getInt("lobby.min-players", 4);
+        lobbyCountdown = c.getInt("lobby.countdown-seconds", 30);
     }
 
     public double mult(int round) {

@@ -35,6 +35,8 @@ public final class LootManager {
     private final Match match;
     private final Random rnd = new Random();
     public final List<BigLoot> bigs = new ArrayList<>();
+    /** /heist test hitbox: 当たり判定の角を粒子で見せる。 */
+    public boolean debugBoxes;
     private final List<Entity> spawned = new ArrayList<>();
     private final Map<AbstractArrow, Vector> arrows = new HashMap<>();
     private final List<Floor.Spot> unused = new ArrayList<>();
@@ -269,6 +271,13 @@ public final class LootManager {
     public void tick(int now) {
         for (BigLoot b : new ArrayList<>(bigs)) {
             b.pinned = now < b.pinnedUntil;
+            if (debugBoxes && now % 4 == 0) {
+                for (int i = 0; i < 8; i++) {
+                    org.joml.Vector3d c = b.rot.transform(new org.joml.Vector3d((i & 1) == 0 ? -b.half.x : b.half.x,
+                            (i & 2) == 0 ? -b.half.y : b.half.y, (i & 4) == 0 ? -b.half.z : b.half.z)).add(b.pos);
+                    b.world.spawnParticle(Particle.END_ROD, c.x, c.y, c.z, 1, 0, 0, 0, 0);
+                }
+            }
             // 鈴付きの聖像: 動いている間は鈴が鳴り、ときどき光って位置がばれる
             if (b.type == BigType.IDOL && b.display != null) {
                 boolean moving = b.vel.lengthSquared() > 0.0025 || !b.grabbers.isEmpty();

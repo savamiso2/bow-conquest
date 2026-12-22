@@ -325,9 +325,85 @@ public final class Match {
             r.carrying = null;
             if (p == null) continue;
             reset(p);
-            p.teleport(main.getSpawnLocation());
+            if (plugin.lobby() != null) plugin.lobby().send(p);
+            else p.teleport(main.getSpawnLocation());
         }
         if (announce) broadcast(Component.text("持ち帰り戦を終了しました", NamedTextColor.GRAY));
+    }
+
+    // ------------------------------------------------------------------ test hooks（/heist test）
+
+    /** そのラウンドの準備からやり直す（1〜3）。 */
+    public boolean gotoRound(int idx) {
+        if (!running() || idx < 0 || idx >= ROUNDS) return false;
+        loot.clear();
+        smokes.clear();
+        loadout(idx);
+        return true;
+    }
+
+    /** 今の段階の残り時間を変える。 */
+    public void setTimeLeft(int seconds) {
+        if (running()) phaseEnd = tick + seconds * 20;
+    }
+
+    /** 搬入口を今すぐ次へ移す。 */
+    public boolean movePadsNow() {
+        if (phase != Phase.ROUND) return false;
+        movePads(floor());
+        return true;
+    }
+
+    private final java.util.Set<UUID> god = new java.util.HashSet<>();
+
+    public boolean toggleGod(Player p) {
+        if (!god.remove(p.getUniqueId())) {
+            god.add(p.getUniqueId());
+            return true;
+        }
+        return false;
+    }
+
+    public boolean god(Player p) {
+        return god.contains(p.getUniqueId());
+    }
+
+    public void addVault(Side s, int amount) {
+        vault.merge(s, amount, Integer::sum);
+    }
+
+    public boolean down(Player p) {
+        Raider r = raider(p);
+        if (r == null || phase != Phase.ROUND || !r.alive()) return false;
+        die(p, r, null);
+        return true;
+    }
+
+    public boolean reviveNow(Player p) {
+        Raider r = raider(p);
+        if (r == null || phase != Phase.ROUND || r.alive()) return false;
+        revive(p, r, floor().spawn.get(r.side).clone());
+        return true;
+    }
+
+    public boolean refillArrows(Player p) {
+        Raider r = raider(p);
+        if (r == null || !running()) return false;
+        r.refill(true);
+        kit(p, r);
+        return true;
+    }
+
+    /** 戦利品を目の前に出す。 */
+    public io.github.savamiso2.bowheist.loot.BigLoot spawnLoot(Player p, io.github.savamiso2.bowheist.loot.BigType t, int value) {
+        if (phase != Phase.ROUND || p.getWorld() != world) return null;
+        Location at = p.getEyeLocation().add(p.getLocation().getDirection().setY(0).normalize().multiply(2.5));
+        at.setY(p.getLocation().getY() + t.hy + 0.3);
+        return loot.spawnBig(t, value, at, null);
+    }
+
+    public World gameWorld() {
+        return world;
     }
 
     /** 次の段階へ飛ばす（テスト用）。 */
@@ -639,7 +715,19 @@ public final class Match {
     /** 試合中にサーバーに入り直した。 */
     public void rejoin(Player p) {
         Raider r = raider(p);
-        if (r == null || !running()) return;
+        if (!running()) {
+            if (plugin.lobby() != null) plugin.lobby().send(p);
+            return;
+        }
+        if (r == null) {
+            // 試合中に来た人は観戦。次の試合からロビーで参加できる
+            p.getInventory().clear();
+            p.setGameMode(GameMode.SPECTATOR);
+            p.showBossBar(bar);
+            p.teleport(floor().spawn.get(Side.RED));
+            p.sendMessage(Component.text("試合中なので観戦します。終わるとロビーに戻ります", NamedTextColor.GRAY));
+            return;
+        }
         p.showBossBar(bar);
         Floor f = floor();
         if (phase == Phase.ROUND) {
@@ -869,6 +957,7 @@ public final class Match {
 
     /** 飛んできた戦利品が当たった。 */
     public void hitByObject(Player p, Player source, double dmg, Vector knock) {
+        if (god(p)) return;
         Raider r = raider(p);
         if (r == null || !r.alive() || phase != Phase.ROUND) return;
         p.setVelocity(p.getVelocity().add(knock));
