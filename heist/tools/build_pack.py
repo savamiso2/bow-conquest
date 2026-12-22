@@ -371,7 +371,44 @@ def recenter(elements):
     for e in elements:
         e["from"] = [e["from"][i] + off[i] for i in range(3)]
         e["to"] = [e["to"][i] + off[i] for i in range(3)]
+        if "rotation" in e and "origin" in e["rotation"]:
+            e["rotation"]["origin"] = [e["rotation"]["origin"][i] + off[i] for i in range(3)]
     return [(hi[i] - lo[i]) / 32 for i in range(3)]
+
+
+def crack_big(im, stage, seed):
+    """大きいアトラス用のヒビ。16pxの区画ごとに crack を当てる。"""
+    if stage == 0:
+        return im
+    im = im.convert("RGBA").copy()
+    for bx in range(0, im.width, 16):
+        for by in range(0, im.height, 16):
+            tile = im.crop((bx, by, bx + 16, by + 16))
+            if tile.getextrema()[3][1] == 0:
+                continue
+            cracked = crack(tile, stage, seed * 131 + bx * 7 + by)
+            alpha = tile.getchannel("A")
+            cracked.putalpha(alpha)
+            im.paste(cracked, (bx, by))
+    return im
+
+
+# Blockbench で作ったモデル（heist/models/<名前>.json と .png）があればそちらを使う
+MODELS_DIR = os.path.join(ROOT, "models")
+for bid in list(BIG):
+    src = os.path.join(MODELS_DIR, bid + ".json")
+    if not os.path.exists(src):
+        continue
+    m = json.load(open(src, encoding="utf-8"))
+    tex = Image.open(os.path.join(MODELS_DIR, bid + ".png")).convert("RGBA")
+    for st in range(4):
+        w(f"assets/{NS}/textures/item/big/{bid}_bb_{st}.png", crack_big(tex, st, hash(bid) % 1000 + st))
+    for e in m["elements"]:
+        for f in e.get("faces", {}).values():
+            f["texture"] = "#a"
+        e.pop("name", None)
+    BIG[bid] = m["elements"]
+    BIG_TEX[bid] = ("bb:" + bid, None)
 
 
 for bid, elements in BIG.items():
@@ -381,9 +418,12 @@ for bid, elements in BIG.items():
     entries = []
     for st in range(4):
         path = f"big/{bid}_{st}"
+        if a.startswith("bb:"):
+            textures = {"a": f"{NS}:item/big/{bid}_bb_{st}", "particle": f"{NS}:item/big/{bid}_bb_0"}
+        else:
+            textures = {"a": f"{NS}:item/big/{a}_{st}", "b": f"{NS}:item/big/{b}_{st}", "particle": f"{NS}:item/big/{a}_0"}
         w(f"assets/{NS}/models/item/{path}.json", {
-            "textures": {"a": f"{NS}:item/big/{a}_{st}", "b": f"{NS}:item/big/{b}_{st}", "particle": f"{NS}:item/big/{a}_0"},
-            "elements": elements, "display": BIG_DISPLAY})
+            "textures": textures, "elements": elements, "display": BIG_DISPLAY})
         entries.append({"threshold": float(st), "model": {"type": "minecraft:model", "model": f"{NS}:item/{path}"}})
     w(f"assets/{NS}/items/big/{bid}.json", {"model": {
         "type": "minecraft:range_dispatch", "property": "minecraft:custom_model_data", "index": 0,
