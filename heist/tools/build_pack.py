@@ -647,3 +647,14 @@ for sid, (img, wc, hc) in SMALL.items():
 os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)
 prev.resize((prev.width * 4, prev.height * 4), Image.NEAREST).save(os.path.join(ROOT, "build", "icons_preview.png"))
 print("pack written to", PACK)
+
+
+# ---------------------------------------------------------------- 手描きのドット絵（tools/pixel_art.py が heist/art/ に描く）で上書き
+ART = os.path.join(ROOT, "art")
+for dirpath, _, files in os.walk(ART):
+    for fn in files:
+        if fn.endswith(".png"):
+            rel = os.path.relpath(os.path.join(dirpath, fn), ART)
+            dst = os.path.join(PACK, "assets", NS, "textures", rel)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copyfile(os.path.join(dirpath, fn), dst)
