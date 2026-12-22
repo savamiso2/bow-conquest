@@ -95,7 +95,7 @@ public final class Dungeon {
             for (int r = 0; r < ROWS; r++) {
                 boolean primary = c < 3 || (c == 3 && r <= 1);
                 if (!primary) continue;
-                boolean special = ((c == 0) && (r == 1)) || (index < 2 && c == 0) || (index == 2 && c == 3 && r == 1);
+                boolean special = c == 0 || (c == 2 && r == 1); // 出発部屋・搬入口のある部屋は平ら
                 RoomType t = special ? RoomType.FLAT : pick(c, r);
                 room(c, r, t);
             }
@@ -115,15 +115,11 @@ public final class Dungeon {
             Material wool = s == Side.RED ? Material.RED_WOOL : Material.BLUE_WOOL;
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) set(sp.getBlockX() + dx, Y, sp.getBlockZ() + dz, wool);
         }
-        if (index < 2) {
-            // 赤の角2部屋に出口、青はその点対称の位置
-            for (int r : new int[]{0, 2}) {
-                int x0 = ox + 5, z0 = oz + r * CELL + 5;
-                exit(Side.RED, x0, z0, 3);
-                exit(Side.BLUE, ox + (W - 1) - (x0 + 2 - ox), oz + (D - 1) - (z0 + 2 - oz), 3);
-            }
-        } else {
-            exit(null, ox + 3 * CELL + 5, oz + CELL + 5, 4); // 中央の部屋のちょうど真ん中（4×4）
+        // 搬入口の候補: チームごとに3か所（自陣の角2部屋と、前寄りの部屋）。青は赤の点対称
+        for (int[] cr : new int[][]{{0, 0}, {0, 2}, {2, 1}}) {
+            int x0 = ox + cr[0] * CELL + 5, z0 = oz + cr[1] * CELL + 5;
+            exit(Side.RED, x0, z0, 3);
+            exit(Side.BLUE, ox + (W - 1) - (x0 + 2 - ox), oz + (D - 1) - (z0 + 2 - oz), 3);
         }
 
         // 大物の置き場所（立てる面ならどの高さでも）
@@ -192,8 +188,6 @@ public final class Dungeon {
             case PIT -> pit(bx, bz, side, false);
             case BRIDGE -> pit(bx, bz, side, true);
         }
-        boolean isSpawnOrExit = (c == 0 && r == 1) || (f.index < 2 && c == 0) || (f.index == 2 && c == 3 && r == 1);
-        if (!isSpawnOrExit) caches(bx, bz, c, r, 1 + rnd.nextInt(2));
     }
 
     /** 壁際の高台（下はくぐれる）。端に階段、縁に手すり。 */
@@ -333,29 +327,6 @@ public final class Dungeon {
         }
     }
 
-    /** あされる箱を壁際に置く（扉の前は避ける）。上の階があればそこにも。 */
-    private void caches(int bx, int bz, int c, int r, int n) {
-        Floor.Zone zone = c <= 1 ? Floor.Zone.OWN : c == 2 ? Floor.Zone.MIDDLE : Floor.Zone.CENTER;
-        for (int i = 0, tries = 0; i < n && tries < 30; tries++) {
-            BlockFace side = new BlockFace[]{BlockFace.WEST, BlockFace.EAST, BlockFace.NORTH, BlockFace.SOUTH}[rnd.nextInt(4)];
-            int v = rnd.nextInt(12);
-            if (v >= 3 && v <= 8) continue; // 扉の前
-            int[] q = at(bx, bz, side, 0, v);
-            Integer y = stand(q[0], q[1]);
-            if (y == null) continue;
-            if (c == 3 && r == 1 && q[0] > bx + 6) continue;
-            Material m = rnd.nextBoolean() ? Material.CHEST : Material.BARREL;
-            BlockData data = m.createBlockData();
-            if (data instanceof Directional d) d.setFacing(side.getOppositeFace());
-            if (m == Material.BARREL && data instanceof Directional d) d.setFacing(BlockFace.UP);
-            put(q[0], y, q[1], data);
-            Location a = new Location(world, q[0], y, q[1]);
-            Location b = new Location(world, f.ox + (W - 1) - (q[0] - f.ox), y, f.oz + (D - 1) - (q[1] - f.oz));
-            f.caches.add(new Floor.Cache(a, b, zone));
-            i++;
-        }
-    }
-
     private void lights(int bx, int bz) {
         Lantern lantern = (Lantern) Material.LANTERN.createBlockData();
         lantern.setHanging(true);
@@ -394,11 +365,15 @@ public final class Dungeon {
         f.exits.add(new Floor.Exit(side, pad, new Location(world, x0 + size / 2.0, Y + 1, z0 + size / 2.0)));
     }
 
-    /** 出口が開いたら床の色を変える。 */
-    public static void paintExit(Floor.Exit e, boolean open) {
-        Material m = !open ? Material.GRAY_CONCRETE
-                : e.side() == null ? Material.GOLD_BLOCK
-                : e.side() == Side.RED ? Material.RED_CONCRETE : Material.BLUE_CONCRETE;
+    public enum PadState { CLOSED, NEXT, OPEN }
+
+    /** 搬入口の床の色: 閉じている=灰、次に開く=白、開いている=チームの色。 */
+    public static void paintExit(Floor.Exit e, PadState st) {
+        Material m = switch (st) {
+            case CLOSED -> Material.GRAY_CONCRETE;
+            case NEXT -> Material.WHITE_CONCRETE;
+            case OPEN -> e.side() == Side.RED ? Material.RED_CONCRETE : Material.BLUE_CONCRETE;
+        };
         World w = e.center().getWorld();
         for (int x = (int) e.pad().getMinX(); x < e.pad().getMaxX(); x++)
             for (int z = (int) e.pad().getMinZ(); z < e.pad().getMaxZ(); z++) w.getBlockAt(x, Y, z).setType(m, false);
@@ -431,7 +406,7 @@ public final class Dungeon {
     /** 上に乗れる普通の四角いブロック（階段・柵・箱などは除く）。 */
     private boolean full(int x, int y, int z) {
         Material m = type(x, y, z);
-        if (m == Material.AIR || m == Material.LANTERN || m == Material.CHEST || m == Material.BARREL) return false;
+        if (m == Material.AIR || m == Material.LANTERN || m == Material.CHEST) return false;
         String n = m.name();
         return !(n.endsWith("_STAIRS") || n.endsWith("_FENCE") || n.endsWith("_WALL") || n.endsWith("_SLAB"));
     }

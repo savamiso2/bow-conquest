@@ -211,14 +211,34 @@ def puff(d):
     d.ellipse((8, 8, 14, 14), fill=rgb("#b8b4bd")); d.ellipse((10, 9, 13, 12), fill=rgb("#dcd9e0"))
 
 
+def burst(d):
+    d.polygon([(11, 9), (12, 11), (14, 11), (12, 12), (13, 14), (11, 13), (9, 14), (10, 12), (8, 11), (10, 11)], fill=rgb("#f08a3c"))
+
+
+def hook(d):
+    c = rgb("#5fbf6a")
+    d.line((12, 8, 12, 12), fill=c); d.line((12, 12, 10, 14), fill=c); d.line((10, 14, 9, 12), fill=c)
+
+
+def blade(d):
+    d.polygon([(9, 13), (14, 8), (14, 10), (11, 13)], fill=rgb("#e2595e")); d.line((9, 13, 14, 8), fill=(255, 255, 255, 255))
+
+
+def chain(d):
+    c = rgb("#7fb0e8")
+    d.rectangle((9, 9, 11, 11), outline=c); d.rectangle((12, 12, 14, 14), outline=c); d.point((12, 11), fill=c)
+
+
 SMALL = {  # id: (img, w, h)
     "coin": (coin(), 1, 1), "ring": (ring(), 1, 1), "key": (key(), 1, 1), "gem": (gem(), 1, 1),
     "chalice": (chalice(), 1, 2), "scroll": (scroll(), 2, 1), "idol": (idol(), 1, 2), "crown": (crown(), 2, 2),
     "shard": (shard(), 1, 1), "bandage": (bandage(), 1, 1),
     "arrow": (arrow_icon(SILVER, rgb("#e8e8e8")), 1, 1),
-    "arrow_heavy": (arrow_icon(rgb("#4a4f58"), rgb("#8d6ad1"), 2), 1, 1),
+    "arrow_impact": (arrow_icon(rgb("#4a4f58"), rgb("#f08a3c"), 2, burst), 1, 1),
+    "arrow_pull": (arrow_icon(SILVER, rgb("#5fbf6a"), 2, hook), 1, 1),
+    "arrow_cut": (arrow_icon(SILVER, rgb("#e2595e"), 2, blade), 1, 1),
+    "arrow_pin": (arrow_icon(SILVER_D, rgb("#7fb0e8"), 2, chain), 1, 1),
     "arrow_smoke": (arrow_icon(SILVER_D, rgb("#9c9aa3"), 2, puff), 1, 1),
-    "arrow_sound": (arrow_icon(SILVER, rgb("#f2c14e"), 2, bell), 1, 1),
 }
 OTHER_ICONS = {"bag": bag(), "hand": hand(), "pouch": pouch_icon(), "unknown": unknown_icon()}
 

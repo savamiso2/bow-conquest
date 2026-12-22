@@ -1,35 +1,50 @@
 package io.github.savamiso2.bowheist.game;
 
 import io.github.savamiso2.bowheist.loot.BigLoot;
-import io.github.savamiso2.bowheist.loot.LootType;
-import io.github.savamiso2.bowheist.pouch.Pouch;
-import io.github.savamiso2.bowheist.pouch.PouchItem;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /** 試合に出ている1人。 */
 public final class Raider {
-    public enum State { INSIDE, EXTRACTED, DEAD, WAITING }
+    /** ALIVE: 動ける / DOWN: 倒れて頭になっている / WAITING: ラウンドの外。 */
+    public enum State { ALIVE, DOWN, WAITING }
+
+    /** 普通の矢は無限。MAG 本撃つとリロード。 */
+    public static final int MAG = 6, MAX_SHARDS = 8;
 
     public final UUID id;
     public Side side;
     public State state = State.WAITING;
-    public final Pouch pouch = new Pouch();
-    public LootType arrow = LootType.ARROW;
     public BigLoot carrying;
     public int carryTick;
     /** 最後に右クリックした tick（右クリックで出る腕振りを掴みと取り違えないため）。 */
     public int lastUse = -100;
     /** 投げた tick（直後に弓を引き始めないため）。 */
     public int throwTick = -100;
-    public int respawnAt = -1;
-    public int extractTicks;
-    /** ポーチ画面で選んでいるもの。 */
-    public PouchItem selected;
-    public boolean pouchExpanded;
-    public int banked;       // この試合で持ち帰った合計
+    /** 切断矢で手が外れた後、この tick まで掴めない。 */
+    public int grabLockUntil = -100;
+
+    public int normal = MAG;
+    /** リロードが終わる tick（-1 ならリロードしていない）。 */
+    public int reloadUntil = -1;
+    public final Map<Arrow, Integer> special = new EnumMap<>(Arrow.class);
+    /** 装備選択で選んだ特殊矢（2つまで）。 */
+    public final List<Arrow> loadout = new ArrayList<>(List.of(Arrow.IMPACT, Arrow.CUT));
+    public Arrow arrow = Arrow.NORMAL;
+    public boolean bandage = true;
+    /** 拾った破片の価値（1つずつ）。 */
+    public final List<Integer> shards = new ArrayList<>();
+    /** 倒れている間の頭。 */
+    public BigLoot head;
+    public int downTick;
+
+    public int banked;       // この試合で運び込んだ合計
     public int kills, deaths;
     public int lastFullMsg;
 
@@ -42,7 +57,34 @@ public final class Raider {
         return Bukkit.getPlayer(id);
     }
 
-    public boolean inside() {
-        return state == State.INSIDE;
+    public boolean alive() {
+        return state == State.ALIVE;
+    }
+
+    public int count(Arrow a) {
+        return a == Arrow.NORMAL ? normal : special.getOrDefault(a, 0);
+    }
+
+    public void take(Arrow a) {
+        if (a == Arrow.NORMAL) normal = Math.max(0, normal - 1);
+        else special.put(a, Math.max(0, special.getOrDefault(a, 0) - 1));
+    }
+
+    public int shardValue() {
+        int v = 0;
+        for (int s : shards) v += s;
+        return v;
+    }
+
+    /** ラウンド開始・復活時の持ち物。特殊矢はラウンド開始時だけ戻す。 */
+    public void refill(boolean specials) {
+        normal = MAG;
+        reloadUntil = -1;
+        bandage = true;
+        if (specials) {
+            special.clear();
+            for (Arrow a : loadout) special.put(a, 2);
+        }
+        if (count(arrow) == 0) arrow = Arrow.NORMAL;
     }
 }

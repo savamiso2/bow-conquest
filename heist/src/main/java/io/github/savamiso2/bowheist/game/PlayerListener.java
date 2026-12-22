@@ -3,10 +3,6 @@ package io.github.savamiso2.bowheist.game;
 import io.github.savamiso2.bowheist.BowHeistPlugin;
 import io.github.savamiso2.bowheist.K;
 import io.github.savamiso2.bowheist.loot.Items;
-import io.github.savamiso2.bowheist.loot.LootType;
-import io.github.savamiso2.bowheist.pouch.PouchItem;
-import io.github.savamiso2.bowheist.pouch.PouchMenu;
-import io.github.savamiso2.bowheist.pouch.ShopMenu;
 import io.papermc.paper.event.player.PlayerArmSwingEvent;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -30,7 +26,6 @@ import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.entity.ProjectileLaunchEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
-import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerAttemptPickupItemEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
@@ -84,10 +79,11 @@ public final class PlayerListener implements Listener {
             return;
         }
         float force = arrow.getPersistentDataContainer().getOrDefault(K.FORCE, PersistentDataType.FLOAT, 1f);
-        String type = arrow.getPersistentDataContainer().getOrDefault(K.ARROW, PersistentDataType.STRING, "arrow");
+        Arrow type = Arrow.byId(arrow.getPersistentDataContainer().getOrDefault(K.ARROW, PersistentDataType.STRING, "arrow"));
         boolean head = arrow.getLocation().getY() >= victim.getEyeLocation().getY() - 0.3;
         double dmg = (head ? 10 : 7) * force;
-        if (LootType.ARROW_SMOKE.id.equals(type) || LootType.ARROW_SOUND.id.equals(type)) dmg *= 0.5;
+        if (type != Arrow.NORMAL) dmg *= 0.5; // 特殊矢は人には半分
+        if (type == Arrow.CUT) match.cut(victim, vr);
         e.setDamage(Math.max(1, dmg));
         if (head) shooter.playSound(shooter.getLocation(), org.bukkit.Sound.ENTITY_ARROW_HIT_PLAYER, 1f, 1.6f);
     }
@@ -97,7 +93,7 @@ public final class PlayerListener implements Listener {
         if (!(e.getEntity() instanceof Player p)) return;
         Raider r = active(p);
         if (r == null) return;
-        if (match.phase() != Match.Phase.FLOOR || !r.inside()) {
+        if (match.phase() != Match.Phase.ROUND || !r.alive()) {
             e.setCancelled(true);
             return;
         }
@@ -144,25 +140,21 @@ public final class PlayerListener implements Listener {
         Raider r = active(p);
         if (r == null) return;
         e.setCancelled(true);
-        if (match.phase() != Match.Phase.FLOOR || !r.inside()) return;
+        if (match.phase() != Match.Phase.ROUND || !r.alive()) return;
         Item item = e.getItem();
+        if (Items.shardValue(item.getItemStack()) < 0) return;
         if (match.loot().pickup(r, item)) {
             item.remove();
             p.playSound(p.getLocation(), org.bukkit.Sound.ITEM_BUNDLE_INSERT, 0.7f, 1.2f);
-            match.syncArrows(p, r);
         } else if (match.tick() - r.lastFullMsg > 40) {
             r.lastFullMsg = match.tick();
-            p.sendActionBar(Component.text("ポーチがいっぱい（F で開いて整理・捨てる）", NamedTextColor.RED));
+            p.sendActionBar(Component.text("欠片は" + Raider.MAX_SHARDS + "個まで。自分の搬入口に入ると預けられる", NamedTextColor.RED));
         }
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onPickupArrow(PlayerPickupArrowEvent e) {
-        Player p = e.getPlayer();
-        Raider r = active(p);
-        if (r == null) return;
-        e.setCancelled(true);
-        if (match.pickupArrow(p, r, e.getArrow())) e.getArrow().remove();
+        if (active(e.getPlayer()) != null) e.setCancelled(true);
     }
 
     // ------------------------------------------------------------------ carrying
@@ -197,17 +189,7 @@ public final class PlayerListener implements Listener {
         Raider r = active(p);
         if (r == null) return;
         e.setCancelled(true);
-        openMenu(p, r);
-    }
-
-    private void openMenu(Player p, Raider r) {
-        switch (match.phase()) {
-            case PREP, SHOP -> match.openShop(p, r);
-            case FLOOR -> {
-                if (r.inside()) match.openPouch(p, r);
-            }
-            default -> {}
-        }
+        match.pressF(p, r);
     }
 
     @EventHandler
@@ -226,18 +208,10 @@ public final class PlayerListener implements Listener {
                 return;
             }
             if (bow && match.tick() - r.throwTick < 10) e.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
-            if (e.getAction() == Action.RIGHT_CLICK_BLOCK && e.getClickedBlock() != null
-                    && match.loot().cacheAt(e.getClickedBlock()) != null) {
-                e.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
-                e.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
-                match.openCache(p, r, e.getClickedBlock());
-                return;
-            }
-            if ("pouch".equals(Items.ui(e.getItem()))) {
+            if ("bandage".equals(Items.ui(e.getItem()))) {
                 e.setCancelled(true);
-                if (match.phase() == Match.Phase.FLOOR && r.inside() || match.phase() == Match.Phase.PREP || match.phase() == Match.Phase.SHOP) {
-                    match.openPouch(p, r);
-                }
+                match.useBandage(p, r);
+                return;
             }
         }
         if (e.getClickedBlock() != null && e.getAction() == Action.RIGHT_CLICK_BLOCK) {
@@ -251,55 +225,19 @@ public final class PlayerListener implements Listener {
     @EventHandler
     public void onClick(InventoryClickEvent e) {
         if (!(e.getWhoClicked() instanceof Player p)) return;
-        Raider r = active(p);
-        PouchMenu pm = PouchMenu.of(e.getView().getTopInventory());
-        ShopMenu sm = ShopMenu.of(e.getView().getTopInventory());
-        io.github.savamiso2.bowheist.loot.CacheMenu cm = io.github.savamiso2.bowheist.loot.CacheMenu.of(e.getView().getTopInventory());
-        if (cm != null) {
+        LoadoutMenu lm = LoadoutMenu.of(e.getView().getTopInventory());
+        if (lm != null) {
             e.setCancelled(true);
-            if (e.getClickedInventory() == e.getView().getTopInventory() && cm.raider().inside()) {
-                if (cm.take(p, e.getRawSlot())) match.syncArrows(p, cm.raider());
+            if (e.getClickedInventory() == e.getView().getTopInventory() && match.phase() == Match.Phase.LOADOUT) {
+                lm.click(p, e.getRawSlot());
             }
             return;
         }
-        if (pm != null) {
-            e.setCancelled(true);
-            if (e.getClickedInventory() == e.getView().getTopInventory()) {
-                pm.click(p, e.getRawSlot(), e.getClick(), match.pouchActions);
-                if (r != null) match.syncArrows(p, r);
-            }
-            return;
-        }
-        if (sm != null) {
-            e.setCancelled(true);
-            if (e.getClickedInventory() != e.getView().getTopInventory()) return;
-            String ui = Items.ui(e.getCurrentItem());
-            if ("pouch".equals(ui)) {
-                match.openPouch(p, sm.raider());
-                return;
-            }
-            ShopMenu.Offer o = sm.offerAt(e.getRawSlot());
-            if (o != null) {
-                sm.buy(p, o, match::pay);
-                match.syncArrows(p, sm.raider());
-            }
-            return;
-        }
-        if (r != null) e.setCancelled(true);
+        if (active(p) != null) e.setCancelled(true);
     }
 
     @EventHandler
     public void onDrag(InventoryDragEvent e) {
         if (e.getWhoClicked() instanceof Player p && active(p) != null) e.setCancelled(true);
-    }
-
-    @EventHandler
-    public void onClose(InventoryCloseEvent e) {
-        io.github.savamiso2.bowheist.loot.CacheMenu cm = io.github.savamiso2.bowheist.loot.CacheMenu.of(e.getInventory());
-        if (cm != null) cm.closed();
-        PouchMenu pm = PouchMenu.of(e.getInventory());
-        if (pm == null) return;
-        pm.raider().selected = null;
-        if (e.getPlayer() instanceof Player p) match.syncArrows(p, pm.raider());
     }
 }

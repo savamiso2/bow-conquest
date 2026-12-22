@@ -1,20 +1,20 @@
 package io.github.savamiso2.bowheist.loot;
 
 import io.github.savamiso2.bowheist.K;
-import io.github.savamiso2.bowheist.pouch.PouchItem;
 import io.papermc.paper.datacomponent.DataComponentTypes;
 import io.papermc.paper.datacomponent.item.CustomModelData;
 import io.papermc.paper.datacomponent.item.ItemLore;
+import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
 
 import java.util.List;
+import java.util.UUID;
 
 /** アイテムの作り方をまとめたところ。 */
 public final class Items {
@@ -35,63 +35,44 @@ public final class Items {
         return it;
     }
 
-    /** 地面に落ちている小物（拾うとポーチへ）。 */
-    public static ItemStack ground(PouchItem p) {
-        ItemStack it = base(Material.PAPER, "loot/" + p.type.id, plain(p.display(), GOLD));
-        it.editPersistentDataContainer(pdc -> write(pdc, p));
+    /** 床に落ちている破片（歩いて拾う）。 */
+    public static ItemStack shard(int value, String label) {
+        ItemStack it = base(Material.PAPER, "loot/shard", plain(label + "  $" + value, GOLD));
+        it.editPersistentDataContainer(pdc -> {
+            pdc.set(K.TYPE, PersistentDataType.STRING, "shard");
+            pdc.set(K.VALUE, PersistentDataType.INTEGER, value);
+        });
         return it;
     }
 
-    public static void write(PersistentDataContainer pdc, PouchItem p) {
-        pdc.set(K.TYPE, PersistentDataType.STRING, p.type.id);
-        pdc.set(K.VALUE, PersistentDataType.INTEGER, p.value);
-        pdc.set(K.COUNT, PersistentDataType.INTEGER, p.count);
-        pdc.set(K.LABEL, PersistentDataType.STRING, p.label);
-    }
-
-    public static PouchItem read(ItemStack it) {
-        if (it == null || !it.hasItemMeta()) return null;
+    /** 破片なら価値、違えば -1。 */
+    public static int shardValue(ItemStack it) {
+        if (it == null || !it.hasItemMeta()) return -1;
         var pdc = it.getPersistentDataContainer();
-        String id = pdc.get(K.TYPE, PersistentDataType.STRING);
-        if (id == null) return null;
-        LootType t = LootType.byId(id);
-        if (t == null) return null;
-        return new PouchItem(t, pdc.getOrDefault(K.VALUE, PersistentDataType.INTEGER, 0),
-                pdc.getOrDefault(K.COUNT, PersistentDataType.INTEGER, 1),
-                pdc.getOrDefault(K.LABEL, PersistentDataType.STRING, t.name));
-    }
-
-    /** ポーチ画面の1マス。tile は "r0_1_0" のような切り出し位置。 */
-    public static ItemStack tile(PouchItem p, int tx, int ty, boolean selected) {
-        ItemStack it = base(Material.PAPER, "loot/" + p.type.id, plain(p.display(), GOLD));
-        it.setData(DataComponentTypes.CUSTOM_MODEL_DATA, CustomModelData.customModelData()
-                .addString("r" + (p.rot ? 1 : 0) + "_" + tx + "_" + ty).build());
-        String hint = switch (p.type.kind) {
-            case BANDAGE -> "右クリックで使う（体力+8）";
-            case ARROW -> "左クリックで選ぶ → 置きたいマスをクリック";
-            case VALUABLE -> p.square() ? "左クリックで選ぶ → 置きたいマスをクリック" : "右クリックで回す";
-        };
-        it.setData(DataComponentTypes.LORE, ItemLore.lore(List.of(
-                plain(p.type.w + "×" + p.type.h + "マス", MUTED), plain(hint, MUTED))));
-        if (p.type.kind == LootType.Kind.ARROW && p.count > 1) it.setAmount(p.count);
-        if (selected) it.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
-        return it;
+        if (!"shard".equals(pdc.get(K.TYPE, PersistentDataType.STRING))) return -1;
+        return pdc.getOrDefault(K.VALUE, PersistentDataType.INTEGER, 0);
     }
 
     public static ItemStack bow() {
         ItemStack it = ItemStack.of(Material.BOW);
         it.setData(DataComponentTypes.CUSTOM_NAME, plain("弓", NamedTextColor.WHITE));
         it.setData(DataComponentTypes.UNBREAKABLE);
-        it.setData(DataComponentTypes.LORE, ItemLore.lore(List.of(plain("Q: 矢の種類を切り替え", MUTED),
-                plain("F: ポーチを開く", MUTED),
-                plain("大物に左クリック: 掴む / シフト+左クリック: 降ろす / 右クリック: 投げる", MUTED),
-                plain("チェスト・樽を右クリック: あさる", MUTED))));
+        it.setData(DataComponentTypes.LORE, ItemLore.lore(List.of(
+                plain("Q: 矢の種類を切り替え  F: リロード（普通の矢は無限、6本ごと）", MUTED),
+                plain("戦利品に左クリック: 掴む / シフト+左クリック: 降ろす / 掴んだまま右クリック: 投げる", MUTED))));
         return it;
     }
 
-    public static ItemStack pouch() {
-        ItemStack it = base(Material.PAPER, "ui/pouch", plain("ポーチ（右クリック / F）", GOLD));
-        it.editPersistentDataContainer(pdc -> pdc.set(K.UI, PersistentDataType.STRING, "pouch"));
+    public static ItemStack bandage() {
+        ItemStack it = base(Material.PAPER, "loot/bandage", plain("包帯（右クリックで体力+8）", GOLD));
+        it.editPersistentDataContainer(pdc -> pdc.set(K.UI, PersistentDataType.STRING, "bandage"));
+        return it;
+    }
+
+    /** 倒れた人の頭（その人の顔）。 */
+    public static ItemStack head(UUID owner) {
+        ItemStack it = ItemStack.of(Material.PLAYER_HEAD);
+        if (owner != null) it.setData(DataComponentTypes.PROFILE, ResolvableProfile.resolvableProfile().uuid(owner).build());
         return it;
     }
 

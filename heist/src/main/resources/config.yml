@@ -1,18 +1,23 @@
 # BowHeist の設定。数値はすべて仮。
+# Simple Voice Chat 前提（近くの声だけ。チーム無線なし）。倒れた人が頭の位置から話せるよう、
+# voicechat-server.properties で spectator_interaction=true と spectator_player_possession=true にする。
 
 world-name: bowheist
 
 timing:
-  prep-seconds: 60          # 試合前の準備（ショップ）
-  shop-seconds: 60          # 階と階の間のショップ
-  floor-seconds: [420, 420, 480]       # 各階の制限時間
-  exit-open-seconds: [180, 180, 240]   # 各階で出口が開くまで
-  extract-seconds: 3        # 出口の上に立ち続ける時間
-  respawn-seconds: 30       # 1・2階の復帰までの時間
+  loadout-seconds: 40       # ラウンド前の装備選択（特殊矢を2つ）
+  round-seconds: 360        # 1ラウンドの長さ（3ラウンド）
   result-seconds: 20
+  reinforce-at: [120, 240]  # ラウンド開始から何秒で追加の戦利品が出るか
 
-starting-vault: 100        # 試合開始時の金庫（準備中のショップ用。両チーム同じ）
-wipe-penalty: 0.10          # 3階で全滅したチームの金庫の減り方
+round-multiplier: [1.0, 1.3, 1.7]   # ラウンドごとの戦利品の値段の倍率
+
+# 搬入口はチームごとに1つ。自陣の候補3か所を時間で移る（両チーム同時）。敵の搬入口には運び込めない。
+delivery:
+  first-pad-seconds: 30     # ラウンド開始から最初の搬入口が開くまで
+  pad-seconds: 90           # 搬入口が同じ場所に開いている時間
+  pad-warning-seconds: 15   # 次の搬入口の予告（床が白くなる）
+  rest-seconds: 3           # 搬入口の上で止まっていれば搬入
 
 resource-pack:
   enabled: true

@@ -8,13 +8,13 @@
     "when": "r0_0_0",
     "model": {
      "type": "minecraft:model",
-     "model": "bowheist:item/tile/arrow_heavy/r0_0_0"
+     "model": "bowheist:item/tile/arrow_impact/r0_0_0"
     }
    }
   ],
   "fallback": {
    "type": "minecraft:model",
-   "model": "bowheist:item/loot/arrow_heavy"
+   "model": "bowheist:item/loot/arrow_impact"
   }
  }
 }

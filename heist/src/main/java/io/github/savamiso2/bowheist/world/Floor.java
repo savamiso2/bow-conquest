@@ -16,7 +16,7 @@ public final class Floor {
     public final World world;
     public final int ox, oz;         // 北西の角
     public final Map<Side, Location> spawn = new EnumMap<>(Side.class);
-    /** 出口の床。shared は3階の中央（どちらのチームも使える）。 */
+    /** 搬入口の候補。side はそのチーム専用。 */
     public final List<Exit> exits = new ArrayList<>();
     /** 宝・敵を置く場所。 */
     public final List<Spot> spots = new ArrayList<>();
@@ -30,18 +30,9 @@ public final class Floor {
         this.oz = oz;
     }
 
-    public record Exit(Side side, BoundingBox pad, Location center) {
-        public boolean usableBy(Side s) {
-            return side == null || side == s;
-        }
-    }
+    public record Exit(Side side, BoundingBox pad, Location center) {}
 
     public enum Zone { OWN, MIDDLE, CENTER }
 
     public record Spot(Location loc, Zone zone, int col, int row, boolean mirrored) {}
-
-    /** あされる箱（チェスト・樽）。mirror は点対称の相方（中身を同じにする）。 */
-    public record Cache(Location block, Location mirror, Zone zone) {}
-
-    public final List<Cache> caches = new ArrayList<>();
 }

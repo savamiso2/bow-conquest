@@ -2,7 +2,7 @@ name: BowHeist
 version: '${version}'
 main: io.github.savamiso2.bowheist.BowHeistPlugin
 api-version: '26.3'
-description: 弓の持ち帰り型2チーム戦（3階層・ポーチ・抱え運び）
+description: 物理で戦利品を運ぶ弓の2チーム戦（Simple Voice Chat 前提）
 authors: [savamiso2]
 commands:
   heist:

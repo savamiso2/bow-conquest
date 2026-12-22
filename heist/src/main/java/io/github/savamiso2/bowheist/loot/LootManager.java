@@ -1,19 +1,23 @@
 package io.github.savamiso2.bowheist.loot;
 
 import io.github.savamiso2.bowheist.K;
+import io.github.savamiso2.bowheist.game.Arrow;
 import io.github.savamiso2.bowheist.game.Match;
 import io.github.savamiso2.bowheist.game.Raider;
-import io.github.savamiso2.bowheist.pouch.PouchItem;
+import io.github.savamiso2.bowheist.game.Side;
 import io.github.savamiso2.bowheist.world.Dungeon;
 import io.github.savamiso2.bowheist.world.Floor;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.entity.AbstractArrow;
+import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.RayTraceResult;
 import org.bukkit.util.Vector;
@@ -26,209 +30,150 @@ import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
 
-/** 床の宝・大物・遺品袋・飛んでいる矢を管理する。 */
+/** 物理で運ぶ戦利品・頭・破片・飛んでいる矢を管理する。 */
 public final class LootManager {
-    private static final double[] FLOOR_MULT = {1.0, 1.3, 1.7};
-
     private final Match match;
     private final Random rnd = new Random();
     public final List<BigLoot> bigs = new ArrayList<>();
     private final List<Entity> spawned = new ArrayList<>();
-    private final Map<UUID, List<PouchItem>> bags = new HashMap<>();
     private final Map<AbstractArrow, Vector> arrows = new HashMap<>();
-    private final Map<Long, CacheMenu.Cache> caches = new HashMap<>();
+    private final List<Floor.Spot> unused = new ArrayList<>();
+    private Floor floor;
 
     public LootManager(Match match) {
         this.match = match;
     }
 
-    // ------------------------------------------------------------------ floor setup
+    // ------------------------------------------------------------------ round setup
 
+    /** ラウンド開始時の戦利品。中間は部屋に1つ、中央は2つ（どれも点対称の位置に同じ物を置く）。 */
     public void populate(Floor f) {
-        double mult = FLOOR_MULT[Math.min(f.index, FLOOR_MULT.length - 1)];
-        // 大物: 自陣寄りはときどき軽い物、中間は部屋に1つ、中央は2つ
-        Map<String, Integer> bigsPerCell = new HashMap<>();
+        floor = f;
+        unused.clear();
+        double mult = mult(f);
+        Map<String, Integer> perCell = new HashMap<>();
         for (Floor.Spot s : f.spots) {
+            if (nearPad(f, s.loc())) continue;
             String cell = s.col() + "," + s.row();
-            int nb = bigsPerCell.getOrDefault(cell, 0);
+            int nb = perCell.getOrDefault(cell, 0);
+            boolean placed = false;
             switch (s.zone()) {
                 case OWN -> {
-                    if (nb < 1 && rnd.nextDouble() < 0.35) {
-                        bigsPerCell.put(cell, nb + 1);
+                    if (nb < 1 && rnd.nextDouble() < 0.3) {
                         bothBig(f, s, rnd.nextBoolean() ? BigType.POT : BigType.PAINTING, mult * 0.8);
+                        placed = true;
                     }
                 }
                 case MIDDLE -> {
                     if (nb < 1) {
-                        bigsPerCell.put(cell, nb + 1);
                         bothBig(f, s, rnd.nextBoolean() ? BigType.POT : BigType.PAINTING, mult);
+                        placed = true;
                     }
                 }
                 case CENTER -> {
                     if (nb < 2) {
-                        bigsPerCell.put(cell, nb + 1);
                         bothBig(f, s, rnd.nextBoolean() ? BigType.BUST : BigType.CHEST, mult);
+                        placed = true;
                     }
                 }
             }
-        }
-        // 小物: 箱の中。点対称の相方と中身は同じ
-        for (Floor.Cache c : f.caches) {
-            List<java.util.function.Supplier<PouchItem>> spec = new ArrayList<>();
-            switch (c.zone()) {
-                case OWN -> {
-                    int n = 2 + rnd.nextInt(2);
-                    for (int i = 0; i < n; i++) {
-                        double x = rnd.nextDouble();
-                        if (x < 0.3) spec.add(arrows(LootType.ARROW, 4 + rnd.nextInt(3)));
-                        else if (x < 0.42) spec.add(() -> PouchItem.of(LootType.BANDAGE));
-                        else spec.add(small(mult, LootType.COIN, LootType.RING, LootType.KEY, LootType.SCROLL));
-                    }
-                }
-                case MIDDLE -> {
-                    int n = 3 + rnd.nextInt(2);
-                    for (int i = 0; i < n; i++) {
-                        double x = rnd.nextDouble();
-                        if (x < 0.22) spec.add(arrows(LootType.ARROW, 6));
-                        else if (x < 0.3) spec.add(arrows(rnd.nextBoolean() ? LootType.ARROW_SMOKE : LootType.ARROW_SOUND, 1));
-                        else if (x < 0.38) spec.add(() -> PouchItem.of(LootType.BANDAGE));
-                        else spec.add(small(mult, LootType.RING, LootType.GEM, LootType.CHALICE, LootType.SCROLL, LootType.IDOL));
-                    }
-                }
-                case CENTER -> {
-                    int n = 3 + rnd.nextInt(3);
-                    for (int i = 0; i < n; i++) {
-                        double x = rnd.nextDouble();
-                        if (x < 0.15) spec.add(arrows(LootType.ARROW_HEAVY, 1));
-                        else spec.add(small(mult, LootType.GEM, LootType.IDOL, LootType.CROWN, LootType.CHALICE));
-                    }
-                }
-            }
-            java.util.Collections.shuffle(spec, rnd);
-            for (Location at : List.of(c.block(), c.mirror())) {
-                CacheMenu.Cache cache = new CacheMenu.Cache(at.toBlockLocation());
-                for (var make : spec) cache.items.add(make.get());
-                caches.put(key(at), cache);
-            }
+            if (placed) perCell.put(cell, nb + 1);
+            else if (s.zone() != Floor.Zone.OWN) unused.add(s);
         }
     }
 
-    private java.util.function.Supplier<PouchItem> arrows(LootType t, int n) {
-        return () -> new PouchItem(t, 0, n, null);
+    /** ラウンドの途中で追加の組を出す（中央寄りの空いている場所）。出した場所を返す。 */
+    public Location reinforce() {
+        if (floor == null || unused.isEmpty()) return null;
+        unused.sort((a, b) -> (b.zone() == Floor.Zone.CENTER ? 1 : 0) - (a.zone() == Floor.Zone.CENTER ? 1 : 0));
+        Floor.Spot s = unused.removeFirst();
+        bothBig(floor, s, rnd.nextBoolean() ? BigType.BUST : BigType.CHEST, mult(floor) * 1.1);
+        return s.loc();
     }
 
-    private static long key(Location l) {
-        return ((long) l.getBlockX() & 0x3FFFFFL) << 42 | ((long) l.getBlockZ() & 0x3FFFFFL) << 20 | ((long) l.getBlockY() & 0xFFFFFL);
+    private double mult(Floor f) {
+        return match.settings().mult(f.index);
     }
 
-    // ------------------------------------------------------------------ caches (あさる箱)
-
-    public CacheMenu.Cache cacheAt(org.bukkit.block.Block b) {
-        return caches.get(key(b.getLocation()));
-    }
-
-    /** 開いている箱の中身を少しずつ見せる。離れすぎたら閉じる。 */
-    public void tickCaches() {
-        for (CacheMenu.Cache c : caches.values()) {
-            if (c.viewers.isEmpty()) continue;
-            for (CacheMenu m : new ArrayList<>(c.viewers)) {
-                Player p = m.raider().player();
-                if (p == null || !p.isValid() || !m.raider().inside()
-                        || p.getLocation().distanceSquared(c.block.clone().add(0.5, 0.5, 0.5)) > 36) {
-                    if (p != null) p.closeInventory();
-                    else m.closed();
-                }
-            }
-            if (c.tick()) {
-                Location at = c.block.clone().add(0.5, 0.8, 0.5);
-                at.getWorld().playSound(at, Sound.ITEM_ARMOR_EQUIP_LEATHER, 0.5f, 1.3f + rnd.nextFloat() * 0.3f);
-                for (CacheMenu m : new ArrayList<>(c.viewers)) m.render();
-            } else if (!c.done() && c.progress % 5 == 0) {
-                Location at = c.block.clone().add(0.5, 0.8, 0.5);
-                at.getWorld().playSound(at, Sound.BLOCK_BARREL_OPEN, 0.15f, 1.8f);
-            }
-        }
-    }
-
-    private java.util.function.Supplier<PouchItem> small(double mult, LootType... pool) {
-        LootType t = pool[rnd.nextInt(pool.length)];
-        int v = (int) Math.round((t.minValue + rnd.nextInt(t.maxValue - t.minValue + 1)) * mult);
-        return () -> new PouchItem(t, v, 1, null);
+    private static boolean nearPad(Floor f, Location l) {
+        for (Floor.Exit e : f.exits) if (e.pad().clone().expand(1.5, 2, 1.5).contains(l.toVector())) return true;
+        Location m = Dungeon.mirror(f, l);
+        for (Floor.Exit e : f.exits) if (e.pad().clone().expand(1.5, 2, 1.5).contains(m.toVector())) return true;
+        return false;
     }
 
     private void bothBig(Floor f, Floor.Spot s, BigType t, double mult) {
         int v = (int) Math.round((t.minValue + rnd.nextInt(t.maxValue - t.minValue + 1)) * mult);
         Location a = s.loc().clone();
         a.setYaw(rnd.nextInt(4) * 90);
-        spawnBig(t, v, a);
+        spawnBig(t, v, a, null);
         Location b = Dungeon.mirror(f, a);
         b.setYaw(a.getYaw() + 180);
-        spawnBig(t, v, b);
+        spawnBig(t, v, b, null);
+        f.world.spawnParticle(Particle.END_ROD, a.clone().add(0, 0.8, 0), 20, 0.2, 0.6, 0.2, 0.02);
+        f.world.spawnParticle(Particle.END_ROD, b.clone().add(0, 0.8, 0), 20, 0.2, 0.6, 0.2, 0.02);
     }
 
-    public BigLoot spawnBig(BigType t, int value, Location at) {
-        BigLoot b = new BigLoot(t, value, at);
+    public BigLoot spawnBig(BigType t, int value, Location at, UUID owner) {
+        BigLoot b = new BigLoot(t, value, at, owner);
         b.spawn();
         bigs.add(b);
         return b;
     }
 
-    // ------------------------------------------------------------------ small items on the ground
+    /** 倒れた人の頭を置く。 */
+    public BigLoot spawnHead(Player p) {
+        Location at = p.getLocation();
+        BigLoot b = spawnBig(BigType.HEAD, 0, at, p.getUniqueId());
+        Raider r = match.raider(p);
+        if (r != null) {
+            b.lastSide = r.side;
+            b.ownerSide = r.side;
+        }
+        b.vel.set(p.getVelocity().getX(), 0.15, p.getVelocity().getZ());
+        b.wake();
+        return b;
+    }
 
-    public Item drop(Location at, PouchItem p, Vector vel) {
-        Item it = at.getWorld().dropItem(at, Items.ground(p), e -> {
+    // ------------------------------------------------------------------ shards
+
+    public Item dropShard(Location at, int value, String label, Vector vel) {
+        Item it = at.getWorld().dropItem(at, Items.shard(value, label), e -> {
             e.setUnlimitedLifetime(true);
             e.setCanMobPickup(false);
             e.setPickupDelay(10);
             e.setVelocity(vel);
-            e.customName(Component.text(p.display(), Items.GOLD));
-            e.setCustomNameVisible(p.type.kind == LootType.Kind.VALUABLE && p.value >= 40);
+            e.customName(Component.text(label + "  $" + value, Items.GOLD));
+            e.setCustomNameVisible(true);
             e.setPersistent(false);
         });
         spawned.add(it);
         return it;
     }
 
-    public void dropBag(Location at, List<PouchItem> contents, String owner) {
-        if (contents.isEmpty()) return;
-        UUID id = UUID.randomUUID();
-        bags.put(id, new ArrayList<>(contents));
-        org.bukkit.inventory.ItemStack st = Items.button("ui/bag", Items.plain(owner + "の遺品袋", Items.GOLD), null, "bag");
-        st.editPersistentDataContainer(pdc -> pdc.set(K.BAG, PersistentDataType.STRING, id.toString()));
-        Item it = at.getWorld().dropItem(at, st, e -> {
-            e.setUnlimitedLifetime(true);
-            e.setCanMobPickup(false);
-            e.setPickupDelay(20);
-            e.customName(Component.text(owner + "の遺品袋", Items.GOLD));
-            e.setCustomNameVisible(true);
-            e.setPersistent(false);
-        });
-        spawned.add(it);
+    /** 床の破片を拾おうとした。true なら拾い終えて消してよい。 */
+    public boolean pickup(Raider r, Item item) {
+        int v = Items.shardValue(item.getItemStack());
+        if (v < 0 || r.shards.size() >= Raider.MAX_SHARDS) return false;
+        r.shards.add(v);
+        return true;
     }
 
-    /** 地面の物を拾おうとした。true なら拾い終えて消してよい。 */
-    public boolean pickup(Raider r, Item item) {
-        var st = item.getItemStack();
-        String bag = st.getPersistentDataContainer().get(K.BAG, PersistentDataType.STRING);
-        if (bag != null) {
-            List<PouchItem> left = bags.get(UUID.fromString(bag));
-            if (left == null) return true;
-            left.removeIf(p -> r.pouch.add(p) == 0);
-            if (left.isEmpty()) {
-                bags.remove(UUID.fromString(bag));
-                return true;
-            }
-            return false;
-        }
-        PouchItem p = Items.read(st);
-        if (p == null) return false;
-        int left = r.pouch.add(p);
-        if (left == 0) return true;
-        if (p.type.kind == LootType.Kind.ARROW) {
-            PouchItem rest = new PouchItem(p.type, 0, left, null);
-            item.setItemStack(Items.ground(rest));
-        }
-        return false;
+    /** 浮かんで消える値段の減り（REPO式）。 */
+    public void popup(Location at, String text, net.kyori.adventure.text.format.TextColor color) {
+        TextDisplay t = at.getWorld().spawn(at, TextDisplay.class, d -> {
+            d.text(Component.text(text, color));
+            d.setBillboard(Display.Billboard.CENTER);
+            d.setTeleportDuration(20);
+            d.setShadowed(true);
+            d.setBackgroundColor(org.bukkit.Color.fromARGB(0, 0, 0, 0));
+            d.setPersistent(false);
+        });
+        spawned.add(t);
+        org.bukkit.Bukkit.getScheduler().runTaskLater(org.bukkit.Bukkit.getPluginManager().getPlugin("BowHeist"), () -> {
+            if (t.isValid()) t.teleport(at.clone().add(0, 0.9, 0));
+        }, 1L);
+        org.bukkit.Bukkit.getScheduler().runTaskLater(org.bukkit.Bukkit.getPluginManager().getPlugin("BowHeist"), t::remove, 22L);
     }
 
     // ------------------------------------------------------------------ grabbing (REPO式: 掴んだ点をばねで引っぱる)
@@ -270,6 +215,8 @@ public final class LootManager {
     public void grab(BigLoot b, Player p, org.joml.Vector3d local, double dist, int now) {
         b.grabbers.put(p.getUniqueId(), new BigLoot.Grab(new org.joml.Vector3d(local), Math.max(1.3, Math.min(2.6, dist)), now));
         b.lastToucher = p.getUniqueId();
+        Raider r = match.raider(p);
+        if (r != null) b.lastSide = r.side;
         b.wake();
         p.playSound(p.getLocation(), Sound.BLOCK_BEACON_POWER_SELECT, 0.35f, 1.8f);
     }
@@ -313,6 +260,17 @@ public final class LootManager {
 
     public void tick(int now) {
         for (BigLoot b : new ArrayList<>(bigs)) {
+            b.pinned = now < b.pinnedUntil;
+            if (b.pinned && now % 4 == 0) b.world.spawnParticle(Particle.ENCHANTED_HIT, b.location(), 4, b.half.x, b.half.y, b.half.z, 0);
+            // 綱引き: 敵味方が同時に掴んで3秒たつと、2秒ごとに張力でひびが入る
+            if (sides(b).size() == 2) {
+                if (b.tugSince < 0) b.tugSince = now;
+                if (now - b.tugSince >= 60 && (now - b.tugSince) % 40 == 0) {
+                    b.world.playSound(b.location(), Sound.BLOCK_WOOD_BREAK, 0.8f, 0.6f);
+                    hurt(b, b.hitFraction(), null);
+                    if (!bigs.contains(b)) continue;
+                }
+            } else b.tugSince = -1;
             // 掴んでいる人ごとに、掴んだ点を目線の先へ引っぱる力
             b.force.zero();
             b.torque.zero();
@@ -354,7 +312,7 @@ public final class LootManager {
             if (hurt > 0.3 && now - b.lastDamageTick > 6) {
                 b.lastDamageTick = now;
                 b.world.playSound(b.location(), Sound.BLOCK_DECORATED_POT_HIT, (float) Math.min(1.5, 0.6 + impact), 0.8f);
-                damage(b, hurt > 0.6 ? 2 : 1);
+                if (!b.isHead()) hurt(b, b.hitFraction() * (hurt > 0.6 ? 2 : 1), null);
                 if (!bigs.contains(b)) continue;
             } else if (impact > 0.1) {
                 b.world.playSound(b.location(), Sound.BLOCK_WOOD_HIT, (float) Math.min(1, impact * 3), 0.8f);
@@ -395,21 +353,78 @@ public final class LootManager {
                 }
             }
             if (hitBig != null) {
-                String type = a.getPersistentDataContainer().get(K.ARROW, PersistentDataType.STRING);
-                boolean heavy = LootType.ARROW_HEAVY.id.equals(type);
+                Arrow type = Arrow.byId(a.getPersistentDataContainer().getOrDefault(K.ARROW, PersistentDataType.STRING, "arrow"));
                 org.joml.Vector3d hit = new org.joml.Vector3d(o).fma(best, dir);
                 Location at = new Location(a.getWorld(), hit.x, hit.y, hit.z);
-                a.getWorld().spawnParticle(Particle.BLOCK, at, 12, 0.1, 0.1, 0.1, Material_CLAY_DATA);
+                a.getWorld().spawnParticle(Particle.BLOCK, at, 12, 0.1, 0.1, 0.1, CLAY);
                 a.getWorld().playSound(at, Sound.BLOCK_DECORATED_POT_HIT, 1f, 1.2f);
                 Vector av = a.getVelocity();
-                org.joml.Vector3d j = new org.joml.Vector3d(av.getX(), av.getY(), av.getZ()).mul(heavy ? 0.35 : 0.12);
-                hitBig.impulse(j, hit.sub(hitBig.pos));
-                if (a.getShooter() instanceof Player sp) hitBig.lastToucher = sp.getUniqueId();
-                damage(hitBig, heavy ? 3 : 1);
+                org.joml.Vector3d j = new org.joml.Vector3d(av.getX(), av.getY(), av.getZ()).mul(ARROW_PUSH);
+                Player shooter = a.getShooter() instanceof Player sp ? sp : null;
+                switch (type) {
+                    case IMPACT -> j.mul(5);
+                    case PULL -> {
+                        if (shooter != null) {
+                            Location sl = shooter.getLocation();
+                            j.set(sl.getX() - hitBig.pos.x, 0, sl.getZ() - hitBig.pos.z);
+                            if (j.lengthSquared() > 1e-6) j.normalize();
+                            j.y = 0.35;
+                            j.mul(av.length() * ARROW_PUSH * 5);
+                        }
+                    }
+                    case PIN -> {
+                        hitBig.pinnedUntil = match.tick() + 80;
+                        a.getWorld().playSound(at, Sound.BLOCK_CHAIN_PLACE, 1f, 0.8f);
+                        j.zero();
+                    }
+                    default -> {}
+                }
+                if (j.lengthSquared() > 0 && !hitBig.pinned) hitBig.impulse(j, hit.sub(hitBig.pos));
+                if (shooter != null) hitBig.lastToucher = shooter.getUniqueId();
+                double frac = switch (type) {
+                    case NORMAL, CUT -> 1;
+                    case IMPACT, PULL -> 0.5;
+                    default -> 0;
+                };
+                if (hitBig.isHead()) {
+                    Raider sr = match.raider(shooter);
+                    boolean enemy = sr == null || sr.side != hitBig.lastSideOfOwner();
+                    if (frac > 0 && enemy && ++hitBig.headHits >= BigType.HEAD.hp) {
+                        Location hl = hitBig.location();
+                        hl.getWorld().playSound(hl, Sound.ENTITY_PLAYER_HURT_SWEET_BERRY_BUSH, 1f, 0.6f);
+                        hl.getWorld().spawnParticle(Particle.SMOKE, hl, 20, 0.2, 0.2, 0.2, 0.02);
+                        UUID owner = hitBig.owner;
+                        remove(hitBig);
+                        match.headDestroyed(owner);
+                    } else hitBig.refresh();
+                } else if (frac > 0) hurt(hitBig, hitBig.hitFraction() * frac, at);
                 a.remove();
                 it.remove();
             }
         }
+    }
+
+    /** 普通の矢が戦利品を押す強さ（矢の速さに掛ける）。 */
+    private static final double ARROW_PUSH = 0.2;
+
+    /** 今掴んでいるチーム。 */
+    public java.util.Set<Side> sides(BigLoot b) {
+        java.util.Set<Side> out = java.util.EnumSet.noneOf(Side.class);
+        for (UUID u : b.grabbers.keySet()) {
+            Raider r = match.raider(org.bukkit.Bukkit.getPlayer(u));
+            if (r != null) out.add(r.side);
+        }
+        return out;
+    }
+
+    /** そのチームで掴んでいる人数。 */
+    public int grabbersOf(BigLoot b, Side side) {
+        int n = 0;
+        for (UUID u : b.grabbers.keySet()) {
+            Raider r = match.raider(org.bukkit.Bukkit.getPlayer(u));
+            if (r != null && r.side == side) n++;
+        }
+        return n;
     }
 
     private void beam(Player p, org.joml.Vector3d to, int now) {
@@ -456,7 +471,7 @@ public final class LootManager {
                 Player src = b.lastToucher == null ? null : org.bukkit.Bukkit.getPlayer(b.lastToucher);
                 match.hitByObject(p, src, dmg, new Vector(-n.x, 0.25, -n.z).multiply(0.4 + speed));
                 b.impulse(new org.joml.Vector3d(n).mul(approach * b.mass * 0.7), new org.joml.Vector3d());
-                damage(b, 1);
+                hurt(b, b.hitFraction(), null);
                 return;
             }
             // 人が押す
@@ -491,26 +506,33 @@ public final class LootManager {
         b.wake();
     }
 
-    private static final org.bukkit.block.data.BlockData Material_CLAY_DATA = org.bukkit.Material.TERRACOTTA.createBlockData();
+    private static final org.bukkit.block.data.BlockData CLAY = org.bukkit.Material.TERRACOTTA.createBlockData();
 
-    public void damage(BigLoot b, int n) {
-        b.hp -= n;
-        if (b.hp <= 0) {
+    /** 値段を削る（基本価値に対する割合）。下限まで削れたら壊れて破片になる。 */
+    public void hurt(BigLoot b, double fraction, Location at) {
+        if (b.isHead() || b.baseValue <= 0) return;
+        int before = b.value();
+        b.cur -= b.baseValue * fraction;
+        int lost = before - (int) Math.round(Math.max(b.cur, b.baseValue * BigLoot.FLOOR));
+        if (lost > 0) popup((at == null ? b.location().add(0, b.radius() + 0.2, 0) : at), "-$" + lost, NamedTextColor.RED);
+        if (b.cur <= b.baseValue * BigLoot.FLOOR + 0.5) {
             shatter(b);
             return;
         }
         b.refresh();
     }
 
+    /** 壊れた: 破片は合計で基本価値の25%（壊れる直前の40%より必ず少ない）。 */
     private void shatter(BigLoot b) {
         Location at = b.location().add(0, 0.4, 0);
         b.world.playSound(at, Sound.BLOCK_DECORATED_POT_SHATTER, 1.2f, 0.9f);
-        b.world.spawnParticle(Particle.BLOCK, at, 40, 0.3, 0.3, 0.3, Material_CLAY_DATA);
+        b.world.spawnParticle(Particle.BLOCK, at, 40, 0.3, 0.3, 0.3, CLAY);
         int n = 3 + rnd.nextInt(3);
-        int each = Math.max(1, (int) Math.round(b.baseValue * 0.15));
+        int total = (int) Math.round(b.baseValue * 0.25);
         for (int i = 0; i < n; i++) {
+            int each = total / n + (i < total % n ? 1 : 0);
             Vector v = new Vector(rnd.nextDouble() - 0.5, 0.35, rnd.nextDouble() - 0.5).multiply(0.4);
-            drop(at, new PouchItem(LootType.SHARD, each, 1, b.type.name + "の欠片"), v);
+            dropShard(at, Math.max(1, each), b.type.name + "の欠片", v);
         }
         remove(b);
     }
@@ -520,8 +542,8 @@ public final class LootManager {
         bigs.clear();
         for (Entity e : spawned) if (e.isValid()) e.remove();
         spawned.clear();
-        bags.clear();
         arrows.clear();
-        caches.clear();
+        unused.clear();
+        floor = null;
     }
 }

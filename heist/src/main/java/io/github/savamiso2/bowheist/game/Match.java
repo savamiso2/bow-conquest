@@ -8,10 +8,6 @@ import io.github.savamiso2.bowheist.hud.PostFx;
 import io.github.savamiso2.bowheist.loot.BigLoot;
 import io.github.savamiso2.bowheist.loot.Items;
 import io.github.savamiso2.bowheist.loot.LootManager;
-import io.github.savamiso2.bowheist.loot.LootType;
-import io.github.savamiso2.bowheist.pouch.PouchItem;
-import io.github.savamiso2.bowheist.pouch.PouchMenu;
-import io.github.savamiso2.bowheist.pouch.ShopMenu;
 import io.github.savamiso2.bowheist.world.Dungeon;
 import io.github.savamiso2.bowheist.world.Floor;
 import io.github.savamiso2.bowheist.world.VoidGenerator;
@@ -20,7 +16,6 @@ import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
@@ -35,7 +30,6 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.attribute.AttributeModifier;
 import org.bukkit.entity.AbstractArrow;
-import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.EquipmentSlotGroup;
 import org.bukkit.inventory.ItemStack;
@@ -54,33 +48,42 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
 
 /**
- * 試合の進行。準備 → 1階 → ショップ → 2階 → ショップ → 3階 → 結果。
- * 勝敗は持ち帰った価値（金庫）の合計だけで決まる。ショップで使うと金庫が減る。
+ * 試合の進行。装備選択 → ラウンド（×3）→ 結果。
+ * 戦利品を物理で運び、自分のチームの搬入口に置くと得点。搬入口はチームごとに1つで、時間で自陣の別の場所へ移る。
+ * 倒れると頭になり、味方が頭を搬入口へ運ぶか、搬入口が移ったときに復活する。
+ * ボイスは Simple Voice Chat の近接ボイスだけを前提にしている（倒れている間は頭の位置から話せる）。
  */
 public final class Match {
-    public enum Phase { IDLE, PREP, FLOOR, SHOP, RESULT }
+    public enum Phase { IDLE, LOADOUT, ROUND, RESULT }
 
-    public static final int SLOT_BOW = 0, SLOT_POUCH = 8, SLOT_ARROWS = 9;
+    public static final int ROUNDS = 3;
+    public static final int SLOT_BOW = 0, SLOT_BANDAGE = 7, SLOT_ARROWS = 9;
     private static final NamespacedKey CARRY_SPEED = new NamespacedKey(K.NS, "carry_speed");
     private static final NamespacedKey CARRY_JUMP = new NamespacedKey(K.NS, "carry_jump");
+    private static final int MAX_PER_TEAM = 3;
+    public static final int RELOAD_TICKS = 50;
 
     private final BowHeistPlugin plugin;
     private final Map<UUID, Raider> raiders = new LinkedHashMap<>();
     /** /heist leave した人（自動振り分けに入れない。観戦・進行役用）。 */
     private final Set<UUID> optedOut = new HashSet<>();
     private final Map<Side, Integer> vault = new EnumMap<>(Side.class);
-    private final Map<Side, Boolean> wiped = new EnumMap<>(Side.class);
+    private final Map<Side, Integer> active = new EnumMap<>(Side.class);
+    private final Map<Side, Integer> next = new EnumMap<>(Side.class);
     private final LootManager loot = new LootManager(this);
     private final PostFx fx = new PostFx();
-    private final BossBar bar = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.YELLOW, BossBar.Overlay.PROGRESS);
+    private final BossBar bar = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.WHITE, BossBar.Overlay.PROGRESS);
     private final List<double[]> smokes = new ArrayList<>(); // x,y,z,untilTick
+    private final Random rnd = new Random();
     private Phase phase = Phase.IDLE;
-    private int tick, phaseStart, phaseEnd, floorIndex;
-    private boolean exitsOpen;
+    private int tick, phaseStart, phaseEnd, round;
+    private int moveAt;
+    private int reinforced;
     private Floor[] floors;
     private World world;
 
@@ -97,6 +100,7 @@ public final class Match {
     public boolean running() { return phase != Phase.IDLE; }
     public int vault(Side s) { return vault.getOrDefault(s, 0); }
     public Collection<Raider> raiders() { return raiders.values(); }
+    public Settings settings() { return plugin.settings(); }
 
     public Raider raider(Player p) {
         return p == null ? null : raiders.get(p.getUniqueId());
@@ -104,6 +108,10 @@ public final class Match {
 
     private Settings s() {
         return plugin.settings();
+    }
+
+    private Floor floor() {
+        return floors[round];
     }
 
     // ------------------------------------------------------------------ teams
@@ -125,6 +133,7 @@ public final class Match {
         Raider r = raiders.remove(p.getUniqueId());
         if (r != null) {
             if (r.carrying != null) loot.release(r.carrying, p.getUniqueId());
+            if (r.head != null) loot.remove(r.head);
             for (Side s : Side.values()) team(s).removeEntry(p.getName());
             reset(p);
         }
@@ -176,102 +185,94 @@ public final class Match {
         world.setGameRule(GameRules.LOCATOR_BAR, false);
         world.setTime(18000);
         Dungeon d = new Dungeon(world, System.nanoTime());
-        floors = new Floor[3];
-        for (int i = 0; i < 3; i++) floors[i] = d.build(i);
-        for (Side s : Side.values()) {
-            vault.put(s, s().startingVault);
-            wiped.put(s, false);
-        }
+        floors = new Floor[ROUNDS];
+        for (int i = 0; i < ROUNDS; i++) floors[i] = d.build(i);
+        for (Side s : Side.values()) vault.put(s, 0);
         for (Raider r : raiders.values()) {
-            r.pouch.rows = 4;
-            r.pouchExpanded = false;
-            r.pouch.starter();
             r.banked = 0;
             r.kills = 0;
             r.deaths = 0;
             r.carrying = null;
-            r.arrow = LootType.ARROW;
+            r.head = null;
+            r.shards.clear();
         }
         for (Player p : Bukkit.getOnlinePlayers()) p.showBossBar(bar);
-        floorIndex = 0;
-        prepare(0, s().prepSeconds, Phase.PREP);
-        broadcast(Component.text("持ち帰り戦を始めます。3階ぶんの宝を持ち帰り、金庫の合計で勝負です。", Items.GOLD));
+        loadout(0);
+        broadcast(Component.text("持ち帰り戦を始めます。戦利品を自分のチームの搬入口へ運び、3ラウンドの合計で勝負です。", Items.GOLD));
         return null;
     }
 
-    private void prepare(int idx, int seconds, Phase ph) {
-        phase = ph;
-        floorIndex = idx;
+    private void loadout(int idx) {
+        phase = Phase.LOADOUT;
+        round = idx;
         phaseStart = tick;
-        phaseEnd = tick + seconds * 20;
-        Floor f = floors[idx];
+        phaseEnd = tick + s().loadoutSeconds * 20;
+        Floor f = floor();
         Dungeon.gates(f, true);
-        for (Floor.Exit e : f.exits) Dungeon.paintExit(e, false);
+        for (Floor.Exit e : f.exits) Dungeon.paintExit(e, Dungeon.PadState.CLOSED);
+        active.clear();
+        next.clear();
         for (Raider r : raiders.values()) {
             Player p = r.player();
             r.state = Raider.State.WAITING;
-            r.extractTicks = 0;
-            r.respawnAt = -1;
+            r.head = null;
+            r.shards.clear();
             if (p == null) continue;
             p.teleport(f.spawn.get(r.side));
             p.setGameMode(GameMode.ADVENTURE);
             heal(p);
+            r.refill(true);
             kit(p, r);
             fx.clear(p);
-            ShopMenu.open(p, r, () -> vault(r.side));
+            LoadoutMenu.open(p, r);
         }
-        broadcast(Component.text("第" + (idx + 1) + "階の準備。ショップで買い物ができます（F でショップ、ポーチはアイテムから）", NamedTextColor.YELLOW));
+        broadcast(Component.text("ラウンド" + (idx + 1) + "の準備。特殊矢を2つ選んでください（F で選び直し）", NamedTextColor.YELLOW));
     }
 
-    private void beginFloor() {
-        Floor f = floors[floorIndex];
-        phase = Phase.FLOOR;
+    private void beginRound() {
+        Floor f = floor();
+        phase = Phase.ROUND;
         phaseStart = tick;
-        phaseEnd = tick + s().floorSeconds[floorIndex] * 20;
-        exitsOpen = false;
+        phaseEnd = tick + s().roundSeconds * 20;
+        reinforced = 0;
         Dungeon.gates(f, false);
         loot.populate(f);
+        // 最初の搬入口を予告しておく
+        for (Side s : Side.values()) {
+            int n = pick(f, s, -1);
+            next.put(s, n);
+            Dungeon.paintExit(f.exits.get(n), Dungeon.PadState.NEXT);
+        }
+        moveAt = tick + s().firstPadSeconds * 20;
         for (Raider r : raiders.values()) {
             Player p = r.player();
             if (p == null) continue;
             p.closeInventory();
-            r.state = Raider.State.INSIDE;
-            p.showTitle(Title.title(Component.text("第" + (floorIndex + 1) + "階", Items.GOLD),
-                    Component.text(floorIndex < 2 ? "自陣の角の出口から持ち帰れ" : "出口は中央に1つだけ。復帰なし", NamedTextColor.WHITE),
+            r.state = Raider.State.ALIVE;
+            r.refill(true);
+            kit(p, r);
+            p.showTitle(Title.title(Component.text("ラウンド " + (round + 1), Items.GOLD),
+                    Component.text("白い床が次の搬入口。" + s().firstPadSeconds + "秒後に開く", NamedTextColor.WHITE),
                     Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(2), Duration.ofMillis(500))));
             p.playSound(p.getLocation(), Sound.BLOCK_IRON_DOOR_OPEN, 1f, 0.7f);
         }
     }
 
-    private void endFloor() {
-        Floor f = floors[floorIndex];
-        // 残っていた人は持ち物を失う
+    private void endRound() {
+        Floor f = floor();
         for (Raider r : raiders.values()) {
             Player p = r.player();
-            if (r.inside()) {
-                if (r.carrying != null) dropCarry(p, r);
-                r.pouch.items.removeIf(i -> i.type.kind == LootType.Kind.VALUABLE);
-                if (p != null) p.sendMessage(Component.text("時間切れ。持っていた宝を失いました", NamedTextColor.RED));
-                r.state = Raider.State.DEAD;
-            }
-            if (r.state == Raider.State.DEAD) r.pouch.starter();
-        }
-        if (floorIndex == 2) {
-            for (Side s : Side.values()) {
-                boolean any = raiders.values().stream().anyMatch(r -> r.side == s);
-                boolean someoneOut = raiders.values().stream().anyMatch(r -> r.side == s && r.state == Raider.State.EXTRACTED);
-                if (any && !someoneOut && !wiped.get(s)) {
-                    wiped.put(s, true);
-                    int lost = (int) Math.round(vault(s) * s().wipePenalty);
-                    vault.put(s, vault(s) - lost);
-                    broadcast(Component.text(s.label + "チームは最終階で全滅。金庫 -" + lost, s.color));
-                }
-            }
+            if (r.carrying != null) dropCarry(p, r);
+            if (!r.shards.isEmpty() && p != null) p.sendMessage(Component.text("運びきれなかった欠片は失われた", NamedTextColor.GRAY));
+            r.shards.clear();
+            r.head = null;
+            r.state = Raider.State.WAITING;
         }
         loot.clear();
         smokes.clear();
-        for (Floor.Exit e : f.exits) Dungeon.paintExit(e, false);
-        if (floorIndex < 2) prepare(floorIndex + 1, s().shopSeconds, Phase.SHOP);
+        for (Floor.Exit e : f.exits) Dungeon.paintExit(e, Dungeon.PadState.CLOSED);
+        broadcast(Component.text("ラウンド" + (round + 1) + "終了  赤 " + Glyph.money(vault(Side.RED)) + " / 青 " + Glyph.money(vault(Side.BLUE)), Items.GOLD));
+        if (round < ROUNDS - 1) loadout(round + 1);
         else result();
     }
 
@@ -297,7 +298,7 @@ public final class Match {
         broadcast(sub);
         raiders.values().stream().sorted((a, b) -> b.banked - a.banked).limit(5).forEach(r -> {
             Player p = r.player();
-            broadcast(Component.text("  " + (p == null ? "?" : p.getName()) + "  持ち帰り " + Glyph.money(r.banked)
+            broadcast(Component.text("  " + (p == null ? "?" : p.getName()) + "  運び込み " + Glyph.money(r.banked)
                     + "  K" + r.kills + " / D" + r.deaths, r.side.color));
         });
     }
@@ -311,6 +312,9 @@ public final class Match {
         for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(bar);
         for (Raider r : raiders.values()) {
             Player p = r.player();
+            r.state = Raider.State.WAITING;
+            r.head = null;
+            r.carrying = null;
             if (p == null) continue;
             reset(p);
             p.teleport(main.getSpawnLocation());
@@ -320,9 +324,7 @@ public final class Match {
 
     /** 次の段階へ飛ばす（テスト用）。 */
     public void skip() {
-        if (phase == Phase.PREP || phase == Phase.SHOP) phaseEnd = tick;
-        else if (phase == Phase.FLOOR) phaseEnd = tick;
-        else if (phase == Phase.RESULT) phaseEnd = tick;
+        if (phase != Phase.IDLE) phaseEnd = tick;
     }
 
     // ------------------------------------------------------------------ tick
@@ -331,10 +333,10 @@ public final class Match {
         tick++;
         if (phase == Phase.IDLE) return;
         switch (phase) {
-            case PREP, SHOP -> {
-                if (tick >= phaseEnd) beginFloor();
+            case LOADOUT -> {
+                if (tick >= phaseEnd) beginRound();
             }
-            case FLOOR -> floorTick();
+            case ROUND -> roundTick();
             case RESULT -> {
                 if (tick >= phaseEnd) stop(false);
             }
@@ -348,8 +350,8 @@ public final class Match {
             p.setFoodLevel(20);
             p.setSaturation(5);
             Set<Key> want = new HashSet<>();
-            if (r.state == Raider.State.DEAD) want.add(PostFx.DOWNED);
-            if (r.inside()) {
+            if (r.state == Raider.State.DOWN) want.add(PostFx.DOWNED);
+            if (r.alive()) {
                 if (r.carrying != null) want.add(PostFx.CARRY);
                 if (p.getHealth() <= 6) want.add(PostFx.LOW_HEALTH);
             }
@@ -357,42 +359,65 @@ public final class Match {
         }
     }
 
-    private void floorTick() {
-        Floor f = floors[floorIndex];
+    private void roundTick() {
+        Floor f = floor();
         int elapsed = tick - phaseStart;
-        if (!exitsOpen && elapsed >= s().exitOpenSeconds[floorIndex] * 20) {
-            exitsOpen = true;
-            for (Floor.Exit e : f.exits) Dungeon.paintExit(e, true);
-            broadcast(Component.text("出口が開いた！", Items.GOLD));
+
+        // 搬入口の予告と移動（両チーム同時）
+        if (next.isEmpty() && tick >= moveAt - s().padWarning * 20) {
+            for (Side s : Side.values()) {
+                int n = pick(f, s, active.getOrDefault(s, -1));
+                next.put(s, n);
+                Dungeon.paintExit(f.exits.get(n), Dungeon.PadState.NEXT);
+            }
             for (Raider r : raiders.values()) {
                 Player p = r.player();
-                if (p != null) p.playSound(p.getLocation(), Sound.BLOCK_BELL_USE, 1f, 1f);
+                if (p != null) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.8f, 0.7f);
+            }
+            broadcast(Component.text(s().padWarning + "秒後に搬入口が移る（白い床が次の場所）", NamedTextColor.YELLOW));
+        }
+        if (tick >= moveAt) movePads(f);
+
+        // 追加の戦利品
+        if (reinforced < s().reinforceAt.length && elapsed >= s().reinforceAt[reinforced] * 20) {
+            reinforced++;
+            if (loot.reinforce() != null) {
+                broadcast(Component.text("新しい戦利品が中央寄りに現れた", Items.GOLD));
+                for (Raider r : raiders.values()) {
+                    Player p = r.player();
+                    if (p != null) p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 0.8f);
+                }
             }
         }
-        if (exitsOpen && tick % 10 == 0) {
-            for (Floor.Exit e : f.exits) {
-                Particle.DustOptions dust = new Particle.DustOptions(
-                        e.side() == null ? org.bukkit.Color.fromRGB(0xF2C14E) : e.side() == Side.RED ? org.bukkit.Color.fromRGB(0xE2595E) : org.bukkit.Color.fromRGB(0x4F9BE8), 1.4f);
-                f.world.spawnParticle(Particle.DUST, e.center().clone().add(0, 0.6, 0), 12, 1.0, 0.5, 1.0, dust);
+
+        if (tick % 10 == 0) {
+            for (Side s : Side.values()) {
+                Integer a = active.get(s);
+                if (a == null) continue;
+                Floor.Exit e = f.exits.get(a);
+                f.world.spawnParticle(Particle.DUST, e.center().clone().add(0, 0.6, 0), 10, 0.9, 0.5, 0.9,
+                        new Particle.DustOptions(s == Side.RED ? org.bukkit.Color.fromRGB(0xE2595E) : org.bukkit.Color.fromRGB(0x4F9BE8), 1.4f));
             }
         }
 
         for (Raider r : raiders.values()) {
             Player p = r.player();
             if (p == null) continue;
-            if (r.inside()) {
-                // 出口の上に立ち続けたら持ち帰り
-                boolean onPad = false;
-                if (exitsOpen) {
-                    for (Floor.Exit e : f.exits) {
-                        if (e.usableBy(r.side) && e.pad().contains(p.getLocation().toVector())) onPad = true;
-                    }
-                }
-                r.extractTicks = onPad ? r.extractTicks + 1 : 0;
-                if (r.extractTicks >= s().extractSeconds * 20) extract(p, r);
+            if (r.alive()) {
                 if (tick % 10 == 0) syncArrows(p, r);
-            } else if (r.state == Raider.State.DEAD && r.respawnAt > 0 && tick >= r.respawnAt) {
-                respawn(p, r);
+                if (r.reloadUntil > 0 && tick >= r.reloadUntil) {
+                    r.reloadUntil = -1;
+                    r.normal = Raider.MAG;
+                    syncArrows(p, r);
+                    p.playSound(p.getLocation(), Sound.ITEM_CROSSBOW_LOADING_END, 0.7f, 1.2f);
+                }
+                // 欠片は自分の搬入口に入れば預けられる
+                if (!r.shards.isEmpty()) {
+                    Floor.Exit e = pad(r.side);
+                    if (e != null && e.pad().contains(p.getLocation().toVector())) depositShards(p, r);
+                }
+            } else if (r.state == Raider.State.DOWN) {
+                followHead(p, r);
             }
         }
 
@@ -408,60 +433,134 @@ public final class Match {
             if (tick % 3 == 0) f.world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, c, 6, 1.6, 0.8, 1.6, 0.005);
             for (Raider r : raiders.values()) {
                 Player p = r.player();
-                if (p != null && r.inside() && p.getLocation().distanceSquared(c) < 3.5 * 3.5) fx.pulse(p, PostFx.SMOKE, tick + 8);
+                if (p != null && r.alive() && p.getLocation().distanceSquared(c) < 3.5 * 3.5) fx.pulse(p, PostFx.SMOKE, tick + 8);
             }
-            for (var e : f.world.getNearbyEntitiesByType(Mob.class, c, 4)) e.setTarget(null);
         }
 
         loot.tick(tick);
-        loot.tickCaches();
         padDeposits(f);
 
-        boolean anyoneLeft = raiders.values().stream().anyMatch(r -> r.inside() || (r.state == Raider.State.DEAD && r.respawnAt > 0));
-        if (tick >= phaseEnd || !anyoneLeft) endFloor();
+        if (tick >= phaseEnd) endRound();
     }
 
-    // ------------------------------------------------------------------ players
+    /** そのチームの候補から、今の場所以外を選ぶ。 */
+    private int pick(Floor f, Side s, int except) {
+        List<Integer> c = new ArrayList<>();
+        for (int i = 0; i < f.exits.size(); i++) if (f.exits.get(i).side() == s && i != except) c.add(i);
+        return c.get(rnd.nextInt(c.size()));
+    }
 
-    private void extract(Player p, Raider r) {
-        int value = 0;
-        int n = 0;
-        for (PouchItem i : r.pouch.takeValuables()) {
-            value += i.value;
-            n++;
+    /** そのチームの今開いている搬入口。 */
+    private Floor.Exit pad(Side s) {
+        Integer a = active.get(s);
+        return a == null ? null : floor().exits.get(a);
+    }
+
+    private void movePads(Floor f) {
+        boolean first = active.isEmpty();
+        for (Side s : Side.values()) {
+            Integer old = active.get(s);
+            if (old != null) Dungeon.paintExit(f.exits.get(old), Dungeon.PadState.CLOSED);
+            Integer n = next.get(s);
+            if (n == null) n = pick(f, s, old == null ? -1 : old);
+            active.put(s, n);
+            Dungeon.paintExit(f.exits.get(n), Dungeon.PadState.OPEN);
         }
-        if (r.carrying != null) {
-            BigLoot b = r.carrying;
-            value += b.value();
-            n++;
+        next.clear();
+        moveAt = tick + s().padSeconds * 20;
+        for (Raider r : raiders.values()) {
+            Player p = r.player();
+            if (p != null) p.playSound(p.getLocation(), Sound.BLOCK_BELL_USE, 1f, first ? 1f : 1.3f);
+        }
+        broadcast(Component.text(first ? "搬入口が開いた！" : "搬入口が移った。倒れていた人は出発地点で復活", Items.GOLD));
+        // 一斉復活
+        for (Raider r : raiders.values()) {
+            if (r.state != Raider.State.DOWN) continue;
+            Player p = r.player();
+            if (p != null) revive(p, r, f.spawn.get(r.side));
+        }
+    }
+
+    // ------------------------------------------------------------------ delivery
+
+    /** 搬入口の上で止まっている戦利品は、そのチームの得点になる。敵が掴んでいる間・固定矢で止まっている間は進まない。 */
+    private void padDeposits(Floor f) {
+        for (BigLoot b : new ArrayList<>(loot.bigs)) {
+            Side owner = null;
+            Floor.Exit in = null;
+            Vector c = new Vector(b.pos.x, b.pos.y, b.pos.z);
+            for (Side s : Side.values()) {
+                Floor.Exit e = pad(s);
+                if (e != null && e.pad().clone().expand(0, 0.5, 0).contains(c)) {
+                    owner = s;
+                    in = e;
+                }
+            }
+            Set<Side> grabbing = loot.sides(b);
+            boolean ok = in != null && b.lastSide == owner && !b.pinned()
+                    && !grabbing.contains(owner.other()) && b.vel.lengthSquared() < 0.01;
+            if (!ok) {
+                b.padTicks = 0;
+                continue;
+            }
+            int need = b.isHead() ? 20 : s().restSeconds * 20;
+            if (++b.padTicks < need) {
+                if (b.padTicks % 10 == 0) f.world.spawnParticle(Particle.WAX_ON, b.location(), 6, 0.3, 0.3, 0.3);
+                continue;
+            }
+            if (b.isHead()) {
+                Raider r = raiders.get(b.owner);
+                Player p = r == null ? null : r.player();
+                loot.remove(b);
+                if (r != null && p != null && r.state == Raider.State.DOWN) {
+                    r.head = null;
+                    revive(p, r, in.center().clone());
+                    broadcast(Component.text(p.getName() + " が仲間に運ばれて復活した", owner.color));
+                }
+                continue;
+            }
+            int v = b.value();
+            credit(owner, v, b.lastToucher);
             loot.remove(b);
+            f.world.playSound(in.center(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.5f);
+            broadcast(Component.text(b.type.name + "（" + Glyph.money(v) + "）が" + owner.label + "の搬入口へ", owner.color));
         }
-        vault.put(r.side, vault(r.side) + value);
-        r.banked += value;
-        r.state = Raider.State.EXTRACTED;
-        r.extractTicks = 0;
-        p.closeInventory();
-        p.setGameMode(GameMode.SPECTATOR);
-        fx.pulse(p, PostFx.EXTRACT, tick + 25);
-        p.showTitle(Title.title(Component.text("持ち帰り  +" + Glyph.money(value), Items.GOLD),
-                Component.text(n + "個を金庫へ。階の終わりまで観戦", NamedTextColor.WHITE),
-                Title.Times.times(Duration.ofMillis(100), Duration.ofSeconds(2), Duration.ofMillis(600))));
-        p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.3f);
-        broadcast(Component.text(p.getName() + " が " + Glyph.money(value) + " を持ち帰った", r.side.color));
     }
 
-    /** 倒れた。持ち物はその場に遺品袋として残る。 */
+    private void credit(Side side, int v, UUID who) {
+        vault.put(side, vault(side) + v);
+        Raider r = who == null ? null : raiders.get(who);
+        if (r != null && r.side == side) r.banked += v;
+    }
+
+    private void depositShards(Player p, Raider r) {
+        int v = r.shardValue();
+        int n = r.shards.size();
+        r.shards.clear();
+        vault.put(r.side, vault(r.side) + v);
+        r.banked += v;
+        p.playSound(p.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1.2f);
+        broadcast(Component.text(p.getName() + " が欠片" + n + "個（" + Glyph.money(v) + "）を運び込んだ", r.side.color));
+    }
+
+    // ------------------------------------------------------------------ down / revive
+
+    /** 倒れた: 欠片を落とし、頭になる。時間では戻れない。 */
     public void die(Player p, Raider r, Player killer) {
         Location at = p.getLocation();
         if (r.carrying != null) dropCarry(p, r);
-        loot.dropBag(at.clone().add(0, 0.3, 0), new ArrayList<>(r.pouch.items), p.getName());
-        r.pouch.items.clear();
-        r.selected = null;
+        for (int v : r.shards) {
+            Vector vel = new Vector(rnd.nextDouble() - 0.5, 0.3, rnd.nextDouble() - 0.5).multiply(0.35);
+            loot.dropShard(at.clone().add(0, 0.5, 0), v, "欠片", vel);
+        }
+        r.shards.clear();
         r.deaths++;
-        r.state = Raider.State.DEAD;
-        r.respawnAt = floorIndex < 2 ? tick + s().respawnSeconds * 20 : -1;
+        r.state = Raider.State.DOWN;
+        r.downTick = tick;
+        r.head = loot.spawnHead(p);
         p.closeInventory();
         p.getInventory().clear();
+        carrySlow(p, null);
         p.setGameMode(GameMode.SPECTATOR);
         heal(p);
         p.playSound(at, Sound.ENTITY_PLAYER_DEATH, 1f, 0.8f);
@@ -473,19 +572,59 @@ public final class Match {
                 : Component.text(p.getName() + " が倒れた", r.side.named);
         broadcast(msg);
         p.showTitle(Title.title(Component.text("倒れた", NamedTextColor.RED),
-                Component.text(r.respawnAt > 0 ? s().respawnSeconds + "秒後に自陣から復帰" : "この階では復帰なし", NamedTextColor.WHITE)));
+                Component.text("頭を味方に搬入口へ運んでもらうか、搬入口が移ると復活", NamedTextColor.WHITE)));
     }
 
-    private void respawn(Player p, Raider r) {
-        Floor f = floors[floorIndex];
-        r.state = Raider.State.INSIDE;
-        r.respawnAt = -1;
-        r.pouch.starter();
-        p.teleport(f.spawn.get(r.side));
+    /** 倒れている間は頭の位置から見る（Simple Voice Chat の声もそこから出る）。頭が壊れたら味方を観戦。 */
+    private void followHead(Player p, Raider r) {
+        if (r.head != null && loot.bigs.contains(r.head)) {
+            if (p.getSpectatorTarget() != null) p.setSpectatorTarget(null);
+            Location h = r.head.location().add(0, 0.35, 0);
+            if (p.getWorld() != h.getWorld() || p.getLocation().distanceSquared(h) > 0.25) {
+                h.setYaw(p.getLocation().getYaw());
+                h.setPitch(p.getLocation().getPitch());
+                p.teleport(h);
+            }
+            return;
+        }
+        r.head = null;
+        if (p.getSpectatorTarget() instanceof Player t && raider(t) != null && raider(t).alive()) return;
+        for (Raider o : raiders.values()) {
+            Player op = o.player();
+            if (o.side == r.side && o.alive() && op != null) {
+                p.setSpectatorTarget(op);
+                return;
+            }
+        }
+    }
+
+    /** 頭が矢で壊された。 */
+    public void headDestroyed(UUID owner) {
+        Raider r = raiders.get(owner);
+        if (r == null) return;
+        r.head = null;
+        Player p = r.player();
+        if (p != null) {
+            p.showTitle(Title.title(Component.empty(), Component.text("頭が壊された。搬入口が移るまで待機", NamedTextColor.RED)));
+            broadcast(Component.text(p.getName() + " の頭が壊された", r.side.color));
+        }
+    }
+
+    private void revive(Player p, Raider r, Location at) {
+        if (r.head != null) {
+            loot.remove(r.head);
+            r.head = null;
+        }
+        r.state = Raider.State.ALIVE;
+        p.setSpectatorTarget(null);
+        at.setYaw(p.getLocation().getYaw());
+        p.teleport(at);
         p.setGameMode(GameMode.ADVENTURE);
         heal(p);
+        r.refill(false);
         kit(p, r);
         fx.clear(p);
+        fx.pulse(p, PostFx.EXTRACT, tick + 20);
         p.playSound(p.getLocation(), Sound.BLOCK_BEACON_ACTIVATE, 0.6f, 1.4f);
     }
 
@@ -494,22 +633,29 @@ public final class Match {
         Raider r = raider(p);
         if (r == null || !running()) return;
         p.showBossBar(bar);
-        Floor f = floors[floorIndex];
-        p.teleport(f.spawn.get(r.side));
-        if (phase == Phase.FLOOR) {
-            r.state = Raider.State.DEAD;
-            r.respawnAt = floorIndex < 2 ? tick + 100 : -1;
+        Floor f = floor();
+        if (phase == Phase.ROUND) {
+            if (r.state != Raider.State.DOWN) {
+                r.state = Raider.State.DOWN;
+                r.head = null;
+            }
+            p.getInventory().clear();
             p.setGameMode(GameMode.SPECTATOR);
+            p.teleport(f.spawn.get(r.side));
         } else {
-            p.setGameMode(GameMode.ADVENTURE);
-            kit(p, r);
+            p.teleport(f.spawn.get(r.side));
+            p.setGameMode(phase == Phase.RESULT ? GameMode.SPECTATOR : GameMode.ADVENTURE);
+            if (phase == Phase.LOADOUT) {
+                kit(p, r);
+                LoadoutMenu.open(p, r);
+            }
         }
     }
 
     public void quit(Player p) {
         Raider r = raider(p);
-        if (r == null || phase != Phase.FLOOR) return;
-        if (r.inside()) die(p, r, null);
+        if (r == null || phase != Phase.ROUND) return;
+        if (r.alive()) die(p, r, null);
     }
 
     private static void heal(Player p) {
@@ -534,16 +680,16 @@ public final class Match {
         PlayerInventory inv = p.getInventory();
         inv.clear();
         inv.setItem(SLOT_BOW, Items.bow());
-        inv.setItem(SLOT_POUCH, Items.pouch());
+        if (r.bandage) inv.setItem(SLOT_BANDAGE, Items.bandage());
         inv.setHeldItemSlot(SLOT_BOW);
         carrySlow(p, null);
         syncArrows(p, r);
     }
 
-    /** 弓が使う矢の束（インベントリの見えない所に1スタック）を、ポーチの中身に合わせる。 */
+    /** 弓が使う矢の束（インベントリの見えない所に1スタック）を、選んでいる矢の本数に合わせる。 */
     public void syncArrows(Player p, Raider r) {
-        if (r.pouch.count(r.arrow) == 0) r.arrow = LootType.ARROW;
-        int n = r.pouch.count(r.arrow);
+        if (r.count(r.arrow) == 0) r.arrow = Arrow.NORMAL;
+        int n = r.count(r.arrow);
         ItemStack cur = p.getInventory().getItem(SLOT_ARROWS);
         int have = cur == null ? 0 : cur.getAmount();
         if (n == 0) {
@@ -553,65 +699,93 @@ public final class Match {
         }
     }
 
+    /** Q: 次の矢へ（普通の矢 → 選んだ特殊矢）。 */
     public void cycleArrow(Player p, Raider r) {
-        int start = 0;
-        for (int i = 0; i < LootType.ARROWS.length; i++) if (LootType.ARROWS[i] == r.arrow) start = i;
-        for (int k = 1; k <= LootType.ARROWS.length; k++) {
-            LootType t = LootType.ARROWS[(start + k) % LootType.ARROWS.length];
-            if (r.pouch.count(t) > 0) {
-                r.arrow = t;
+        List<Arrow> order = new ArrayList<>();
+        order.add(Arrow.NORMAL);
+        order.addAll(r.loadout);
+        int start = Math.max(0, order.indexOf(r.arrow));
+        for (int k = 1; k <= order.size(); k++) {
+            Arrow a = order.get((start + k) % order.size());
+            if (r.count(a) > 0) {
+                r.arrow = a;
                 break;
             }
         }
         syncArrows(p, r);
         p.playSound(p.getLocation(), Sound.ITEM_CROSSBOW_LOADING_MIDDLE, 0.6f, 1.3f);
-        p.sendActionBar(Component.text("次の矢: " + r.arrow.name + "（" + r.pouch.count(r.arrow) + "）", Items.GOLD));
+        p.sendActionBar(Component.text("次の矢: " + r.arrow.name + "（" + r.count(r.arrow) + "）", Items.GOLD));
     }
 
-    /** 撃った: ポーチから1本減らし、矢に種類と溜めを記録する。false なら撃てない。 */
+    /** 撃った: 1本減らし、矢に種類と溜めを記録する。false なら撃てない。 */
     public boolean shoot(Player p, Raider r, AbstractArrow arrow, float force) {
-        if (phase != Phase.FLOOR || !r.inside() || r.carrying != null) return false;
-        LootType t = r.arrow;
-        if (!r.pouch.take(t, 1)) return false;
+        if (phase != Phase.ROUND || !r.alive() || r.carrying != null) return false;
+        Arrow t = r.arrow;
+        if (r.count(t) <= 0 || (t == Arrow.NORMAL && r.reloadUntil > 0)) return false;
+        r.take(t);
+        if (t == Arrow.NORMAL && r.normal == 0) reload(p, r);
         arrow.getPersistentDataContainer().set(K.ARROW, PersistentDataType.STRING, t.id);
         arrow.getPersistentDataContainer().set(K.FORCE, PersistentDataType.FLOAT, force);
-        arrow.setPickupStatus(t == LootType.ARROW ? AbstractArrow.PickupStatus.ALLOWED : AbstractArrow.PickupStatus.DISALLOWED);
-        if (t != LootType.ARROW) arrow.setGlowing(true);
+        arrow.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
+        if (t != Arrow.NORMAL) arrow.setGlowing(true);
         loot.track(arrow);
         Bukkit.getScheduler().runTask(plugin, () -> syncArrows(p, r));
         return true;
     }
 
     public void arrowLanded(AbstractArrow a, Location at) {
-        String t = a.getPersistentDataContainer().get(K.ARROW, PersistentDataType.STRING);
-        if (t == null) return;
-        if (LootType.ARROW_SMOKE.id.equals(t)) {
+        Arrow t = Arrow.byId(a.getPersistentDataContainer().getOrDefault(K.ARROW, PersistentDataType.STRING, "arrow"));
+        if (t == Arrow.SMOKE) {
             smokes.add(new double[]{at.getX(), at.getY() + 0.5, at.getZ(), tick + 160});
             at.getWorld().playSound(at, Sound.BLOCK_FIRE_EXTINGUISH, 1f, 0.7f);
             a.remove();
-        } else if (LootType.ARROW_SOUND.id.equals(t)) {
-            at.getWorld().playSound(at, Sound.BLOCK_BELL_USE, 1.5f, 1.4f);
-            at.getWorld().spawnParticle(Particle.NOTE, at.clone().add(0, 0.5, 0), 6, 0.4, 0.3, 0.4);
-            reveal(a, at);
-            a.remove();
-        } else if (LootType.ARROW_HEAVY.id.equals(t)) {
-            a.remove();
+        } else {
+            // 矢は無限なので、刺さった矢は少しして消す
+            Bukkit.getScheduler().runTaskLater(plugin, a::remove, t == Arrow.NORMAL ? 60L : 1L);
         }
     }
 
-    public boolean pickupArrow(Player p, Raider r, AbstractArrow a) {
-        if (!r.inside()) return false;
-        if (r.pouch.add(new PouchItem(LootType.ARROW, 0, 1, null)) != 0) return false;
-        p.playSound(p.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.4f, 1.6f);
+    /** 普通の矢のリロード（撃ち切ると自動、F で途中でも）。 */
+    public void reload(Player p, Raider r) {
+        if (phase != Phase.ROUND || !r.alive() || r.reloadUntil > 0 || r.normal >= Raider.MAG) return;
+        r.reloadUntil = tick + RELOAD_TICKS;
+        r.normal = 0;
         syncArrows(p, r);
-        return true;
+        p.playSound(p.getLocation(), Sound.ITEM_CROSSBOW_LOADING_START, 0.7f, 1.0f);
+    }
+
+    /** 包帯: 1回の命につき1つ、体力+8。 */
+    public void useBandage(Player p, Raider r) {
+        if (!r.alive() || !r.bandage) return;
+        AttributeInstance a = p.getAttribute(Attribute.MAX_HEALTH);
+        double max = a == null ? 20 : a.getValue();
+        if (p.getHealth() >= max) return;
+        r.bandage = false;
+        p.setHealth(Math.min(max, p.getHealth() + 8));
+        p.getInventory().setItem(SLOT_BANDAGE, null);
+        p.playSound(p.getLocation(), Sound.ITEM_ARMOR_EQUIP_LEATHER, 1f, 1.4f);
+    }
+
+    /** 切断矢が運んでいる人に当たった: 手が外れて1.5秒掴めない。 */
+    public void cut(Player p, Raider r) {
+        if (r.carrying == null) return;
+        dropCarry(p, r);
+        r.grabLockUntil = tick + 30;
+        p.playSound(p.getLocation(), Sound.ENTITY_SHEEP_SHEAR, 1f, 0.8f);
+        p.sendActionBar(Component.text("切断矢で手が外れた", NamedTextColor.RED));
+    }
+
+    /** F: 装備選択中は選び直し、ラウンド中はリロード。 */
+    public void pressF(Player p, Raider r) {
+        if (phase == Phase.LOADOUT) LoadoutMenu.open(p, r);
+        else reload(p, r);
     }
 
     // ------------------------------------------------------------------ carrying（弓で左クリック: 掴む / シフト+左クリック: 降ろす / 右クリック: 投げる）
 
     /** 左クリック（腕振り）。持っていなければ掴む、持っていてシフト中なら降ろす。 */
     public void swing(Player p, Raider r) {
-        if (phase != Phase.FLOOR || !r.inside() || tick - r.lastUse <= 2) return;
+        if (phase != Phase.ROUND || !r.alive() || tick - r.lastUse <= 2) return;
         if (r.carrying == null) {
             tryGrab(p, r);
         } else if (p.isSneaking() && tick - r.carryTick >= 4) {
@@ -620,13 +794,18 @@ public final class Match {
         }
     }
 
-    /** 目線の先の大物を掴む。 */
+    /** 目線の先の戦利品（頭も）を掴む。1つの物を掴めるのは1チーム3人まで。 */
     public void tryGrab(Player p, Raider r) {
-        if (phase != Phase.FLOOR || !r.inside() || r.carrying != null) return;
+        if (phase != Phase.ROUND || !r.alive() || r.carrying != null) return;
+        if (tick < r.grabLockUntil) return;
         org.joml.Vector3d local = new org.joml.Vector3d();
         double[] dist = new double[1];
         BigLoot b = loot.aim(p, 3.6, local, dist);
         if (b == null) return;
+        if (loot.grabbersOf(b, r.side) >= MAX_PER_TEAM) {
+            p.sendActionBar(Component.text("1つの物を掴めるのは1チーム" + MAX_PER_TEAM + "人まで", NamedTextColor.RED));
+            return;
+        }
         loot.grab(b, p, local, dist[0], tick);
         r.carrying = b;
         r.carryTick = tick;
@@ -659,7 +838,7 @@ public final class Match {
         for (UUID u : all) onCarryLost(u);
     }
 
-    /** 大物が壊れた・持ち帰られた等で手から離れた。 */
+    /** 戦利品が壊れた・運び込まれた等で手から離れた。 */
     public void onCarryLost(UUID player) {
         Raider r = raiders.get(player);
         if (r == null) return;
@@ -680,10 +859,10 @@ public final class Match {
         if (jump != null) jump.addModifier(new AttributeModifier(CARRY_JUMP, -Math.min(0.35, 0.06 * share), AttributeModifier.Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.ANY));
     }
 
-    /** 飛んできた大物が当たった。 */
+    /** 飛んできた戦利品が当たった。 */
     public void hitByObject(Player p, Player source, double dmg, Vector knock) {
         Raider r = raider(p);
-        if (r == null || !r.inside() || phase != Phase.FLOOR) return;
+        if (r == null || !r.alive() || phase != Phase.ROUND) return;
         p.setVelocity(p.getVelocity().add(knock));
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_HURT, 1f, 0.8f);
         if (dmg <= 0.5) return;
@@ -691,88 +870,7 @@ public final class Match {
         else p.damage(dmg);
     }
 
-    /** 出口の床に置かれた（投げ込まれた）大物は、少し止まっていれば持ち帰り扱い。 */
-    private void padDeposits(Floor f) {
-        if (!exitsOpen) return;
-        for (BigLoot b : new ArrayList<>(loot.bigs)) {
-            Floor.Exit in = null;
-            Vector c = new Vector(b.pos.x, b.pos.y, b.pos.z);
-            for (Floor.Exit e : f.exits) if (e.pad().clone().expand(0, 0.5, 0).contains(c)) in = e;
-            if (in == null || b.held()) {
-                b.padTicks = 0;
-                continue;
-            }
-            Raider last = b.lastToucher == null ? null : raiders.get(b.lastToucher);
-            Side side = in.side() != null ? in.side() : last == null ? null : last.side;
-            if (side == null) continue;
-            if (++b.padTicks < 40) {
-                if (b.padTicks % 10 == 0) f.world.spawnParticle(Particle.WAX_ON, b.location(), 6, 0.3, 0.3, 0.3);
-                continue;
-            }
-            int v = b.value();
-            vault.put(side, vault(side) + v);
-            if (last != null && last.side == side) last.banked += v;
-            loot.remove(b);
-            f.world.playSound(in.center(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1.5f);
-            broadcast(Component.text(b.type.name + "（" + Glyph.money(v) + "）が" + side.label + "の金庫へ", side.color));
-        }
-    }
-
-    /** 音矢: 当たった所の近くにいる、撃った人の敵を3秒光らせる。 */
-    private void reveal(AbstractArrow a, Location at) {
-        if (!(a.getShooter() instanceof Player shooter)) return;
-        Raider sr = raider(shooter);
-        for (Player p : at.getWorld().getNearbyPlayers(at, 8)) {
-            Raider r = raider(p);
-            if (r == null || !r.inside() || (sr != null && r.side == sr.side)) continue;
-            p.setGlowing(true);
-            p.playSound(p.getLocation(), Sound.BLOCK_BELL_RESONATE, 0.6f, 1.6f);
-            Bukkit.getScheduler().runTaskLater(plugin, () -> p.setGlowing(false), 60L);
-        }
-    }
-
-    // ------------------------------------------------------------------ pouch / shop hooks
-
-    public final PouchMenu.Actions pouchActions = new PouchMenu.Actions() {
-        @Override
-        public void drop(Player p, Raider r, PouchItem item) {
-            Vector v = p.getEyeLocation().getDirection().multiply(0.3);
-            loot.drop(p.getLocation().add(0, 1.2, 0), item, v);
-            syncArrows(p, r);
-        }
-
-        @Override
-        public void useBandage(Player p, Raider r, PouchItem item) {
-            AttributeInstance a = p.getAttribute(Attribute.MAX_HEALTH);
-            double max = a == null ? 20 : a.getValue();
-            p.setHealth(Math.min(max, p.getHealth() + 8));
-            p.playSound(p.getLocation(), Sound.ITEM_ARMOR_EQUIP_LEATHER, 1f, 1.4f);
-        }
-    };
-
-    public boolean pay(Raider r, int price) {
-        if (vault(r.side) < price) return false;
-        vault.put(r.side, vault(r.side) - price);
-        return true;
-    }
-
-    public void openPouch(Player p, Raider r) {
-        PouchMenu.open(p, r);
-    }
-
-    /** チェスト・樽を右クリック: あさる画面を開く。 */
-    public void openCache(Player p, Raider r, org.bukkit.block.Block block) {
-        if (phase != Phase.FLOOR || !r.inside() || r.carrying != null) return;
-        io.github.savamiso2.bowheist.loot.CacheMenu.Cache c = loot.cacheAt(block);
-        if (c == null) return;
-        io.github.savamiso2.bowheist.loot.CacheMenu.open(p, r, c);
-    }
-
-    public void openShop(Player p, Raider r) {
-        ShopMenu.open(p, r, () -> vault(r.side));
-    }
-
-    // ------------------------------------------------------------------ misc
+    // ------------------------------------------------------------------ hud（Simple Voice Chat 前提なので味方の位置などは出さない）
 
     public void broadcast(Component c) {
         for (Player p : Bukkit.getOnlinePlayers()) if (raiders.containsKey(p.getUniqueId()) || p.isOp()) p.sendMessage(c);
@@ -790,15 +888,14 @@ public final class Match {
         Component vaults = Component.text().append(Glyph.icon(Glyph.COIN)).append(Component.text(" 赤 " + Glyph.money(vault(Side.RED)), Side.RED.color))
                 .append(Component.text("   ")).append(Component.text("青 " + Glyph.money(vault(Side.BLUE)), Side.BLUE.color)).build();
         switch (phase) {
-            case PREP, SHOP -> b.append(Component.text("第" + (floorIndex + 1) + "階の準備  ", NamedTextColor.WHITE))
+            case LOADOUT -> b.append(Component.text("ラウンド" + (round + 1) + "の準備  ", NamedTextColor.WHITE))
                     .append(Glyph.icon(Glyph.CLOCK)).append(Component.text(" " + clock(left) + "     ", NamedTextColor.WHITE)).append(vaults);
-            case FLOOR -> {
-                int open = phaseStart + s().exitOpenSeconds[floorIndex] * 20 - tick;
-                b.append(Component.text("第" + (floorIndex + 1) + "階  ", Items.GOLD))
+            case ROUND -> {
+                b.append(Component.text("ラウンド " + (round + 1) + "/" + ROUNDS + "  ", Items.GOLD))
                         .append(Glyph.icon(Glyph.CLOCK)).append(Component.text(" " + clock(left) + "     ", NamedTextColor.WHITE))
                         .append(Glyph.icon(Glyph.EXIT))
-                        .append(exitsOpen ? Component.text(" 出口 開放中     ", Items.GOLD)
-                                : Component.text(" 出口まで " + clock(open) + "     ", Items.MUTED))
+                        .append(active.isEmpty() ? Component.text(" 搬入口まで " + clock(moveAt - tick) + "     ", Items.MUTED)
+                                : Component.text(" 移動まで " + clock(moveAt - tick) + "     ", next.isEmpty() ? Items.MUTED : NamedTextColor.YELLOW))
                         .append(vaults);
             }
             case RESULT -> b.append(Component.text("結果  ", Items.GOLD)).append(vaults);
@@ -806,43 +903,71 @@ public final class Match {
         }
         bar.name(b.build());
         bar.progress(progress);
-        bar.color(phase == Phase.FLOOR && exitsOpen ? BossBar.Color.YELLOW : BossBar.Color.WHITE);
-
         for (Raider r : raiders.values()) {
             Player p = r.player();
-            if (p == null) continue;
-            p.sendActionBar(actionBar(p, r));
+            if (p != null) p.sendActionBar(actionBar(p, r));
         }
     }
 
+    private static final String[] COMPASS = {"↑", "↗", "→", "↘", "↓", "↙", "←", "↖"};
+
+    /** 自分の搬入口（開いていなければ次の場所）の向きと距離。 */
+    private Component padPointer(Player p, Raider r) {
+        Floor.Exit e = pad(r.side);
+        boolean open = e != null;
+        if (e == null && next.containsKey(r.side)) e = floor().exits.get(next.get(r.side));
+        if (e == null) return Component.empty();
+        Location c = e.center(), l = p.getLocation();
+        double dx = c.getX() - l.getX(), dz = c.getZ() - l.getZ();
+        double yaw = Math.toDegrees(Math.atan2(-dx, dz));
+        double rel = ((yaw - l.getYaw()) % 360 + 540) % 360 - 180;
+        int idx = (int) Math.round(rel / 45.0) & 7;
+        int dist = (int) Math.round(Math.sqrt(dx * dx + dz * dz));
+        return Component.text(COMPASS[idx] + " 搬入口 " + dist + "m" + (open ? "" : "（未開放）") + "   ", open ? r.side.color : Items.MUTED);
+    }
+
     private Component actionBar(Player p, Raider r) {
-        TextColor muted = Items.MUTED;
-        if (phase == Phase.RESULT) return Component.text("持ち帰り " + Glyph.money(r.banked), Items.GOLD);
-        if (r.state == Raider.State.EXTRACTED) return Component.text("持ち帰り済み。階の終わりまで観戦", Items.GOLD);
-        if (r.state == Raider.State.DEAD) {
-            return r.respawnAt > 0 ? Component.text("復帰まで " + Math.max(0, (r.respawnAt - tick) / 20 + 1) + "秒", NamedTextColor.RED)
-                    : Component.text("この階では復帰なし（観戦中）", NamedTextColor.RED);
+        if (phase == Phase.RESULT) return Component.text("運び込み " + Glyph.money(r.banked), Items.GOLD);
+        if (phase == Phase.LOADOUT) {
+            StringBuilder sb = new StringBuilder("特殊矢: ");
+            for (Arrow a : r.loadout) sb.append(a.name).append(" ");
+            return Component.text(sb + "（F で選び直し）", Items.GOLD);
         }
-        if (r.extractTicks > 0) {
-            int total = s().extractSeconds * 20;
-            int done = Math.min(10, r.extractTicks * 10 / total);
-            return Component.text("持ち帰り中  " + "■".repeat(done) + "□".repeat(10 - done), Items.GOLD);
-        }
-        if (r.carrying != null) {
-            BigLoot c = r.carrying;
-            String crew = c.grabbers.size() > 1 ? "（" + c.grabbers.size() + "人で）" : c.mass * BigLoot.G > io.github.savamiso2.bowheist.loot.LootManager.STRENGTH ? "（重い！もう1人いると持ち上がる）" : "";
-            return Component.text().append(Glyph.icon(Glyph.HAND)).append(Component.text(" " + c.type.name + "  " + c.value() + "（耐久 " + c.hp + "/" + c.type.hp + "）" + crew, Items.GOLD))
-                    .append(Component.text("   右クリック: 投げる  シフト+左クリック: 降ろす", muted)).build();
+        if (r.state == Raider.State.DOWN) {
+            if (r.head == null) return Component.text("頭が壊された。搬入口が移るまで待機  " + clock(moveAt - tick), NamedTextColor.RED);
+            return Component.text("倒れた。頭を味方に運んでもらうか、搬入口が移ると復活  " + clock(moveAt - tick)
+                    + "   頭 " + (BigTypeHp.HEAD - r.head.headHits) + "/" + BigTypeHp.HEAD, NamedTextColor.RED);
         }
         TextComponent.Builder b = Component.text();
-        b.append(Glyph.icon(Glyph.ARROW)).append(Component.text(" "));
-        for (LootType t : LootType.ARROWS) {
-            int n = r.pouch.count(t);
-            if (n == 0 && t != LootType.ARROW) continue;
-            b.append(Component.text(t.name + " " + n + "  ", t == r.arrow ? NamedTextColor.WHITE : muted));
+        b.append(padPointer(p, r));
+        if (r.carrying != null) {
+            BigLoot c = r.carrying;
+            String crew = c.grabbers.size() > 1 ? "（" + c.grabbers.size() + "人で）"
+                    : c.mass * BigLoot.G > LootManager.STRENGTH ? "（重い！もう1人いると持ち上がる）" : "";
+            String what = c.isHead() ? "頭（搬入口で復活）" : c.type.name + "  " + Glyph.money(c.value());
+            return b.append(Glyph.icon(Glyph.HAND)).append(Component.text(" " + what + crew, Items.GOLD))
+                    .append(Component.text("   右クリック: 投げる  シフト+左: 降ろす", Items.MUTED)).build();
         }
-        b.append(Component.text("  ")).append(Glyph.icon(Glyph.COIN)).append(Component.text(" " + Glyph.money(r.pouch.value()) + "   ", Items.GOLD));
-        b.append(Glyph.icon(Glyph.POUCH)).append(Component.text(" " + r.pouch.usedCells() + "/" + (6 * r.pouch.rows), muted));
+        b.append(Glyph.icon(Glyph.ARROW)).append(Component.text(" "));
+        List<Arrow> order = new ArrayList<>();
+        order.add(Arrow.NORMAL);
+        order.addAll(r.loadout);
+        for (Arrow a : order) {
+            String n;
+            if (a == Arrow.NORMAL && r.reloadUntil > 0) {
+                int done = Math.min(6, (RELOAD_TICKS - (r.reloadUntil - tick)) * 6 / RELOAD_TICKS);
+                n = "リロード " + "■".repeat(done) + "□".repeat(6 - done);
+            } else n = a == Arrow.NORMAL ? r.normal + "/" + Raider.MAG : String.valueOf(r.count(a));
+            b.append(Component.text(a.name + " " + n + "  ", a == r.arrow ? NamedTextColor.WHITE : Items.MUTED));
+        }
+        if (!r.shards.isEmpty()) {
+            b.append(Component.text("  ")).append(Glyph.icon(Glyph.COIN))
+                    .append(Component.text(" 欠片 " + r.shards.size() + "/" + Raider.MAX_SHARDS + "（" + Glyph.money(r.shardValue()) + "）", Items.GOLD));
+        }
         return b.build();
+    }
+
+    private static final class BigTypeHp {
+        static final int HEAD = io.github.savamiso2.bowheist.loot.BigType.HEAD.hp;
     }
 }

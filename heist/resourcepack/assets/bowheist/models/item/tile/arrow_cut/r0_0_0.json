@@ -1,6 +1,6 @@
 {
  "parent": "minecraft:item/generated",
  "textures": {
-  "layer0": "bowheist:item/tile/arrow_sound/r0_0_0"
+  "layer0": "bowheist:item/tile/arrow_cut/r0_0_0"
  }
 }

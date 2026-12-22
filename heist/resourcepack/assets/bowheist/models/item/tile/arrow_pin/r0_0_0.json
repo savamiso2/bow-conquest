@@ -1,0 +1,6 @@
+{
+ "parent": "minecraft:item/generated",
+ "textures": {
+  "layer0": "bowheist:item/tile/arrow_pin/r0_0_0"
+ }
+}

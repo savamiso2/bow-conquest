@@ -33,7 +33,18 @@ public final class BigLoot {
 
     public final BigType type;
     public final int baseValue;
-    public int hp;
+    /** 今の値段（REPO式。ぶつけたり撃たれたりで削れる）。 */
+    public double cur;
+    /** 頭: 倒れた人。頭が受けた矢の数。 */
+    public java.util.UUID owner;
+    public int headHits;
+    /** 固定矢でこの tick まで止まる。 */
+    public int pinnedUntil = -1;
+    boolean pinned;
+    /** 最後に掴んでいたチーム（搬入の行き先）。 */
+    public io.github.savamiso2.bowheist.game.Side lastSide;
+    /** 敵味方が同時に掴み始めた tick（綱引き）。 */
+    public int tugSince = -1;
     public final World world;
     public final Vector3d pos = new Vector3d();      // 中心
     public final Vector3d vel = new Vector3d();      // ブロック/tick
@@ -70,10 +81,11 @@ public final class BigLoot {
         }
     }
 
-    BigLoot(BigType type, int baseValue, Location at) {
+    BigLoot(BigType type, int baseValue, Location at, java.util.UUID owner) {
+        this.owner = owner;
         this.type = type;
         this.baseValue = baseValue;
-        this.hp = type.hp;
+        this.cur = baseValue;
         this.world = at.getWorld();
         this.half = new Vector3d(type.hx, type.hy, type.hz);
         this.pos.set(at.getX(), at.getY() + type.hy + 0.01, at.getZ());
@@ -90,14 +102,44 @@ public final class BigLoot {
 
     // ------------------------------------------------------------------ queries
 
+    /** 値段の下限。ここまで削れると壊れる。 */
+    public static final double FLOOR = 0.4;
+
     public int value() {
-        return (int) Math.round(baseValue * (0.5 + 0.5 * hp / (double) type.hp));
+        return (int) Math.round(cur);
+    }
+
+    public boolean isHead() {
+        return type == BigType.HEAD;
+    }
+
+    /** 値段の残り（0〜1、下限で0）。 */
+    public double condition() {
+        if (isHead()) return 1 - headHits / (double) type.hp;
+        if (baseValue <= 0) return 1;
+        return Math.max(0, (cur / baseValue - FLOOR) / (1 - FLOOR));
     }
 
     public int crackStage() {
-        if (hp >= type.hp) return 0;
-        double f = hp / (double) type.hp;
-        return f > 0.6 ? 1 : f > 0.3 ? 2 : 3;
+        double f = condition();
+        if (f >= 0.999) return 0;
+        return f > 0.66 ? 1 : f > 0.33 ? 2 : 3;
+    }
+
+    /** 普通の矢1本ぶんの削れ（基本価値に対する割合）。 */
+    public double hitFraction() {
+        return (1 - FLOOR) / type.hp;
+    }
+
+    /** 頭の持ち主のチーム（頭を出したときに決まる）。 */
+    public io.github.savamiso2.bowheist.game.Side ownerSide;
+
+    public io.github.savamiso2.bowheist.game.Side lastSideOfOwner() {
+        return ownerSide;
+    }
+
+    public boolean pinned() {
+        return pinned;
     }
 
     public boolean held() {
@@ -202,6 +244,11 @@ public final class BigLoot {
     /** 1tick進める。戻り値はこのtickで一番強かったぶつかりの速さ。 */
     double step() {
         if (asleep && force.lengthSquared() == 0) return 0;
+        if (pinned) {
+            vel.zero();
+            ang.zero();
+            return 0;
+        }
         double dt = 1.0 / SUB, impact = 0;
         int contactsTotal = 0;
         Vector3d n = new Vector3d();
@@ -266,7 +313,7 @@ public final class BigLoot {
     void spawn() {
         Location l = location();
         display = world.spawn(l, ItemDisplay.class, d -> {
-            d.setItemStack(Items.big(type, 0));
+            d.setItemStack(isHead() ? Items.head(owner) : Items.big(type, 0));
             d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
             d.setTransformation(transform());
             d.setTeleportDuration(2);
@@ -292,14 +339,20 @@ public final class BigLoot {
 
     void refresh() {
         int st = crackStage();
-        if (st != stage && display != null && display.isValid()) {
+        if (st != stage && display != null && display.isValid() && !isHead()) {
             display.setItemStack(Items.big(type, st));
             stage = st;
         }
         if (label != null && label.isValid()) {
-            label.text(Component.text(type.name + "  " + value(), Items.GOLD)
-                    .append(Component.text("  " + "■".repeat(Math.max(0, hp)) + "□".repeat(Math.max(0, type.hp - hp)),
-                            hp * 3 <= type.hp ? NamedTextColor.RED : Items.MUTED)));
+            if (isHead()) {
+                org.bukkit.OfflinePlayer op = org.bukkit.Bukkit.getOfflinePlayer(owner);
+                label.text(Component.text((op.getName() == null ? "?" : op.getName()) + " の頭", NamedTextColor.WHITE)
+                        .append(Component.text("  搬入口へ運ぶと復活", Items.MUTED)));
+            } else {
+                double f = condition();
+                label.text(Component.text(type.name + "  ", Items.MUTED)
+                        .append(Component.text("$" + value(), f > 0.66 ? Items.GOLD : f > 0.33 ? NamedTextColor.YELLOW : NamedTextColor.RED)));
+            }
         }
     }
 
