@@ -62,6 +62,8 @@ public final class BigLoot {
     int sleepTicks;
     boolean asleep;
     int lastDamageTick = -100;
+    /** 出てすぐは床に落ち着くまで、ぶつかりで値段が削れない。 */
+    int graceUntil = -1;
     /** このtickに外から加える力（掴み）。 */
     final Vector3d force = new Vector3d(), torque = new Vector3d();
 

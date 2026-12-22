@@ -113,9 +113,19 @@ public final class LootManager {
     }
 
     private void bothBig(Floor f, Floor.Spot s, BigType t, double mult) {
+        Location a = place(f, s.loc(), t);
+        if (a == null) {
+            // 大きすぎて入らない場所なら、小さめの物にする
+            for (BigType alt : BigType.MIDDLE) {
+                a = place(f, s.loc(), alt);
+                if (a != null) {
+                    t = alt;
+                    break;
+                }
+            }
+            if (a == null) return;
+        }
         int v = (int) Math.round((t.minValue + rnd.nextInt(t.maxValue - t.minValue + 1)) * mult);
-        Location a = s.loc().clone();
-        a.setYaw(rnd.nextInt(4) * 90);
         spawnBig(t, v, a, null);
         Location b = Dungeon.mirror(f, a);
         b.setYaw(a.getYaw() + 180);
@@ -124,8 +134,62 @@ public final class LootManager {
         f.world.spawnParticle(Particle.END_ROD, b.clone().add(0, 0.8, 0), 20, 0.2, 0.6, 0.2, 0.02);
     }
 
+    /**
+     * 壁やほかの戦利品にめり込まない向きと位置を探す（90°ずつ回し、少しずらす）。点対称の相方の場所も確かめる。
+     * 見つからなければ null。
+     */
+    private Location place(Floor f, Location base, BigType t) {
+        int start = rnd.nextInt(4);
+        double[][] offs = {{0, 0}, {0.5, 0}, {-0.5, 0}, {0, 0.5}, {0, -0.5}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (double[] o : offs) {
+            for (int k = 0; k < 4; k++) {
+                Location a = base.clone().add(o[0], 0, o[1]);
+                a.setYaw(((start + k) % 4) * 90);
+                Location b = Dungeon.mirror(f, a);
+                b.setYaw(a.getYaw() + 180);
+                if (fits(t, a) && fits(t, b)) return a;
+            }
+        }
+        return null;
+    }
+
+    static double flatRadius(org.joml.Vector3d half) {
+        return (half.x + half.z) / 2 * 1.1;
+    }
+
+    private boolean fits(BigType t, Location at) {
+        double yaw = Math.toRadians(-at.getYaw());
+        double cos = Math.cos(yaw), sin = Math.sin(yaw);
+        double cy = at.getY() + t.hy + 0.05;
+        // ほかの戦利品と近すぎない
+        double reach = Math.max(t.hx, t.hz);
+        for (BigLoot o : bigs) {
+            if (o.world != at.getWorld()) continue;
+            double r2 = reach + Math.max(Math.max(o.half.x, o.half.z), flatRadius(o.half)) + 0.3;
+            double dx = o.pos.x - at.getX(), dz = o.pos.z - at.getZ();
+            if (dx * dx + dz * dz < r2 * r2 && Math.abs(o.pos.y - cy) < t.hy + o.half.y) return false;
+        }
+        // 箱の中の点がブロックに入っていない
+        int n = 4;
+        for (int i = 0; i <= n; i++) {
+            for (int j = 0; j <= n; j++) {
+                for (int k = 0; k <= n; k++) {
+                    double lx = (i / (double) n * 2 - 1) * (t.hx - 0.04);
+                    double ly = (j / (double) n * 2 - 1) * (t.hy - 0.04);
+                    double lz = (k / (double) n * 2 - 1) * (t.hz - 0.04);
+                    double x = at.getX() + lx * cos + lz * sin, z = at.getZ() - lx * sin + lz * cos, y = cy + ly;
+                    org.bukkit.block.Block bl = at.getWorld().getBlockAt((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
+                    if (bl.getType() == org.bukkit.Material.STRUCTURE_VOID) return false;
+                    if (!bl.isPassable() && bl.getBoundingBox().contains(x, y, z)) return false;
+                }
+            }
+        }
+        return true;
+    }
+
     public BigLoot spawnBig(BigType t, int value, Location at, UUID owner) {
         BigLoot b = new BigLoot(t, value, at, owner);
+        b.graceUntil = match.tick() + 60;
         b.spawn();
         bigs.add(b);
         return b;
@@ -332,7 +396,9 @@ public final class LootManager {
 
             double impact = b.step();
             double hurt = impact * b.type.fragile;
-            if (hurt > 0.3 && now - b.lastDamageTick > 6) {
+            if (now < b.graceUntil) {
+                // 出てすぐ: 落ち着くまで削らない
+            } else if (hurt > 0.3 && now - b.lastDamageTick > 6) {
                 b.lastDamageTick = now;
                 b.world.playSound(b.location(), Sound.BLOCK_DECORATED_POT_HIT, (float) Math.min(1.5, 0.6 + impact), 0.8f);
                 if (!b.isHead()) hurt(b, b.hitFraction() * (hurt > 0.6 ? 2 : 1), null);
@@ -511,15 +577,29 @@ public final class LootManager {
 
     private void collide(BigLoot a, BigLoot b) {
         if (a.world != b.world) return;
-        double ra = (a.half.x + a.half.y + a.half.z) / 3 * 1.15, rb = (b.half.x + b.half.y + b.half.z) / 3 * 1.15;
-        org.joml.Vector3d n = new org.joml.Vector3d(b.pos).sub(a.pos);
+        // 横は円柱、縦は高さで判定する（背の高い物・長い物が離れていても押し合わないように）
+        double dy = b.pos.y - a.pos.y;
+        double vy = a.half.y + b.half.y - Math.abs(dy);
+        if (vy <= 0) return;
+        double ra = flatRadius(a.half), rb = flatRadius(b.half);
+        org.joml.Vector3d n = new org.joml.Vector3d(b.pos.x - a.pos.x, 0, b.pos.z - a.pos.z);
         double dist = n.length();
-        if (dist >= ra + rb || dist < 1e-6) return;
-        n.div(dist);
-        double depth = ra + rb - dist;
+        double hz = ra + rb - dist;
+        if (hz <= 0) return;
+        double depth;
+        if (vy < hz && Math.abs(dy) > 1e-3) {
+            // 上に乗っている: 縦に押し分ける
+            n.set(0, Math.signum(dy), 0);
+            depth = vy;
+        } else {
+            if (dist < 1e-6) n.set(1, 0, 0);
+            else n.div(dist);
+            depth = hz;
+        }
         double wa = a.invMass / (a.invMass + b.invMass), wb = 1 - wa;
-        a.pos.fma(-depth * wa, n);
-        b.pos.fma(depth * wb, n);
+        if (depth < 0.02) return; // ほんの少し触れているだけなら動かさない（眠ったままにする）
+        a.pos.fma(-depth * wa * 0.6, n);
+        b.pos.fma(depth * wb * 0.6, n);
         double vn = new org.joml.Vector3d(b.vel).sub(a.vel).dot(n);
         if (vn < 0) {
             double j = -(1.3) * vn / (a.invMass + b.invMass);
