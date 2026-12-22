@@ -1,5 +1,9 @@
 package io.github.savamiso2.bowheist.world;
 
+import org.bukkit.block.Block;
+import java.util.ArrayDeque;
+import java.util.HashSet;
+import java.util.Set;
 import io.github.savamiso2.bowheist.game.Side;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -74,21 +78,22 @@ public final class Dungeon {
             }
         }
 
-        // 扉: 真ん中の段の横はすべて、上下の段への縦はすべて。上下の段の横は対称に7割ほど
-        for (int c = 0; c < COLS - 1; c++) {
-            for (int r = 0; r < ROWS; r++) {
-                int mc = COLS - 2 - c, mr = ROWS - 1 - r;
-                boolean primary = c * 10 + r <= mc * 10 + mr;
-                if (!primary) continue;
-                if (r == 1 || rnd.nextDouble() < 0.7) {
-                    door(ox + (c + 1) * CELL, oz + r * CELL + 6, true);
-                    door(ox + (mc + 1) * CELL, oz + mr * CELL + 6, true);
-                }
-            }
+        // 道（赤側の半分を決めて点対称に写す。青側から見ても同じ形）
+        //  真ん中の段 = 大通り（幅5、まっすぐ）
+        //  上の段     = 回り道（幅3、高台・橋・くぼみの部屋を通る）
+        //  下の段     = 近道（幅1×高さ2の隙間。人と欠片だけ、戦利品は通らない）
+        for (int c = 0; c < 3; c++) {
+            lane(c, 0, 3, 3);
+            lane(c, 1, 5, 3);
+            lane(c, 2, 1, 2);
         }
-        for (int c = 0; c < COLS; c++) {
-            for (int r = 0; r < ROWS - 1; r++) door(ox + c * CELL + 6, oz + (r + 1) * CELL, false);
-        }
+        // 段と段のつなぎ（縦）
+        cross(0, 0, 3, 3);   // 出発地点 ↔ 角の搬入口
+        cross(0, 1, 3, 3);
+        cross(1, 0, 3, 3);   // 回り道 ↔ 大通り
+        cross(1, 1, 1, 2);   // 大通り ↔ 近道（人だけ）
+        cross(2, 1, 1, 2);
+        cross(3, 0, 3, 3);   // 中央の部屋の上下（自分と点対称）
 
         // 部屋の形。半分（＋中央）を決めて、置くときに点対称へ写す
         for (int c = 0; c < COLS; c++) {
@@ -126,9 +131,10 @@ public final class Dungeon {
         for (int c = 0; c < COLS; c++) {
             for (int r = 0; r < ROWS; r++) {
                 if ((c == 0 || c == COLS - 1) && r == 1) continue;
+                if (r == 2 && (c == 1 || c == 2)) continue; // 近道の部屋（戦利品が出られない）
                 if (!(c < 3 || (c == 3 && r <= 1))) continue;
                 Floor.Zone z = c <= 1 ? Floor.Zone.OWN : c == 2 ? Floor.Zone.MIDDLE : Floor.Zone.CENTER;
-                for (int i = 0; i < 4; i++) {
+                for (int i = 0; i < 6; i++) {
                     int x = ox + c * CELL + 2 + rnd.nextInt(9), zz = oz + r * CELL + 2 + rnd.nextInt(9);
                     if (c == 3 && r == 1 && x > ox + c * CELL + 6) continue; // 中央は半分だけ（相方が反対側）
                     Integer y = stand(x, zz);
@@ -137,6 +143,9 @@ public final class Dungeon {
                 }
             }
         }
+        // 運んで搬入口まで出せない場所（くぼみの奥や狭い隙間）は外す
+        Set<Long> big = bigReach();
+        f.spots.removeIf(sp -> !bigNear(big, sp.loc()) || !bigNear(big, mirror(f, sp.loc())));
         return f;
     }
 
@@ -297,11 +306,16 @@ public final class Dungeon {
         put(c[0], Y - depth + 1, c[1], p.cover.createBlockData());
     }
 
+    /** 部屋の真ん中を通る十字（幅3）。戦利品の通り道なので遮蔽物を置かない。 */
+    private static boolean road(int bx, int bz, int x, int z) {
+        return Math.abs(x - (bx + 6)) <= 1 || Math.abs(z - (bz + 6)) <= 1;
+    }
+
     private void cover(int bx, int bz, int n) {
         for (int i = 0; i < n; i++) {
             int kind = rnd.nextInt(3);
             int x = bx + 3 + rnd.nextInt(7), z = bz + 3 + rnd.nextInt(7);
-            if (Math.abs(x - (bx + 6)) <= 1 && Math.abs(z - (bz + 6)) <= 1) continue;
+            if (road(bx, bz, x, z)) continue;
             if (!air(x, Y + 1, z) || !full(x, Y, z)) continue;
             switch (kind) {
                 case 0 -> {
@@ -314,7 +328,7 @@ public final class Dungeon {
                     boolean along = rnd.nextBoolean();
                     for (int d = 0; d < 3; d++) {
                         int xx = along ? x + d : x, zz = along ? z : z + d;
-                        if (!air(xx, Y + 1, zz)) continue;
+                        if (!air(xx, Y + 1, zz) || road(bx, bz, xx, zz)) continue;
                         put(xx, Y + 1, zz, p.wall.createBlockData());
                         put(xx, Y + 2, zz, p.trim.createBlockData());
                     }
@@ -349,11 +363,28 @@ public final class Dungeon {
         return ys.isEmpty() ? null : ys.get(rnd.nextInt(ys.size()));
     }
 
-    private void door(int x, int z, boolean wallAlongZ) {
-        for (int d = -1; d <= 1; d++) {
-            for (int y = 1; y <= 3; y++) {
-                if (wallAlongZ) set(x, Y + y, z + d, Material.AIR);
-                else set(x + d, Y + y, z, Material.AIR);
+    /** 列 c と c+1 の間、段 r の壁に、幅 w・高さ h の出入口（と点対称の相方）。 */
+    private void lane(int c, int r, int w, int h) {
+        int x = f.ox + (c + 1) * CELL, z = f.oz + r * CELL + 6;
+        door(x, z, true, w, h);
+        door(f.ox + (W - 1) - (x - f.ox), f.oz + (D - 1) - (z - f.oz), true, w, h);
+    }
+
+    /** 列 c の、段 r と r+1 の間の壁に、幅 w・高さ h の出入口（と点対称の相方）。 */
+    private void cross(int c, int r, int w, int h) {
+        int x = f.ox + c * CELL + 6, z = f.oz + (r + 1) * CELL;
+        door(x, z, false, w, h);
+        door(f.ox + (W - 1) - (x - f.ox), f.oz + (D - 1) - (z - f.oz), false, w, h);
+    }
+
+    private void door(int x, int z, boolean wallAlongZ, int width, int height) {
+        int lo = -(width - 1) / 2, hi = width / 2;
+        for (int d = lo; d <= hi; d++) {
+            for (int y = 1; y <= height; y++) {
+                // 幅1の近道は人だけ: 戦利品を止める見えない壁（STRUCTURE_VOID）で埋める
+                Material m = width == 1 ? Material.STRUCTURE_VOID : Material.AIR;
+                if (wallAlongZ) set(x, Y + y, z + d, m);
+                else set(x + d, Y + y, z, m);
             }
         }
     }
@@ -420,6 +451,62 @@ public final class Dungeon {
         if (m instanceof Directional d && d.getFacing().isCartesian() && d.getFacing().getModY() == 0) d.setFacing(d.getFacing().getOppositeFace());
         world.getBlockAt(mx, y, mz).setBlockData(m, false);
         placed.put(key(mx, y, mz), m.getMaterial());
+    }
+
+    /** 人・物が入れる（見えない壁 STRUCTURE_VOID は物を止める）。 */
+    private boolean open(int x, int y, int z) {
+        Material m = type(x, y, z);
+        return m == Material.AIR || m == Material.LANTERN;
+    }
+
+    private boolean standAt(int x, int y, int z) {
+        return floorTop(type(x, y - 1, z)) && open(x, y, z) && open(x, y + 1, z);
+    }
+
+    /** 2x2マスの大物が立てる場所。 */
+    private boolean bigStand(int x, int y, int z) {
+        return standAt(x, y, z) && standAt(x + 1, y, z) && standAt(x, y, z + 1) && standAt(x + 1, y, z + 1);
+    }
+
+    /** 赤の搬入口の候補から、2x2の大物を押して（1段なら上げて）行ける場所。 */
+    private Set<Long> bigReach() {
+        Set<Long> seen = new HashSet<>();
+        ArrayDeque<int[]> q = new ArrayDeque<>();
+        for (Floor.Exit e : f.exits) {
+            if (e.side() != Side.RED) continue;
+            int[] s0 = {(int) e.pad().getMinX(), (int) e.pad().getMinY(), (int) e.pad().getMinZ()};
+            if (seen.add(key(s0[0], s0[1], s0[2]))) q.add(s0);
+        }
+        int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        while (!q.isEmpty()) {
+            int[] c = q.poll();
+            for (int[] d : dirs) {
+                int nx = c[0] + d[0], nz = c[2] + d[1];
+                if (nx < f.ox || nz < f.oz || nx >= f.ox + W || nz >= f.oz + D) continue;
+                for (int dy = 1; dy >= -4; dy--) {
+                    int ny = c[1] + dy;
+                    if (!bigStand(nx, ny, nz)) continue;
+                    if (dy == 1 && !(open(c[0], c[1] + 2, c[2]) && open(c[0] + 1, c[1] + 2, c[2])
+                            && open(c[0], c[1] + 2, c[2] + 1) && open(c[0] + 1, c[1] + 2, c[2] + 1))) continue;
+                    if (seen.add(key(nx, ny, nz))) q.add(new int[]{nx, ny, nz});
+                    break;
+                }
+            }
+        }
+        return seen;
+    }
+
+    private static boolean floorTop(Material m) {
+        if (m == Material.AIR || m == Material.LANTERN || m == Material.BARRIER || m == Material.STRUCTURE_VOID) return false;
+        String n = m.name();
+        return n.endsWith("_STAIRS") || n.endsWith("_SLAB") || !(n.endsWith("_FENCE") || n.endsWith("_WALL") && !n.contains("BRICKS"));
+    }
+
+    private static boolean bigNear(Set<Long> big, Location l) {
+        for (int dx = -1; dx <= 0; dx++)
+            for (int dz = -1; dz <= 0; dz++)
+                if (big.contains(key(l.getBlockX() + dx, (int) Math.floor(l.getY()), l.getBlockZ() + dz))) return true;
+        return false;
     }
 
     private void set(int x, int y, int z, Material m) {

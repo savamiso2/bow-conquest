@@ -316,7 +316,13 @@ def canvas_pat(d):
     d.ellipse((9, 2, 13, 6), fill=rgb("#ffd84a")); d.polygon([(0, 10), (5, 5), (10, 10)], fill=rgb("#6b7b8c"))
 
 
+def gem_pat(d):
+    d.line((0, 0, 15, 15), fill=rgb("#c9a7ff")); d.line((0, 8, 8, 0), fill=rgb("#b28cf0"))
+    d.rectangle((3, 3, 4, 4), fill=rgb("#f3e9ff"))
+
+
 TEX = {
+    "gem": noise_tex(rgb("#7b4fd6"), 0.07, 9, gem_pat),
     "clay": noise_tex(rgb("#c8794a"), 0.06, 1, pot_pat),
     "clay_plain": noise_tex(rgb("#b56a3e"), 0.06, 2),
     "marble": noise_tex(rgb("#e8e4dc"), 0.05, 3),
@@ -343,9 +349,13 @@ BIG = {
     "chest": [el([1, 0, 3], [15, 8, 13], "a"), el([1, 8, 3], [15, 11, 13], "a"), el([7, 5, 13], [9, 8, 14], "b"),
               el([1, 7, 3], [15, 8, 13], "b")],
     "painting": [el([0, 0, 7], [16, 14, 9], "b"), el([1, 1, 6.9], [15, 13, 9.1], "a")],
+    # 球（半径7/16）。重ねた箱で丸く見せ、金の帯で転がっているのが分かるようにする
+    "orb": [el([2, 3, 3], [14, 13, 13], "a"), el([3, 2, 3], [13, 14, 13], "a"), el([3, 3, 2], [13, 13, 14], "a"),
+            el([1, 5, 5], [15, 11, 11], "a"), el([5, 1, 5], [11, 15, 11], "a"), el([5, 5, 1], [11, 11, 15], "a"),
+            el([1.4, 7, 4], [14.6, 9, 12], "b"), el([4, 7, 1.4], [12, 9, 14.6], "b")],
 }
 BIG_TEX = {"pot": ("clay", "clay_plain"), "bust": ("marble", "marble_dark"), "chest": ("wood", "gold"),
-           "painting": ("canvas", "frame")}
+           "painting": ("canvas", "frame"), "orb": ("gem", "gold")}
 BIG_DISPLAY = {"fixed": {"rotation": [0, 0, 0], "translation": [0, 0, 0], "scale": [1, 1, 1]},
                "gui": {"rotation": [30, 225, 0], "translation": [0, 0, 0], "scale": [0.625, 0.625, 0.625]}}
 

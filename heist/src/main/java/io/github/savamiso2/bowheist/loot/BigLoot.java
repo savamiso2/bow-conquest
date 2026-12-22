@@ -93,7 +93,9 @@ public final class BigLoot {
         this.mass = type.mass;
         this.invMass = 1 / mass;
         double a = half.x * 2, b = half.y * 2, c = half.z * 2;
-        this.invInertia = new Vector3d(12 / (mass * (b * b + c * c)), 12 / (mass * (a * a + c * c)), 12 / (mass * (a * a + b * b)));
+        this.invInertia = type.sphere
+                ? new Vector3d(1 / (0.4 * mass * type.hx * type.hx))
+                : new Vector3d(12 / (mass * (b * b + c * c)), 12 / (mass * (a * a + c * c)), 12 / (mass * (a * a + b * b)));
         for (int x = -1; x <= 1; x++)
             for (int y = -1; y <= 1; y++)
                 for (int z = -1; z <= 1; z++)
@@ -147,7 +149,7 @@ public final class BigLoot {
     }
 
     public double radius() {
-        return half.length();
+        return type.sphere ? half.x : half.length();
     }
 
     public Location location() {
@@ -165,6 +167,17 @@ public final class BigLoot {
 
     /** 光線が当たる距離（当たらなければ -1）。hitLocal に当たった点（ローカル）を入れる。 */
     public double ray(Vector3d origin, Vector3d dir, double maxLen, Vector3d hitLocal) {
+        if (type.sphere) {
+            Vector3d oc = new Vector3d(origin).sub(pos);
+            double bq = oc.dot(dir), cq = oc.lengthSquared() - half.x * half.x;
+            double disc = bq * bq - cq;
+            if (disc < 0) return -1;
+            double t = -bq - Math.sqrt(disc);
+            if (t < 0) t = 0;
+            if (t > maxLen) return -1;
+            if (hitLocal != null) hitLocal.set(new Quaterniond(rot).conjugate().transform(new Vector3d(oc).fma(t, dir)));
+            return t;
+        }
         Quaterniond inv = new Quaterniond(rot).conjugate();
         Vector3d o = inv.transform(new Vector3d(origin).sub(pos));
         Vector3d d = inv.transform(new Vector3d(dir));
@@ -213,11 +226,24 @@ public final class BigLoot {
         sleepTicks = 0;
     }
 
+    /** 近道の隙間に置く見えない壁。人は通れるが戦利品は通さない。 */
+    static boolean lootWall(Block b) {
+        return b.getType() == org.bukkit.Material.STRUCTURE_VOID;
+    }
+
+    private static boolean solid(Block b) {
+        return lootWall(b) || !b.isPassable();
+    }
+
+    private static BoundingBox box(Block b) {
+        return lootWall(b) ? BoundingBox.of(b) : b.getBoundingBox();
+    }
+
     /** ブロックにめり込んでいたら深さを返し、normal に押し出す向きを入れる。 */
     private double penetration(Vector3d w, Vector3d normal) {
         Block b = world.getBlockAt((int) Math.floor(w.x), (int) Math.floor(w.y), (int) Math.floor(w.z));
-        if (b.isPassable()) return -1;
-        BoundingBox bb = b.getBoundingBox();
+        if (!solid(b)) return -1;
+        BoundingBox bb = box(b);
         if (!bb.contains(w.x, w.y, w.z)) return -1;
         double[][] faces = {
                 {w.x - bb.getMinX(), -1, 0, 0}, {bb.getMaxX() - w.x, 1, 0, 0},
@@ -229,7 +255,7 @@ public final class BigLoot {
             // 押し出した先も固いブロックなら、その面からは出られない
             double ex = w.x + f[1] * (f[0] + 0.03), ey = w.y + f[2] * (f[0] + 0.03), ez = w.z + f[3] * (f[0] + 0.03);
             Block nb = world.getBlockAt((int) Math.floor(ex), (int) Math.floor(ey), (int) Math.floor(ez));
-            boolean blocked = !nb.isPassable() && nb.getBoundingBox().contains(ex, ey, ez);
+            boolean blocked = solid(nb) && box(nb).contains(ex, ey, ez);
             double score = f[0] + (blocked ? 10 : 0);
             if (score < best) {
                 best = score;
@@ -239,6 +265,40 @@ public final class BigLoot {
         if (pick == null) return -1;
         normal.set(pick[1], pick[2], pick[3]);
         return pick[0];
+    }
+
+    /** 今ぶつかっている点: {点x,y,z, 法線x,y,z, めり込み}。 */
+    private List<double[]> contacts() {
+        List<double[]> out = new ArrayList<>();
+        Vector3d n = new Vector3d();
+        if (!type.sphere) {
+            for (Vector3d c : samples) {
+                Vector3d wp = rot.transform(new Vector3d(c)).add(pos);
+                double depth = penetration(wp, n);
+                if (depth >= 0) out.add(new double[]{wp.x, wp.y, wp.z, n.x, n.y, n.z, depth});
+            }
+            return out;
+        }
+        // 球: ブロックの形（階段・ハーフブロックも）の一番近い点で押し返すので、段差の角では斜めに押されて転がって越えられる
+        double r = half.x;
+        for (int x = (int) Math.floor(pos.x - r); x <= (int) Math.floor(pos.x + r); x++)
+            for (int y = (int) Math.floor(pos.y - r); y <= (int) Math.floor(pos.y + r); y++)
+                for (int z = (int) Math.floor(pos.z - r); z <= (int) Math.floor(pos.z + r); z++) {
+                    Block b = world.getBlockAt(x, y, z);
+                    if (!solid(b)) continue;
+                    for (BoundingBox bb : lootWall(b) ? List.of(new BoundingBox(0, 0, 0, 1, 1, 1)) : b.getCollisionShape().getBoundingBoxes()) {
+                        double cx = Math.max(x + bb.getMinX(), Math.min(pos.x, x + bb.getMaxX()));
+                        double cy = Math.max(y + bb.getMinY(), Math.min(pos.y, y + bb.getMaxY()));
+                        double cz = Math.max(z + bb.getMinZ(), Math.min(pos.z, z + bb.getMaxZ()));
+                        n.set(pos.x - cx, pos.y - cy, pos.z - cz);
+                        double d = n.length();
+                        if (d >= r) continue;
+                        if (d < 1e-6) n.set(0, 1, 0);
+                        else n.div(d);
+                        out.add(new double[]{cx, cy, cz, n.x, n.y, n.z, r - d});
+                    }
+                }
+        return out;
     }
 
     /** 1tick進める。戻り値はこのtickで一番強かったぶつかりの速さ。 */
@@ -263,10 +323,10 @@ public final class BigLoot {
                 rot.premul(dq).normalize();
             }
             int contacts = 0;
-            for (Vector3d c : samples) {
-                Vector3d wp = rot.transform(new Vector3d(c)).add(pos);
-                double depth = penetration(wp, n);
-                if (depth < 0) continue;
+            for (double[] ct : contacts()) {
+                Vector3d wp = new Vector3d(ct[0], ct[1], ct[2]);
+                n.set(ct[3], ct[4], ct[5]);
+                double depth = ct[6];
                 contacts++;
                 pos.fma(Math.min(depth, 0.25) * 0.7, n);
                 Vector3d r = wp.sub(pos);
@@ -292,10 +352,10 @@ public final class BigLoot {
                 vel.fma(invMass, jv);
                 ang.add(applyInvInertia(new Vector3d(r).cross(jv)));
             }
-            if (contacts > 0) ang.mul(0.985);
+            if (contacts > 0) ang.mul(type.sphere ? 0.999 : 0.985); // 球はよく転がる
             contactsTotal += contacts;
         }
-        ang.mul(held() ? 0.9 : 0.995);
+        ang.mul(held() ? 0.9 : type.sphere ? 0.999 : 0.995);
         vel.mul(0.995);
         if (pos.y < -20) pos.y = -20;
         if (!held() && contactsTotal > 0 && vel.length() < 0.012 && ang.length() < 0.02) {

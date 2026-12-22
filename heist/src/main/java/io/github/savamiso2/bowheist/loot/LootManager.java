@@ -72,7 +72,7 @@ public final class LootManager {
                 }
                 case CENTER -> {
                     if (nb < 2) {
-                        bothBig(f, s, rnd.nextBoolean() ? BigType.BUST : BigType.CHEST, mult);
+                        bothBig(f, s, centerType(), mult);
                         placed = true;
                     }
                 }
@@ -87,8 +87,13 @@ public final class LootManager {
         if (floor == null || unused.isEmpty()) return null;
         unused.sort((a, b) -> (b.zone() == Floor.Zone.CENTER ? 1 : 0) - (a.zone() == Floor.Zone.CENTER ? 1 : 0));
         Floor.Spot s = unused.removeFirst();
-        bothBig(floor, s, rnd.nextBoolean() ? BigType.BUST : BigType.CHEST, mult(floor) * 1.1);
+        bothBig(floor, s, centerType(), mult(floor) * 1.1);
         return s.loc();
+    }
+
+    private BigType centerType() {
+        BigType[] c = {BigType.BUST, BigType.CHEST, BigType.ORB};
+        return c[rnd.nextInt(c.length)];
     }
 
     private double mult(Floor f) {
@@ -180,7 +185,7 @@ public final class LootManager {
 
     /** 1人が出せる力の上限。重さ×G がこれを超える物は1人だと持ち上がらず引きずる。 */
     public static final double STRENGTH = 0.15;
-    private static final double SPRING = 0.32, DAMP = 0.6, BREAK = 3.6;
+    private static final double SPRING = 0.32, DAMP = 0.6, BREAK = 4.5;
 
     public BigLoot carriedBy(UUID player) {
         for (BigLoot b : bigs) if (b.grabbers.containsKey(player)) return b;
@@ -379,7 +384,11 @@ public final class LootManager {
                     }
                     default -> {}
                 }
-                if (j.lengthSquared() > 0 && !hitBig.pinned) hitBig.impulse(j, hit.sub(hitBig.pos));
+                if (j.lengthSquared() > 0 && !hitBig.pinned) {
+                    // 床との摩擦で止まらないよう少し浮かせる
+                    j.y += 0.25 * Math.sqrt(j.x * j.x + j.z * j.z);
+                    hitBig.impulse(j, hit.sub(hitBig.pos));
+                }
                 if (shooter != null) hitBig.lastToucher = shooter.getUniqueId();
                 double frac = switch (type) {
                     case NORMAL, CUT -> 1;
@@ -404,7 +413,7 @@ public final class LootManager {
         }
     }
 
-    /** 普通の矢が戦利品を押す強さ（矢の速さに掛ける）。 */
+    /** 普通の矢が戦利品を押す強さ（矢の運動量に掛ける。動く量は重さに反比例）。 */
     private static final double ARROW_PUSH = 0.2;
 
     /** 今掴んでいるチーム。 */
