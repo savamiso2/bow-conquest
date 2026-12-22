@@ -59,19 +59,19 @@ public final class LootManager {
             boolean placed = false;
             switch (s.zone()) {
                 case OWN -> {
-                    if (nb < 1 && rnd.nextDouble() < 0.3) {
-                        bothBig(f, s, rnd.nextBoolean() ? BigType.POT : BigType.PAINTING, mult * 0.8);
+                    if (nb < 1 && rnd.nextDouble() < 0.5) {
+                        bothBig(f, s, pick(BigType.NEAR), mult * 0.8);
                         placed = true;
                     }
                 }
                 case MIDDLE -> {
-                    if (nb < 1) {
-                        bothBig(f, s, rnd.nextBoolean() ? BigType.POT : BigType.PAINTING, mult);
+                    if (nb < 2) {
+                        bothBig(f, s, pick(BigType.MIDDLE), mult);
                         placed = true;
                     }
                 }
                 case CENTER -> {
-                    if (nb < 2) {
+                    if (nb < 3) {
                         bothBig(f, s, centerType(), mult);
                         placed = true;
                     }
@@ -92,8 +92,11 @@ public final class LootManager {
     }
 
     private BigType centerType() {
-        BigType[] c = {BigType.BUST, BigType.CHEST, BigType.ORB};
-        return c[rnd.nextInt(c.length)];
+        return pick(BigType.CENTER);
+    }
+
+    private BigType pick(BigType[] from) {
+        return from[rnd.nextInt(from.length)];
     }
 
     private double mult(Floor f) {
@@ -266,6 +269,12 @@ public final class LootManager {
     public void tick(int now) {
         for (BigLoot b : new ArrayList<>(bigs)) {
             b.pinned = now < b.pinnedUntil;
+            // 鈴付きの聖像: 動いている間は鈴が鳴り、ときどき光って位置がばれる
+            if (b.type == BigType.IDOL && b.display != null) {
+                boolean moving = b.vel.lengthSquared() > 0.0025 || !b.grabbers.isEmpty();
+                if (moving && now % 10 == 0) b.world.playSound(b.location(), Sound.BLOCK_BELL_USE, 0.7f, 1.6f + rnd.nextFloat() * 0.3f);
+                b.display.setGlowing(moving && now % 60 < 20);
+            }
             if (b.pinned && now % 4 == 0) b.world.spawnParticle(Particle.ENCHANTED_HIT, b.location(), 4, b.half.x, b.half.y, b.half.z, 0);
             // 綱引き: 敵味方が同時に掴んで3秒たつと、2秒ごとに張力でひびが入る
             if (sides(b).size() == 2) {

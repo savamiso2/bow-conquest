@@ -1,7 +1,7 @@
 """BowHeist のリソースパックを作る。heist/tools で: python3 build_pack.py
 アイコン・3Dの大物・ポーチ画面・HUDグリフ・ポストエフェクトをすべてここで生成する。
 文字の割り当ては Java 側の hud/Glyph.java と合わせること。"""
-import json, os, shutil, random
+import json, os, shutil, random, zlib
 from PIL import Image, ImageDraw
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -395,6 +395,9 @@ def crack_big(im, stage, seed):
 
 # Blockbench で作ったモデル（heist/models/<名前>.json と .png）があればそちらを使う
 MODELS_DIR = os.path.join(ROOT, "models")
+for fn in sorted(os.listdir(MODELS_DIR)):
+    if fn.endswith(".json") and fn[:-5] not in BIG:
+        BIG[fn[:-5]] = []
 for bid in list(BIG):
     src = os.path.join(MODELS_DIR, bid + ".json")
     if not os.path.exists(src):
@@ -402,7 +405,7 @@ for bid in list(BIG):
     m = json.load(open(src, encoding="utf-8"))
     tex = Image.open(os.path.join(MODELS_DIR, bid + ".png")).convert("RGBA")
     for st in range(4):
-        w(f"assets/{NS}/textures/item/big/{bid}_bb_{st}.png", crack_big(tex, st, hash(bid) % 1000 + st))
+        w(f"assets/{NS}/textures/item/big/{bid}_bb_{st}.png", crack_big(tex, st, zlib.crc32(bid.encode()) % 1000 + st))
     for e in m["elements"]:
         for f in e.get("faces", {}).values():
             f["texture"] = "#a"
