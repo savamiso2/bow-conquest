@@ -25,22 +25,37 @@ public final class HandMap {
 
     /** その名前の手作りマップがあれば組み立てて返す。なければ null。 */
     public static Floor build(World world, int index, String name) {
-        try (InputStream raw = HandMap.class.getResourceAsStream("/maps/" + name + ".map")) {
-            if (raw == null) return null;
-            try (DataInputStream in = new DataInputStream(new GZIPInputStream(raw, 1 << 16))) {
-                return read(world, index, in);
-            }
+        try (DataInputStream in = open(name)) {
+            return in == null ? null : read(world, index, in);
         } catch (IOException e) {
             throw new IllegalStateException("マップ " + name + " を読めません", e);
         }
     }
 
-    private static Floor read(World world, int index, DataInputStream in) throws IOException {
-        if (in.readInt() != 1) throw new IOException("知らない形式");
-        int w = in.readInt(), h = in.readInt(), d = in.readInt();
-        int ox = 0, oz = index * Dungeon.FLOOR_GAP;
-        Floor f = new Floor(index, world, ox, oz, w, d);
+    /** ブロックだけを、北西の下の角を (ox, base, oz) にして組み立てる（ロビー用）。 */
+    public static void place(World world, String name, int ox, int base, int oz) {
+        try (DataInputStream in = open(name)) {
+            if (in == null) throw new IOException("ファイルがない");
+            int[] size = size(in);
+            blocks(world, in, size, ox, base, oz);
+        } catch (IOException e) {
+            throw new IllegalStateException("マップ " + name + " を読めません", e);
+        }
+    }
 
+    private static DataInputStream open(String name) throws IOException {
+        InputStream raw = HandMap.class.getResourceAsStream("/maps/" + name + ".map");
+        return raw == null ? null : new DataInputStream(new GZIPInputStream(raw, 1 << 16));
+    }
+
+    /** 東西・高さ・南北。 */
+    private static int[] size(DataInputStream in) throws IOException {
+        if (in.readInt() != 1) throw new IOException("知らない形式");
+        return new int[]{in.readInt(), in.readInt(), in.readInt()};
+    }
+
+    private static void blocks(World world, DataInputStream in, int[] size, int ox, int base, int oz) throws IOException {
+        int w = size[0], d = size[2];
         BlockData[] palette = new BlockData[in.readInt()];
         for (int i = 0; i < palette.length; i++) palette[i] = Bukkit.createBlockData(in.readUTF());
         int runs = in.readInt(), at = 0;
@@ -48,10 +63,19 @@ public final class HandMap {
             BlockData b = palette[in.readInt()];
             // 前の試合で組んだままの所は触らない（2試合目からはほぼ一瞬で終わる）
             for (int n = in.readInt(); n > 0; n--, at++) {
-                Block block = world.getBlockAt(ox + at % w, BASE + at / (w * d), oz + at / w % d);
+                Block block = world.getBlockAt(ox + at % w, base + at / (w * d), oz + at / w % d);
                 if (block.getType() != b.getMaterial() || !block.getBlockData().equals(b)) block.setBlockData(b, false);
             }
         }
+    }
+
+    private static Floor read(World world, int index, DataInputStream in) throws IOException {
+        int[] size = size(in);
+        int w = size[0], d = size[2];
+        int ox = 0, oz = index * Dungeon.FLOOR_GAP;
+        Floor f = new Floor(index, world, ox, oz, w, d);
+
+        blocks(world, in, size, ox, BASE, oz);
 
         Location red = point(f, in);
         red.setYaw(-90);

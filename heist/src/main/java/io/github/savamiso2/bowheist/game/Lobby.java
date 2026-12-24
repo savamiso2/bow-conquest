@@ -3,6 +3,7 @@ package io.github.savamiso2.bowheist.game;
 import io.github.savamiso2.bowheist.BowHeistPlugin;
 import io.github.savamiso2.bowheist.loot.BigType;
 import io.github.savamiso2.bowheist.loot.Items;
+import io.github.savamiso2.bowheist.world.HandMap;
 import io.github.savamiso2.bowheist.world.VoidGenerator;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
@@ -11,7 +12,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.GameRules;
 import org.bukkit.Location;
-import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
@@ -28,22 +28,25 @@ import org.joml.Vector3f;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
 /**
  * 単体サーバー用のロビー。入った人はここに集まり、赤・青の床に立つとそのチームに入る。
- * 人数がそろうとカウントダウンして試合が始まる。奥には戦利品の見本が並ぶ。
+ * 人数がそろうとカウントダウンして試合が始まる。中央に黄金の像、まわりの弧に戦利品の見本が並ぶ。
  */
 public final class Lobby {
-    /** ロビーの床の高さと大きさ。 */
-    private static final int Y = 64, R = 14;
-    private static final int PAD_X = 8, PAD_R = 2;
+    /** ロビーの床の高さ。広間の形は preview-map/lobby.js（書き出しは tools/export_map.js lobby）。 */
+    private static final int Y = 64;
+    /** チームの床（1段高い舞台）の、中心からの距離と半分の幅。 */
+    private static final int PAD_X = 19, PAD_R = 3;
+    private static final float STATUE_SCALE = 5.5f;
 
     private final BowHeistPlugin plugin;
     private final Match match;
     private World world;
     private final List<Entity> props = new ArrayList<>();
-    private TextDisplay board;
+    private final List<TextDisplay> boards = new ArrayList<>();
     private int countdown = -1;
 
     public Lobby(BowHeistPlugin plugin, Match match) {
@@ -56,7 +59,7 @@ public final class Lobby {
     }
 
     public Location spawn() {
-        return new Location(world, 0.5, Y + 1, -8.5, 0, 0);
+        return new Location(world, 0, Y + 1, -16.5, 0, -8);
     }
 
     public boolean in(Player p) {
@@ -76,8 +79,11 @@ public final class Lobby {
         world.setGameRule(GameRules.FALL_DAMAGE, false);
         world.setGameRule(GameRules.SHOW_ADVANCEMENT_MESSAGES, false);
         world.setGameRule(GameRules.LOCATOR_BAR, false);
-        world.setTime(13000);
+        world.setGameRule(GameRules.RANDOM_TICK_SPEED, 0);
+        world.setTime(6000);
         world.setSpawnLocation(spawn());
+        // 誰もいない間にチャンクが外れると、像や見本が消えてしまうので読み込んだままにする
+        for (int x = -2; x < 2; x++) for (int z = -2; z < 2; z++) world.addPluginChunkTicket(x, z, plugin);
         build();
     }
 
@@ -85,61 +91,46 @@ public final class Lobby {
         for (Entity e : props) e.remove();
         props.clear();
         for (Entity e : world.getEntities()) if (!(e instanceof Player)) e.remove();
-        for (int x = -R - 1; x <= R + 1; x++) {
-            for (int z = -R - 1; z <= R + 1; z++) {
-                boolean edge = Math.abs(x) == R + 1 || Math.abs(z) == R + 1;
-                boolean ring = Math.max(Math.abs(x), Math.abs(z)) % 4 == 0;
-                world.getBlockAt(x, Y, z).setType(edge ? Material.POLISHED_BLACKSTONE_BRICKS
-                        : ring ? Material.POLISHED_DEEPSLATE : Material.DEEPSLATE_TILES, false);
-                world.getBlockAt(x, Y - 1, z).setType(Material.BLACKSTONE, false);
-                for (int y = Y + 1; y <= Y + 2; y++)
-                    world.getBlockAt(x, y, z).setType(edge ? Material.POLISHED_BLACKSTONE_WALL : Material.AIR, false);
-                if ((x + z) % 7 == 0 && Math.abs(x) == R + 1 && z % 7 == 0)
-                    world.getBlockAt(x, Y + 3, z).setType(Material.LANTERN, false);
-            }
-        }
+        HandMap.place(world, "lobby", -32, Y - 11, -32);
+        // 中央の像
+        prop(new Location(world, 0, Y + 5 + BigType.STATUE.hy * STATUE_SCALE, 0), BigType.STATUE, STATUE_SCALE, (float) Math.PI, 4f);
         // チームの床
-        for (int dx = -PAD_R; dx <= PAD_R; dx++) {
-            for (int dz = -PAD_R; dz <= PAD_R; dz++) {
-                boolean rim = Math.abs(dx) == PAD_R || Math.abs(dz) == PAD_R;
-                world.getBlockAt(-PAD_X + dx, Y, dz).setType(rim ? Material.RED_GLAZED_TERRACOTTA : Material.RED_CONCRETE, false);
-                world.getBlockAt(PAD_X + dx, Y, dz).setType(rim ? Material.BLUE_GLAZED_TERRACOTTA : Material.BLUE_CONCRETE, false);
-            }
+        for (Side s : Side.values()) {
+            int x = s == Side.RED ? -PAD_X : PAD_X;
+            label(new Location(world, x, Y + 5.2, 0), Component.text(s == Side.RED ? "赤チーム" : "青チーム", s.color)
+                    .append(Component.newline()).append(Component.text("ここに立つと参加", NamedTextColor.GRAY)), 1.6f);
         }
-        for (int[] l : new int[][]{{-R, -R}, {R, -R}, {-R, R}, {R, R}, {-PAD_X, -PAD_R - 1}, {PAD_X, -PAD_R - 1}})
-            world.getBlockAt(l[0], Y + 1, l[1]).setType(Material.SEA_LANTERN, false);
-        label(new Location(world, -PAD_X + 0.5, Y + 3.2, 0.5), Component.text("赤チーム", Side.RED.color)
-                .append(Component.newline()).append(Component.text("ここに立つと参加", NamedTextColor.GRAY)), 1.4f);
-        label(new Location(world, PAD_X + 0.5, Y + 3.2, 0.5), Component.text("青チーム", Side.BLUE.color)
-                .append(Component.newline()).append(Component.text("ここに立つと参加", NamedTextColor.GRAY)), 1.4f);
-        board = label(new Location(world, 0.5, Y + 3.6, -2.5), Component.empty(), 1.2f);
-        // 戦利品の見本（奥の列）
-        BigType[] types = BigType.values();
-        int n = types.length - 1; // 頭は並べない
-        int i = 0;
-        for (BigType t : types) {
-            if (t == BigType.HEAD) continue;
-            int row = i / 10, col = i % 10;
-            double x = -R + 1.8 + col * ((2 * R - 3.6) / 9.0);
-            double z = R - 2.5 - row * 3.5;
-            showcase(new Location(world, x, Y + 1, z), t);
-            i++;
+        // 人数の表示（像の台座の、入口側と両チーム側）
+        boards.clear();
+        for (double[] at : new double[][]{{0, -5.2}, {-5.2, 0}, {5.2, 0}})
+            boards.add(label(new Location(world, at[0], Y + 2.3, at[1]), Component.empty(), 1.1f));
+        // 戦利品の見本: 北と南の弧に10ずつ、安い順（台のブロックは preview-map/lobby.js の STANDS と同じ場所）
+        List<BigType> types = new ArrayList<>(List.of(BigType.values()));
+        types.remove(BigType.HEAD); // 頭は並べない
+        types.sort(Comparator.comparingInt(t -> t.minValue));
+        for (int i = 0; i < types.size(); i++) {
+            double a = Math.toRadians((i < 10 ? -90 : 90) + (i % 10 - 4.5) * 11.4);
+            Location at = new Location(world, Math.floor(Math.cos(a) * 21) + 0.5, Y + 2, Math.floor(Math.sin(a) * 21) + 0.5);
+            showcase(at, types.get(i), (float) Math.atan2(-Math.cos(a), -Math.sin(a)));
         }
-        label(new Location(world, 0.5, Y + 4.2, R - 0.5), Component.text("戦利品の見本", Items.GOLD), 1.6f);
+        for (int z : new int[]{-21, 21}) label(new Location(world, 0, Y + 6.5, z), Component.text("戦利品の見本", Items.GOLD), 1.6f);
     }
 
-    private void showcase(Location at, BigType t) {
-        world.getBlockAt(at.getBlockX(), Y, at.getBlockZ()).setType(Material.GOLD_BLOCK, false);
-        float s = (float) Math.min(1.0, 0.9 / Math.max(t.hy, Math.max(t.hx, t.hz)) * 0.9);
-        ItemDisplay d = world.spawn(at.clone().add(0, t.hy * s, 0), ItemDisplay.class, e -> {
+    /** モデルを1つ飾る。yaw 0 で南向き。 */
+    private void prop(Location center, BigType t, float scale, float yaw, float view) {
+        props.add(world.spawn(center, ItemDisplay.class, e -> {
             e.setItemStack(Items.big(t, 0));
             e.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
-            e.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f((float) Math.PI, 0, 1, 0),
-                    new Vector3f(s), new AxisAngle4f()));
-            e.setBrightness(new Display.Brightness(13, 13));
+            e.setTransformation(new Transformation(new Vector3f(), new AxisAngle4f(yaw, 0, 1, 0), new Vector3f(scale), new AxisAngle4f()));
+            e.setBrightness(new Display.Brightness(14, 14));
+            e.setViewRange(view);
             e.setPersistent(false);
-        });
-        props.add(d);
+        }));
+    }
+
+    private void showcase(Location at, BigType t, float yaw) {
+        float s = (float) Math.min(1.1, 0.8 / Math.max(t.hy, Math.max(t.hx, t.hz)));
+        prop(at.clone().add(0, t.hy * s, 0), t, s, yaw, 1f);
         label(at.clone().add(0, t.hy * s * 2 + 0.45, 0), Component.text(t.name, Items.GOLD)
                 .append(Component.newline()).append(Component.text(t.minValue + "〜" + t.maxValue + "  重さ " + t.mass, NamedTextColor.GRAY)), 0.6f);
     }
@@ -211,7 +202,7 @@ public final class Lobby {
         if (countdown >= 0) status = status.append(Component.text("開始まで " + countdown + " 秒", NamedTextColor.YELLOW));
         else if (!plugin.settings().lobbyAutoStart) status = status.append(Component.text("管理者の /heist start で開始", NamedTextColor.GRAY));
         else status = status.append(Component.text("両チームに1人以上・合計" + min + "人で開始", NamedTextColor.GRAY));
-        if (board != null && board.isValid()) board.text(status);
+        for (TextDisplay b : boards) if (b.isValid()) b.text(status);
         if (countdown > 0 && countdown <= 5)
             for (Player p : world.getPlayers()) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1.4f);
         if (countdown == 0) {
@@ -222,10 +213,9 @@ public final class Lobby {
     }
 
     private Side padUnder(Location l) {
-        int x = l.getBlockX(), z = l.getBlockZ();
-        if (Math.abs(l.getY() - (Y + 1)) > 1.5 || Math.abs(z) > PAD_R) return null;
-        if (Math.abs(x + PAD_X) <= PAD_R) return Side.RED;
-        if (Math.abs(x - PAD_X) <= PAD_R) return Side.BLUE;
+        if (l.getY() < Y + 1.9 || l.getY() > Y + 4 || Math.abs(l.getZ()) > PAD_R) return null;
+        if (Math.abs(l.getX() + PAD_X) <= PAD_R) return Side.RED;
+        if (Math.abs(l.getX() - PAD_X) <= PAD_R) return Side.BLUE;
         return null;
     }
 

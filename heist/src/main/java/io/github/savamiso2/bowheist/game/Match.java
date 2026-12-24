@@ -198,6 +198,10 @@ public final class Match {
             floors[i] = s().handMap ? HandMap.build(world, i, "layer" + (i + 1)) : null; // 手作りがある層だけ
             if (floors[i] == null) floors[i] = new Dungeon(world, seed).build(i);
         }
+        // 広いマップでは、誰からも遠い所のチャンクが外れて戦利品の見た目が消えるので、試合中は読み込んだままにする
+        for (Floor f : floors)
+            for (int x = f.ox >> 4; x <= f.ox + f.w - 1 >> 4; x++)
+                for (int z = f.oz >> 4; z <= f.oz + f.d - 1 >> 4; z++) world.addPluginChunkTicket(x, z, plugin);
         for (Side s : Side.values()) vault.put(s, 0);
         for (Raider r : raiders.values()) {
             r.banked = 0;
@@ -319,6 +323,7 @@ public final class Match {
         loot.clear();
         smokes.clear();
         phase = Phase.IDLE;
+        if (world != null) world.removePluginChunkTickets(plugin);
         World main = Bukkit.getWorlds().getFirst();
         for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(bar);
         for (Raider r : raiders.values()) {

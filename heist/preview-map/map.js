@@ -513,6 +513,6 @@ function shapeBoxes(b, m, x, y, z) {
     default: return [];
   }
 }
-const api = { W, D, H, CX, CZ, WATER, B, blocks, ids, meta, idx, get, inside, build, shapeBoxes, loot, pads, places, falls, shafts: [[87.5, 55.5, 9, 14], [64, 22, 4.4, 18], [111, 89, 4.4, 18], [45, 88, 3.4, 9], [130, 23, 3.4, 9]], hash, noise, DX, DZ, swap };
+const api = { W, D, H, CX, CZ, WATER, B, blocks, ids, meta, idx, get, inside, build, shapeBoxes, loot, pads, places, falls, shafts: [[87.5, 55.5, 9, 14], [64, 22, 4.4, 18], [111, 89, 4.4, 18], [45, 88, 3.4, 9], [130, 23, 3.4, 9]], hash, noise, DX, DZ, swap, raw, put, box, clear, aged, paver };
 if (typeof module !== 'undefined') module.exports = api; else root.BowMap = api;
 })(typeof window !== 'undefined' ? window : globalThis);

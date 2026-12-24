@@ -1,10 +1,12 @@
 // preview-map/map.js の手作りマップを、バニラのブロックに置きかえてプラグイン用に書き出す。
-//   node heist/tools/export_map.js   →  heist/src/main/resources/maps/layer1.map
+//   node heist/tools/export_map.js         →  heist/src/main/resources/maps/layer1.map
+//   node heist/tools/export_map.js lobby   →  heist/src/main/resources/maps/lobby.map （ブロックだけ）
 // 書き出す前に、点対称・到達・出発部屋の閉まりを確かめる。だめなら書き出さずに終わる。
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const M = require('../preview-map/map.js');
-M.build();
+const LOBBY = process.argv[2] === 'lobby';
+(LOBBY ? require('../preview-map/lobby.js') : M).build();
 const { W, D, H, B, blocks, get, idx, meta, inside, hash } = M;
 const FACE = ['east', 'south', 'west', 'north'], DX = M.DX, DZ = M.DZ;
 const fail = [];
@@ -63,10 +65,10 @@ for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x
 const both = (x, y, z, s) => { cell[idx(x, y, z)] = s; cell[idx(W - 1 - x, y, D - 1 - z)] = s; };
 const empty = (x, y, z) => get(x, y, z) === 0 && cell[idx(x, y, z)] === null;
 // 滝
-for (let x = 83; x <= 92; x++) for (let y = 9; y <= 33; y++) if (empty(x, y, 6) && empty(W - 1 - x, y, D - 7)) both(x, y, 6, 'water[level=8]');
+if (!LOBBY) for (let x = 83; x <= 92; x++) for (let y = 9; y <= 33; y++) if (empty(x, y, 6) && empty(W - 1 - x, y, D - 7)) both(x, y, 6, 'water[level=8]');
 // 地下墓地の幅1の口: 人は通れて、戦利品は通れない見えない壁
-for (const x of [34, 48, 68]) for (const y of [2, 3]) both(x, y, 69, 'structure_void');
-for (const z of [61, 62]) for (const y of [8, 9, 10]) if (empty(85, y, z)) both(85, y, z, 'structure_void');
+if (!LOBBY) for (const x of [34, 48, 68]) for (const y of [2, 3]) both(x, y, 69, 'structure_void');
+if (!LOBBY) for (const z of [61, 62]) for (const y of [8, 9, 10]) if (empty(85, y, z)) both(85, y, z, 'structure_void');
 
 // ---- 2. 到達の確認（プラグインの当たり判定と同じ考え方）
 const height = (x, y, z) => {
@@ -100,15 +102,20 @@ function reach(sx, sy, sz, big, shut) {
   return seen;
 }
 const touches = (S, p) => { for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) for (let e = -1; e <= 1; e++) if (S.has(idx(Math.floor(p.x) + a, Math.floor(p.y) + e, Math.floor(p.z) + c))) return true; return false; };
-const START = [11, 12, 56];
-const GATES = [[20, 12, 52, 20, 17, 59], [20, 18, 54, 20, 18, 57], [11, 12, 44, 14, 15, 44], [11, 12, 67, 16, 15, 67], [15, 16, 67, 16, 16, 67]];
+const START = LOBBY ? [88, 12, 39] : [11, 12, 56];
+const GATES = LOBBY ? [] : [[20, 12, 52, 20, 17, 59], [20, 18, 54, 20, 18, 57], [11, 12, 44, 14, 15, 44], [11, 12, 67, 16, 15, 67], [15, 16, 67, 16, 16, 67]];
 const people = reach(...START, false), carry = reach(...START, true), locked = reach(...START, false, GATES);
-for (const p of [...M.pads, ...M.loot]) if (!touches(people, p) || !touches(carry, p)) fail.push(`運べない場所: ${p.name || p.zone} ${p.x},${p.y},${p.z}`);
-for (const i of locked) { const x = i % W; if (x > 21 || Math.floor(i / W) % D < 43 || Math.floor(i / W) % D > 68) { fail.push(`準備中に出発部屋から出られる ${x},${Math.floor(i / (W * D))},${Math.floor(i / W) % D}`); break; } }
+for (const p of LOBBY ? [] : [...M.pads, ...M.loot]) if (!touches(people, p) || !touches(carry, p)) fail.push(`運べない場所: ${p.name || p.zone} ${p.x},${p.y},${p.z}`);
+if (LOBBY) for (const i of people) { // 像の台に登れず、広間の外へ出られず、両チームの床に行ける
+  const r = Math.hypot(i % W - M.CX, Math.floor(i / W) % D - M.CZ);
+  if (r < 4 || r > 29) { fail.push(`行けてはいけない場所: ${i % W},${Math.floor(i / (W * D))},${Math.floor(i / W) % D}`); break; }
+}
+if (LOBBY) for (const x of [69, 106]) if (!people.has(idx(x, 13, 56))) fail.push('チームの床に行けない');
+if (!LOBBY) for (const i of locked) { const x = i % W; if (x > 21 || Math.floor(i / W) % D < 43 || Math.floor(i / W) % D > 68) { fail.push(`準備中に出発部屋から出られる ${x},${Math.floor(i / (W * D))},${Math.floor(i / W) % D}`); break; } }
 for (const [x0, y0, z0, x1, y1, z1] of GATES) for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) if (get(x, y, z)) fail.push(`門の中にブロック: ${x},${y},${z} ${name(x, y, z)}`);
 let odd = 0;
 for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) if (M.swap[get(x, y, z)] !== get(W - 1 - x, y, D - 1 - z)) { if (height(x, y, z) !== height(W - 1 - x, y, D - 1 - z)) odd++; }
-if (odd) fail.push('点対称でない場所: ' + odd);
+if (odd && !LOBBY) fail.push('点対称でない場所: ' + odd);
 
 // ---- 3. 暗すぎる足元に、見えない明かりを足す（バニラの明るさで計算。赤青で同じ場所に置く）
 const EMIT = { lantern: 15, soul_lantern: 10, shroomlight: 15, sea_lantern: 15 };
@@ -144,10 +151,14 @@ const i32 = v => { const b = Buffer.alloc(4); b.writeInt32BE(v); out.push(b); },
 const utf = s => { const t = Buffer.from(s), b = Buffer.alloc(2); b.writeUInt16BE(t.length); out.push(b, t); };
 const palette = ['air'], at = new Map([['air', 0]]);
 const runs = [];
-for (const s of cell) { const k = s || 'air'; if (!at.has(k)) { at.set(k, palette.length); palette.push(k); } const v = at.get(k), l = runs[runs.length - 1]; if (l && l[0] === v) l[1]++; else runs.push([v, 1]); }
-i32(1); i32(W); i32(H); i32(D);
+// ロビーは真ん中の 64×64 だけ
+const [X0, Z0, OW, OD] = LOBBY ? [56, 24, 64, 64] : [0, 0, W, D];
+const area = LOBBY ? cell.filter((s, i) => { const x = i % W - X0, z = Math.floor(i / W) % D - Z0; return x >= 0 && x < OW && z >= 0 && z < OD; }) : cell;
+for (const s of area) { const k = s || 'air'; if (!at.has(k)) { at.set(k, palette.length); palette.push(k); } const v = at.get(k), l = runs[runs.length - 1]; if (l && l[0] === v) l[1]++; else runs.push([v, 1]); }
+i32(1); i32(OW); i32(H); i32(OD);
 i32(palette.length); palette.forEach(s => utf('minecraft:' + s));
 i32(runs.length); runs.forEach(([v, n]) => { i32(v); i32(n); });
+if (!LOBBY) {
 START.forEach((v, k) => f64(v + (k === 1 ? 0 : .5)));
 i32(GATES.length); GATES.forEach(g => g.forEach(i32));
 const red = M.pads.filter(p => p.team === 'red');
@@ -156,6 +167,7 @@ i32(red.length); red.forEach(p => { utf(p.name); f64(p.x); f64(p.y); f64(p.z); }
 const spots = M.loot.filter((p, i) => p.zone === 'top' || i % 2 === 0);
 const group = p => p.zone === 'own' ? `own${p.x}` : p.zone === 'mid' ? (p.y > 15 ? 'library' : p.z > 70 ? 'market' : 'plaza') : p.zone;
 i32(spots.length); spots.forEach(p => { utf(p.zone); utf(group(p)); f64(p.x); f64(p.y); f64(p.z); });
-const file = path.join(__dirname, '../src/main/resources/maps/layer1.map');
+}
+const file = path.join(__dirname, '../src/main/resources/maps/' + (LOBBY ? 'lobby' : 'layer1') + '.map');
 fs.writeFileSync(file, zlib.gzipSync(Buffer.concat(out), { level: 9 }));
-console.log(`${W}×${D}×${H} 置くブロック ${cell.filter(Boolean).length} 種類 ${palette.length} 明かり ${added * 2} 戦利品の場所 ${spots.length} ${(fs.statSync(file).size / 1024).toFixed(0)}KB`);
+console.log(`${OW}×${OD}×${H} 置くブロック ${cell.filter(Boolean).length} 種類 ${palette.length} 明かり ${added * 2} ${(fs.statSync(file).size / 1024).toFixed(0)}KB`);
