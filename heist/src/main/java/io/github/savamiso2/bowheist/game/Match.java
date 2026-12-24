@@ -10,6 +10,7 @@ import io.github.savamiso2.bowheist.loot.Items;
 import io.github.savamiso2.bowheist.loot.LootManager;
 import io.github.savamiso2.bowheist.world.Dungeon;
 import io.github.savamiso2.bowheist.world.Floor;
+import io.github.savamiso2.bowheist.world.HandMap;
 import io.github.savamiso2.bowheist.world.VoidGenerator;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.key.Key;
@@ -188,12 +189,14 @@ public final class Match {
         world.setGameRule(GameRules.IMMEDIATE_RESPAWN, true);
         world.setGameRule(GameRules.MOB_GRIEFING, false);
         world.setGameRule(GameRules.LOCATOR_BAR, false);
-        world.setTime(18000);
+        world.setGameRule(GameRules.RANDOM_TICK_SPEED, 0); // つたや花が育って形が変わらないように
+        world.setTime(6000); // 天井の穴から昼の光が落ちる。穴のない層には影響しない
         // 1層・2層・3層はそれぞれ決まったマップ（シード固定）。戦利品の場所と種類は毎回ランダム
         floors = new Floor[ROUNDS];
         for (int i = 0; i < ROUNDS; i++) {
             long seed = s().mapSeeds[i] != 0 ? s().mapSeeds[i] : System.nanoTime() + i;
-            floors[i] = new Dungeon(world, seed).build(i);
+            floors[i] = s().handMap ? HandMap.build(world, i, "layer" + (i + 1)) : null; // 手作りがある層だけ
+            if (floors[i] == null) floors[i] = new Dungeon(world, seed).build(i);
         }
         for (Side s : Side.values()) vault.put(s, 0);
         for (Raider r : raiders.values()) {

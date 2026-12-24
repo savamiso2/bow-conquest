@@ -59,7 +59,7 @@ public final class Dungeon {
     public Floor build(int index) {
         placed.clear();
         int ox = 0, oz = index * FLOOR_GAP;
-        f = new Floor(index, world, ox, oz);
+        f = new Floor(index, world, ox, oz, W, D);
         p = PALETTES[Math.min(index, PALETTES.length - 1)];
 
         fill(ox - 1, Y - DEPTH - 1, oz - 1, ox + W, Y + HEIGHT + 1, oz + D, Material.AIR);
@@ -139,7 +139,7 @@ public final class Dungeon {
                     if (c == 3 && r == 1 && x > ox + c * CELL + 6) continue; // 中央は半分だけ（相方が反対側）
                     Integer y = stand(x, zz);
                     if (y == null) continue;
-                    f.spots.add(new Floor.Spot(new Location(world, x + 0.5, y, zz + 0.5), z, c, r, false));
+                    f.spots.add(new Floor.Spot(new Location(world, x + 0.5, y, zz + 0.5), z, c + "," + r));
                 }
             }
         }
@@ -406,8 +406,9 @@ public final class Dungeon {
             case OPEN -> e.side() == Side.RED ? Material.RED_CONCRETE : Material.BLUE_CONCRETE;
         };
         World w = e.center().getWorld();
+        int y = (int) e.pad().getMinY() - 1;
         for (int x = (int) e.pad().getMinX(); x < e.pad().getMaxX(); x++)
-            for (int z = (int) e.pad().getMinZ(); z < e.pad().getMaxZ(); z++) w.getBlockAt(x, Y, z).setType(m, false);
+            for (int z = (int) e.pad().getMinZ(); z < e.pad().getMaxZ(); z++) w.getBlockAt(x, y, z).setType(m, false);
     }
 
     public static void gates(Floor f, boolean closed) {
@@ -521,7 +522,7 @@ public final class Dungeon {
 
     /** 点対称の位置。 */
     public static Location mirror(Floor f, Location l) {
-        double mx = f.ox + W - (l.getX() - f.ox), mz = f.oz + D - (l.getZ() - f.oz);
+        double mx = f.ox + f.w - (l.getX() - f.ox), mz = f.oz + f.d - (l.getZ() - f.oz);
         Location m = l.clone();
         m.setX(mx);
         m.setZ(mz);

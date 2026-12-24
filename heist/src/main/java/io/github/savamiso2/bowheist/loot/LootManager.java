@@ -54,9 +54,12 @@ public final class LootManager {
         unused.clear();
         double mult = mult(f);
         Map<String, Integer> perCell = new HashMap<>();
-        for (Floor.Spot s : f.spots) {
+        // マップは固定でも、どの場所に出るかは毎回変わる
+        List<Floor.Spot> spots = new ArrayList<>(f.spots);
+        java.util.Collections.shuffle(spots, rnd);
+        for (Floor.Spot s : spots) {
             if (nearPad(f, s.loc())) continue;
-            String cell = s.col() + "," + s.row();
+            String cell = s.group();
             int nb = perCell.getOrDefault(cell, 0);
             boolean placed = false;
             switch (s.zone()) {
@@ -77,6 +80,13 @@ public final class LootManager {
                         bothBig(f, s, centerType(), mult);
                         placed = true;
                     }
+                }
+                case TOP -> {
+                    // 真ん中の目玉: 1つだけ、高め
+                    BigType t = centerType();
+                    Location a = place(f, s.loc(), t);
+                    if (a != null) spawnBig(t, (int) Math.round(t.maxValue * mult * 1.25), a, null);
+                    placed = true;
                 }
             }
             if (placed) perCell.put(cell, nb + 1);

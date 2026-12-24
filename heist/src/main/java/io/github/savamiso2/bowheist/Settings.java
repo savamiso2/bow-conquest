@@ -9,6 +9,8 @@ public final class Settings {
     public final String worldName;
     /** 1層・2層・3層のマップのシード。0 ならその層は試合ごとに新しいマップ。 */
     public final long[] mapSeeds = new long[3];
+    /** 1層に手作りマップを使う（false なら自動生成）。 */
+    public final boolean handMap;
     public final int loadoutSeconds, roundSeconds, resultSeconds;
     public final int[] reinforceAt;
     public final double[] roundMult;
@@ -25,6 +27,7 @@ public final class Settings {
         long[] defSeeds = {1001, 2002, 3003};
         List<Long> ls = c.getLongList("map-seeds");
         for (int i = 0; i < 3; i++) mapSeeds[i] = i < ls.size() ? ls.get(i) : defSeeds[i];
+        handMap = c.getBoolean("hand-made-map", true);
         loadoutSeconds = c.getInt("timing.loadout-seconds", 40);
         roundSeconds = c.getInt("timing.round-seconds", 360);
         resultSeconds = c.getInt("timing.result-seconds", 20);

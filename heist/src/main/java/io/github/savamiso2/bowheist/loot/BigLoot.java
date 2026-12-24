@@ -313,6 +313,16 @@ public final class BigLoot {
             ang.zero();
             return 0;
         }
+        // 水に落ちた物は沈まずに浮く（拾いに行けるように）
+        int wet = 0;
+        for (int i = -1; i <= 1; i++) {
+            if (world.getBlockAt((int) Math.floor(pos.x), (int) Math.floor(pos.y + i * half.y), (int) Math.floor(pos.z)).getType() == org.bukkit.Material.WATER) wet++;
+        }
+        if (wet > 0) {
+            force.y += G * mass * 0.6 * wet;
+            vel.mul(1 - 0.06 * wet);
+            ang.mul(1 - 0.06 * wet);
+        }
         double dt = 1.0 / SUB, impact = 0;
         int contactsTotal = 0;
         Vector3d n = new Vector3d();
