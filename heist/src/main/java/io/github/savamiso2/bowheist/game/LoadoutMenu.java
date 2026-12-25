@@ -6,7 +6,7 @@ import io.papermc.paper.datacomponent.DataComponentTypes;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Bukkit;
-import org.bukkit.Sound;
+import io.github.savamiso2.bowheist.hud.Sfx;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
@@ -60,7 +60,7 @@ public final class LoadoutMenu implements InventoryHolder {
                 if (raider.loadout.size() >= 2) raider.loadout.removeFirst();
                 raider.loadout.add(a);
             }
-            p.playSound(p.getLocation(), Sound.UI_BUTTON_CLICK, 0.6f, 1.3f);
+            Sfx.to(p, "select", 0.7, 1);
             render();
         }
     }

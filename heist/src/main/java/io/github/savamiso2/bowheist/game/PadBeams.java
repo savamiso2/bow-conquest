@@ -60,6 +60,23 @@ final class PadBeams {
         }, 2L);
     }
 
+    /** 柱の高さ。 */
+    double height(Floor.Exit e) {
+        return room(e);
+    }
+
+    /** 搬入された時に、柱がふくらんで戻る。 */
+    void pulse(Floor.Exit e) {
+        ItemDisplay d = beams.get(e);
+        if (d == null || !d.isValid()) return;
+        d.setInterpolationDelay(0);
+        d.setInterpolationDuration(3);
+        d.setTransformation(shape(e, room(e), 1.3f));
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            if (beams.get(e) == d && d.isValid()) size(d, e, room(e), 12);
+        }, 4L);
+    }
+
     void clear() {
         beams.values().forEach(ItemDisplay::remove);
         beams.clear();
@@ -73,7 +90,11 @@ final class PadBeams {
 
     /** 床から height だけ伸びた筒。床とちらつかないよう、少し浮かせて少し細くする。 */
     private static Transformation shape(Floor.Exit e, float height) {
-        float wide = (float) (e.pad().getMaxX() - e.pad().getMinX()) - 0.06f;
+        return shape(e, height, 1);
+    }
+
+    private static Transformation shape(Floor.Exit e, float height, float k) {
+        float wide = ((float) (e.pad().getMaxX() - e.pad().getMinX()) - 0.06f) * k;
         return new Transformation(new Vector3f(0, height / 2 + 0.02f, 0), new Quaternionf(), new Vector3f(wide, height, wide), new Quaternionf());
     }
 

@@ -2,6 +2,7 @@ package io.github.savamiso2.bowheist.game;
 
 import io.github.savamiso2.bowheist.BowHeistPlugin;
 import io.github.savamiso2.bowheist.K;
+import io.github.savamiso2.bowheist.hud.Sfx;
 import io.github.savamiso2.bowheist.loot.Items;
 import io.papermc.paper.event.player.PlayerArmSwingEvent;
 import net.kyori.adventure.text.Component;
@@ -116,7 +117,7 @@ public final class PlayerListener implements Listener {
         if (type != Arrow.NORMAL) dmg *= 0.5; // 特殊矢は人には半分
         if (type == Arrow.CUT) match.cut(victim, vr);
         e.setDamage(Math.max(1, dmg));
-        if (head) shooter.playSound(shooter.getLocation(), org.bukkit.Sound.ENTITY_ARROW_HIT_PLAYER, 1f, 1.6f);
+        if (head) Sfx.to(shooter, "headshot", 1, 1);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -176,7 +177,7 @@ public final class PlayerListener implements Listener {
         if (Items.shardValue(item.getItemStack()) < 0) return;
         if (match.loot().pickup(r, item)) {
             item.remove();
-            p.playSound(p.getLocation(), org.bukkit.Sound.ITEM_BUNDLE_INSERT, 0.7f, 1.2f);
+            Sfx.to(p, "coins", 0.7, 1);
         } else if (match.tick() - r.lastFullMsg > 40) {
             r.lastFullMsg = match.tick();
             p.sendActionBar(Component.text("欠片は" + Raider.MAX_SHARDS + "個まで。自分の搬入口に入ると預けられる", NamedTextColor.RED));

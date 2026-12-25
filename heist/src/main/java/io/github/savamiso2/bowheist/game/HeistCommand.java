@@ -92,6 +92,7 @@ public final class HeistCommand implements CommandExecutor, TabCompleter {
             "/heist test round <1-3>  そのラウンドの準備からやり直す",
             "/heist test time <秒>  今の段階の残り時間を変える",
             "/heist test pads  搬入口を今すぐ次へ移す",
+            "/heist test result  結果画面を今すぐ見る（何も運んでいなければ見本を積む）",
             "/heist test spawn <種類|list> [値段]  戦利品を目の前に出す",
             "/heist test clear  戦利品を全部消す（試合は続く）",
             "/heist test arrows  特殊矢を補充",
@@ -123,6 +124,7 @@ public final class HeistCommand implements CommandExecutor, TabCompleter {
                 say(sender, "残り " + sec + " 秒にしました", true);
             }
             case "pads" -> say(sender, match.movePadsNow() ? "搬入口を移しました" : "ラウンド中だけ使えます", true);
+            case "result" -> say(sender, match.showResultNow() ? "結果画面を出しました" : "試合中だけ使えます", true);
             case "spawn" -> {
                 if (args.length < 3 || args[2].equalsIgnoreCase("list")) {
                     StringBuilder b = new StringBuilder("種類: ");
@@ -200,7 +202,7 @@ public final class HeistCommand implements CommandExecutor, TabCompleter {
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) return List.of("start", "stop", "skip", "team", "join", "leave", "lobby", "status", "test");
         if (args.length == 2 && args[0].equalsIgnoreCase("test"))
-            return List.of("solo", "round", "time", "pads", "spawn", "clear", "arrows", "down", "revive", "vault", "god", "hitbox", "lobby", "reload");
+            return List.of("solo", "round", "time", "pads", "result", "spawn", "clear", "arrows", "down", "revive", "vault", "god", "hitbox", "lobby", "reload");
         if (args.length == 3 && args[0].equalsIgnoreCase("test") && args[1].equalsIgnoreCase("spawn")) {
             java.util.List<String> l = new java.util.ArrayList<>(List.of("list"));
             for (BigType t : BigType.values()) l.add(t.name().toLowerCase());

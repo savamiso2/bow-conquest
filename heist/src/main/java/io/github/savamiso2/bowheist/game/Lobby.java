@@ -1,6 +1,8 @@
 package io.github.savamiso2.bowheist.game;
 
 import io.github.savamiso2.bowheist.BowHeistPlugin;
+import io.github.savamiso2.bowheist.hud.Glyph;
+import io.github.savamiso2.bowheist.hud.Sfx;
 import io.github.savamiso2.bowheist.loot.BigType;
 import io.github.savamiso2.bowheist.loot.Items;
 import io.github.savamiso2.bowheist.world.HandMap;
@@ -12,11 +14,12 @@ import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.GameRules;
 import org.bukkit.Location;
-import org.bukkit.Sound;
+import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.block.data.BlockData;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.ItemDisplay;
@@ -29,7 +32,9 @@ import org.joml.Vector3f;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 単体サーバー用のロビー。入った人はここに集まり、赤・青の床に立つとそのチームに入る。
@@ -48,6 +53,11 @@ public final class Lobby {
     private final List<Entity> props = new ArrayList<>();
     private final List<TextDisplay> boards = new ArrayList<>();
     private int countdown = -1;
+    /** 前の試合の結果（像の前の戦利品の山と、順位の表示）。次の試合が始まるまで残す。 */
+    private final List<Entity> pile = new ArrayList<>();
+    private int pileId;
+    /** 土台を置く前のブロック。片付ける時に戻す。 */
+    private final Map<Location, BlockData> underPile = new HashMap<>();
 
     public Lobby(BowHeistPlugin plugin, Match match) {
         this.plugin = plugin;
@@ -88,6 +98,7 @@ public final class Lobby {
     }
 
     private void build() {
+        clearResult();
         for (Entity e : props) e.remove();
         props.clear();
         for (Entity e : world.getEntities()) if (!(e instanceof Player)) e.remove();
@@ -166,6 +177,62 @@ public final class Lobby {
                 Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(600))));
     }
 
+    /** 結果画面: 像の前、戦利品の山を見る場所へ。 */
+    public void view(Player p, int index) {
+        p.setGameMode(GameMode.ADVENTURE);
+        Location at = new Location(world, ((index % 9) - 4) * 1.3, Y + 1, -18 - (index / 9 % 2) * 1.1, 0, -6);
+        p.teleport(at);
+    }
+
+    /** 像の前に、運び込んだ戦利品を積む。head は勝敗、total は最後に出す金額、lines は順位など。 */
+    void showResult(List<LootPile.Take> takes, Component head, int total, Component left, Component right) {
+        clearResult();
+        int id = pileId;
+        Location base = new Location(world, 0, Y + 1, -12);
+        List<LootPile.Slot> slots = LootPile.pack(takes, System.nanoTime());
+        TextDisplay sum = label(new Location(world, 0, Y + 5.2, -12), head, 1.7f);
+        pile.add(sum);
+        pile.add(label(new Location(world, -6.2, Y + 2.2, -12.5), left, 0.9f));
+        pile.add(label(new Location(world, 6.2, Y + 2.2, -12.5), right, 0.9f));
+        if (slots.isEmpty()) {
+            sum.text(money(head, total));
+            return;
+        }
+        for (int x = -3; x < 3; x++) {
+            for (int z = -2; z < 2; z++) {
+                double h = LootPile.mound(x, z);
+                if (h >= 1) mound(x, 0, z, Material.RAW_GOLD_BLOCK);
+                if (h == 0.5 || h == 1.5) mound(x, (int) h, z, Material.WAXED_CUT_COPPER_SLAB);
+            }
+        }
+        int[] run = new int[1];
+        LootPile.drop(plugin, base, slots, pile, () -> id == pileId, n -> {
+            run[0] += slots.get(n - 1).take().value();
+            boolean last = n == slots.size(); // 欠片のぶんは最後にまとめて足す
+            sum.text(money(head, last ? total : Math.min(run[0], total)));
+            if (last) Sfx.at(base, "bank", 2, 1);
+        });
+    }
+
+    private void mound(int x, int y, int z, Material m) {
+        Location l = new Location(world, x, Y + 1 + y, z - 12);
+        underPile.put(l, l.getBlock().getBlockData());
+        l.getBlock().setType(m, false);
+    }
+
+    private static Component money(Component head, int v) {
+        return head.append(Component.newline()).append(Component.text("$" + Glyph.money(v), Items.GOLD));
+    }
+
+    public void clearResult() {
+        pileId++;
+        for (Entity e : pile) e.remove();
+        props.removeAll(pile);
+        pile.clear();
+        underPile.forEach((l, b) -> l.getBlock().setBlockData(b, false));
+        underPile.clear();
+    }
+
     /** 2tickごと。床でチーム選び、落ちた人を戻す、カウントダウン。 */
     public void tick(int now) {
         if (world == null || match.running()) {
@@ -180,7 +247,7 @@ public final class Lobby {
             Raider r = match.raider(p);
             if (on != null && (r == null || r.side != on)) {
                 match.join(p, on);
-                p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 0.8f, on == Side.RED ? 1.2f : 1.6f);
+                Sfx.at(p.getLocation(), "join", 0.9, 1);
             }
             p.setFoodLevel(20);
         }
@@ -204,7 +271,7 @@ public final class Lobby {
         else status = status.append(Component.text("両チームに1人以上・合計" + min + "人で開始", NamedTextColor.GRAY));
         for (TextDisplay b : boards) if (b.isValid()) b.text(status);
         if (countdown > 0 && countdown <= 5)
-            for (Player p : world.getPlayers()) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_HAT, 1f, 1.4f);
+            for (Player p : world.getPlayers()) Sfx.to(p, "count", 1, 1);
         if (countdown == 0) {
             countdown = -1;
             String err = match.start();
@@ -220,6 +287,7 @@ public final class Lobby {
     }
 
     public void unload() {
+        clearResult();
         for (Entity e : props) e.remove();
         props.clear();
     }

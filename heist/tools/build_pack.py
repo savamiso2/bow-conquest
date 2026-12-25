@@ -468,6 +468,51 @@ for name, col, rings in (("red", "#ff5a46", True), ("blue", "#4a96ff", True), ("
         ]})
     w(f"assets/{NS}/items/pad/{name}.json", {"model": {"type": "minecraft:model", "model": f"{NS}:item/pad/{name}"}})
 
+# ---------------------------------------------------------------- 掴む光の帯（z 方向に 1 の長さ。芯は不透明、外は半透明）
+def band_frame(col, k, frames, hot):
+    im = Image.new("RGBA", (16, 32))
+    for y in range(32):
+        d = abs(((y / 32) * 2 + k / frames) % 1 - 0.5)
+        pulse = max(0.0, 1 - d / 0.22)
+        for x in range(8):       # 左半分 = 外の光
+            edge = 1 - abs(x - 3.5) / 5
+            m = min(1.0, pulse * 0.6 + hot * 0.4)
+            im.putpixel((x, y), tuple(int(c + (255 - c) * m) for c in col[:3]) + (int(min(1, (0.26 + 0.42 * pulse + 0.2 * hot) * edge) * 255),))
+        for x in range(8, 16):   # 右半分 = 芯
+            m = 0.6 + 0.4 * max(pulse, hot)
+            im.putpixel((x, y), tuple(int(c + (255 - c) * m) for c in col[:3]) + (255,))
+    return im
+
+
+for name, col in (("red", "#ff5a46"), ("blue", "#4a96ff")):
+    for hot in (0, 1):
+        n = name + ("_tug" if hot else "")
+        frames = 8
+        sheet = Image.new("RGBA", (16, 32 * frames))
+        for k in range(frames):
+            sheet.paste(band_frame(rgb(col), k, frames, hot), (0, 32 * k))
+        tex = f"assets/{NS}/textures/item/grab/{n}.png"
+        w(tex, sheet)
+        w(tex + ".mcmeta", {"animation": {"width": 16, "height": 32, "frametime": 1 if hot else 2}})
+
+        def tube(lo, hi, u0, u1):
+            f = lambda flip, rot: {"uv": [u0, 16, u1, 0] if flip else [u0, 0, u1, 16], "texture": "#a", **({"rotation": rot} if rot else {})}
+            return {"from": [lo, lo, 0], "to": [hi, hi, 16],
+                    "faces": {"up": f(False, 0), "down": f(True, 0), "east": f(False, 90), "west": f(False, 270)}}
+        w(f"assets/{NS}/models/item/grab/{n}.json", {
+            "textures": {"a": f"{NS}:item/grab/{n}", "particle": f"{NS}:item/grab/{n}"},
+            "elements": [tube(5.5, 10.5, 8, 16), tube(0, 16, 0, 8)]})
+        w(f"assets/{NS}/items/grab/{n}.json", {"model": {"type": "minecraft:model", "model": f"{NS}:item/grab/{n}"}})
+
+# ---------------------------------------------------------------- 効果音（tools/build_sounds.py が heist/sounds/ に作る）
+SOUNDS = {}
+for fn in sorted(os.listdir(os.path.join(ROOT, "sounds"))):
+    if fn.endswith(".ogg"):
+        SOUNDS.setdefault(fn[:-4].rsplit("_", 1)[0], []).append(f"{NS}:{fn[:-4]}")
+        os.makedirs(os.path.join(PACK, "assets", NS, "sounds"), exist_ok=True)
+        shutil.copyfile(os.path.join(ROOT, "sounds", fn), os.path.join(PACK, "assets", NS, "sounds", fn))
+w(f"assets/{NS}/sounds.json", {k: {"sounds": v} for k, v in SOUNDS.items()})
+
 # ---------------------------------------------------------------- fonts: HUD icons + pouch background
 FONT_TEX = f"assets/{NS}/textures/font"
 

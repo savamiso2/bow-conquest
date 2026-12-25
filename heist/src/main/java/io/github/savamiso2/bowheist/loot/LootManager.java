@@ -5,6 +5,7 @@ import io.github.savamiso2.bowheist.game.Arrow;
 import io.github.savamiso2.bowheist.game.Match;
 import io.github.savamiso2.bowheist.game.Raider;
 import io.github.savamiso2.bowheist.game.Side;
+import io.github.savamiso2.bowheist.hud.Sfx;
 import io.github.savamiso2.bowheist.world.Dungeon;
 import io.github.savamiso2.bowheist.world.Floor;
 import net.kyori.adventure.text.Component;
@@ -16,6 +17,7 @@ import org.bukkit.entity.AbstractArrow;
 import org.bukkit.entity.Display;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Item;
+import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.TextDisplay;
 import org.bukkit.persistence.PersistentDataType;
@@ -41,6 +43,7 @@ public final class LootManager {
     private final Map<AbstractArrow, Vector> arrows = new HashMap<>();
     private final List<Floor.Spot> unused = new ArrayList<>();
     private Floor floor;
+    private final GrabBeams grabBeams = new GrabBeams();
 
     public LootManager(Match match) {
         this.match = match;
@@ -302,7 +305,7 @@ public final class LootManager {
         Raider r = match.raider(p);
         if (r != null) b.lastSide = r.side;
         b.wake();
-        p.playSound(p.getLocation(), Sound.BLOCK_BEACON_POWER_SELECT, 0.35f, 1.8f);
+        Sfx.to(p, "grab", 0.8, 1);
     }
 
     /** 手を離す。勢いはそのまま残る（振りながら離すと飛んでいく）。 */
@@ -310,7 +313,7 @@ public final class LootManager {
         if (b.grabbers.remove(player) == null) return;
         b.wake();
         Player p = org.bukkit.Bukkit.getPlayer(player);
-        if (p != null) p.playSound(p.getLocation(), Sound.BLOCK_BEACON_DEACTIVATE, 0.3f, 1.8f);
+        if (p != null) Sfx.to(p, "release", 0.7, 1);
     }
 
     /** 左クリックで押し出すように投げる。 */
@@ -324,7 +327,29 @@ public final class LootManager {
         b.impulse(j, r.mul(0.5));
         for (UUID u : new ArrayList<>(b.grabbers.keySet())) release(b, u);
         b.lastToucher = p.getUniqueId();
-        p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.8f, 0.7f);
+        Sfx.at(p.getLocation(), "throw", 0.9, 1);
+    }
+
+    /** 搬入された物を、演出つきで片付ける。 */
+    public void ascend(BigLoot b, Location pad, double height, int value, net.kyori.adventure.text.format.TextColor color, Runnable done) {
+        for (UUID u : new ArrayList<>(b.grabbers.keySet())) match.onCarryLost(u);
+        b.grabbers.clear();
+        bigs.remove(b);
+        ItemDisplay d = b.detach();
+        if (d == null || !d.isValid()) {
+            done.run();
+            return;
+        }
+        spawned.add(d);
+        Ascend.play(match.plugin(), d, pad, height, b.half.y, color, () -> {
+            done.run();
+            money(pad.clone().add(0, height * 0.5, 0), value, 3f);
+        });
+    }
+
+    /** 浮かぶ金額。 */
+    public void money(Location at, int value, float size) {
+        spawned.add(Ascend.money(match.plugin(), at, value, Items.GOLD, size));
     }
 
     public void remove(BigLoot b) {
@@ -355,15 +380,16 @@ public final class LootManager {
             // 鈴付きの聖像: 動いている間は鈴が鳴り、ときどき光って位置がばれる
             if (b.type == BigType.IDOL && b.display != null) {
                 boolean moving = b.vel.lengthSquared() > 0.0025 || !b.grabbers.isEmpty();
-                if (moving && now % 10 == 0) b.world.playSound(b.location(), Sound.BLOCK_BELL_USE, 0.7f, 1.6f + rnd.nextFloat() * 0.3f);
+                if (moving && now % 10 == 0) Sfx.at(b.location(), "idol", 1.2, 0.95 + rnd.nextFloat() * 0.1);
                 b.display.setGlowing(moving && now % 60 < 20);
             }
             if (b.pinned && now % 4 == 0) b.world.spawnParticle(Particle.ENCHANTED_HIT, b.location(), 4, b.half.x, b.half.y, b.half.z, 0);
             // 綱引き: 敵味方が同時に掴んで3秒たつと、2秒ごとに張力でひびが入る
             if (sides(b).size() == 2) {
                 if (b.tugSince < 0) b.tugSince = now;
+                if ((now - b.tugSince) % 24 == 0) Sfx.at(b.location(), "tug", 1.1, 1);
                 if (now - b.tugSince >= 60 && (now - b.tugSince) % 40 == 0) {
-                    b.world.playSound(b.location(), Sound.BLOCK_WOOD_BREAK, 0.8f, 0.6f);
+                    Sfx.at(b.location(), "crack", 1, 1);
                     hurt(b, b.hitFraction(), null);
                     if (!bigs.contains(b)) continue;
                 }
@@ -389,7 +415,7 @@ public final class LootManager {
                 if (err.length() > BREAK) {
                     release(b, en.getKey());
                     match.onCarryLost(en.getKey());
-                    p.playSound(p.getLocation(), Sound.ENTITY_ITEM_BREAK, 0.5f, 1.4f);
+                    Sfx.to(p, "snap", 0.9, 1);
                     continue;
                 }
                 Vector pv = p.getVelocity();
@@ -401,7 +427,8 @@ public final class LootManager {
                 b.force.add(f);
                 b.torque.add(new org.joml.Vector3d(r).cross(f));
                 b.wake();
-                beam(p, gp, now);
+                Raider holder = match.raider(p);
+                grabBeams.show(p, holder == null ? Side.RED : holder.side, gp, Math.min(1, f.length() / STRENGTH), b.tugSince >= 0, now);
             }
 
             double impact = b.step();
@@ -410,15 +437,17 @@ public final class LootManager {
                 // 出てすぐ: 落ち着くまで削らない
             } else if (hurt > 0.3 && now - b.lastDamageTick > 6) {
                 b.lastDamageTick = now;
-                b.world.playSound(b.location(), Sound.BLOCK_DECORATED_POT_HIT, (float) Math.min(1.5, 0.6 + impact), 0.8f);
+                Sfx.loot(b.location(), "slam", b.type, Math.min(1.5, 0.6 + impact), 1);
+                if (!b.isHead()) Sfx.at(b.location(), "crack", 0.7, 1);
                 if (!b.isHead()) hurt(b, b.hitFraction() * (hurt > 0.6 ? 2 : 1), null);
                 if (!bigs.contains(b)) continue;
             } else if (impact > 0.1) {
-                b.world.playSound(b.location(), Sound.BLOCK_WOOD_HIT, (float) Math.min(1, impact * 3), 0.8f);
+                Sfx.loot(b.location(), "bump", b.type, Math.min(1, impact * 3), 1);
             }
             bumpPlayers(b, now);
             if (!b.asleep || b.held()) b.sync();
         }
+        grabBeams.sweep(now);
         // 大物どうし
         for (int i = 0; i < bigs.size(); i++) {
             for (int k = i + 1; k < bigs.size(); k++) collide(bigs.get(i), bigs.get(k));
@@ -456,7 +485,7 @@ public final class LootManager {
                 org.joml.Vector3d hit = new org.joml.Vector3d(o).fma(best, dir);
                 Location at = new Location(a.getWorld(), hit.x, hit.y, hit.z);
                 a.getWorld().spawnParticle(Particle.BLOCK, at, 12, 0.1, 0.1, 0.1, CLAY);
-                a.getWorld().playSound(at, Sound.BLOCK_DECORATED_POT_HIT, 1f, 1.2f);
+                Sfx.loot(at, "hit", hitBig.type, 1.2, 1);
                 Vector av = a.getVelocity();
                 org.joml.Vector3d j = new org.joml.Vector3d(av.getX(), av.getY(), av.getZ()).mul(ARROW_PUSH);
                 Player shooter = a.getShooter() instanceof Player sp ? sp : null;
@@ -530,26 +559,6 @@ public final class LootManager {
         return n;
     }
 
-    private void beam(Player p, org.joml.Vector3d to, int now) {
-        if (now % 2 != 0) return;
-        Location hand = p.getEyeLocation().add(0, -0.35, 0);
-        Vector side = hand.getDirection().crossProduct(new Vector(0, 1, 0));
-        if (side.lengthSquared() > 1e-6) hand.add(side.normalize().multiply(0.3));
-        Raider r = match.raider(p);
-        org.bukkit.Color c = r == null ? org.bukkit.Color.WHITE
-                : r.side == io.github.savamiso2.bowheist.game.Side.RED ? org.bukkit.Color.fromRGB(0xFF8A8A) : org.bukkit.Color.fromRGB(0x8AC4FF);
-        Particle.DustOptions dust = new Particle.DustOptions(c, 0.55f);
-        Vector a = hand.toVector(), d = new Vector(to.x, to.y, to.z).subtract(a);
-        int n = (int) Math.max(3, d.length() * 4);
-        for (int i = 1; i <= n; i++) {
-            double t = i / (double) n;
-            // 少したわませる
-            double sag = Math.sin(Math.PI * t) * -0.12;
-            Vector q = a.clone().add(d.clone().multiply(t)).add(new Vector(0, sag, 0));
-            p.getWorld().spawnParticle(Particle.DUST, q.getX(), q.getY(), q.getZ(), 1, 0, 0, 0, 0, dust);
-        }
-    }
-
     private final Map<UUID, Integer> bumpCd = new HashMap<>();
 
     /** 走ってくる人に押され、飛んできた物は人に当たる。 */
@@ -616,7 +625,7 @@ public final class LootManager {
             a.vel.fma(-j * a.invMass, n);
             b.vel.fma(j * b.invMass, n);
             if (-vn > 0.3) {
-                a.world.playSound(a.location(), Sound.BLOCK_DECORATED_POT_HIT, 1f, 1f);
+                Sfx.loot(a.location(), "slam", a.type, 0.9, 1);
             }
         }
         // 少し触れているだけなら起こさない（隣り合う物が眠れるように）
@@ -645,7 +654,7 @@ public final class LootManager {
     /** 壊れた: 破片は合計で基本価値の25%（壊れる直前の40%より必ず少ない）。 */
     private void shatter(BigLoot b) {
         Location at = b.location().add(0, 0.4, 0);
-        b.world.playSound(at, Sound.BLOCK_DECORATED_POT_SHATTER, 1.2f, 0.9f);
+        Sfx.loot(at, "break", b.type, 1.6, 1);
         b.world.spawnParticle(Particle.BLOCK, at, 40, 0.3, 0.3, 0.3, CLAY);
         int n = 3 + rnd.nextInt(3);
         int total = (int) Math.round(b.baseValue * 0.25);
@@ -660,6 +669,7 @@ public final class LootManager {
     public void clear() {
         for (BigLoot b : bigs) b.remove();
         bigs.clear();
+        grabBeams.clear();
         for (Entity e : spawned) if (e.isValid()) e.remove();
         spawned.clear();
         arrows.clear();

@@ -440,8 +440,8 @@ public final class BigLoot {
         }
         if (label != null && label.isValid()) {
             if (isHead()) {
-                org.bukkit.OfflinePlayer op = org.bukkit.Bukkit.getOfflinePlayer(owner);
-                label.text(Component.text((op.getName() == null ? "?" : op.getName()) + " の頭", NamedTextColor.WHITE)
+                String name = owner == null ? null : org.bukkit.Bukkit.getOfflinePlayer(owner).getName(); // テストで出した頭は持ち主なし
+                label.text(Component.text((name == null ? "?" : name) + " の頭", NamedTextColor.WHITE)
                         .append(Component.text("  搬入口へ運ぶと復活", Items.MUTED)));
             } else {
                 double f = condition();
@@ -459,6 +459,12 @@ public final class BigLoot {
             display.setTransformation(transform());
         }
         if (label != null && label.isValid()) label.teleport(location().add(0, radius() + 0.35, 0));
+    }
+
+    /** 名札だけ消して、見た目を渡す（搬入の演出用）。 */
+    ItemDisplay detach() {
+        if (label != null) label.remove();
+        return display;
     }
 
     void remove() {
