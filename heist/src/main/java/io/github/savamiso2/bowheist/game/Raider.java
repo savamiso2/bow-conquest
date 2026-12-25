@@ -42,9 +42,11 @@ public final class Raider {
     public final List<Integer> shards = new ArrayList<>();
     /** 頭になっている間（HEAD・DOWN）の頭。 */
     public BigLoot head;
-    /** 止まってスニークしている tick 数と、最後に頭になった・戻った tick、最後に跳ねた tick。 */
-    public int sneakTicks, tuckTick = -100, hopTick = -100;
-    public org.bukkit.Location sneakAt;
+    /** 最後に頭になった・戻った tick と、最後に跳ねた tick。 */
+    public int tuckTick = -100, hopTick = -100;
+    /** 前の tick にスニークしていたかと、その時の場所。 */
+    public boolean sneaking;
+    public org.bukkit.Location lastAt;
     public int downTick;
 
     public int banked;       // この試合で運び込んだ合計

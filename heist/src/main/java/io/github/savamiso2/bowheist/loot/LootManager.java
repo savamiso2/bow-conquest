@@ -209,8 +209,8 @@ public final class LootManager {
     }
 
     /** 頭を置く。live は、倒れたのではなくスニークで頭になった時。 */
-    public BigLoot spawnHead(Player p, boolean live) {
-        BigLoot b = new BigLoot(BigType.HEAD, 0, p.getLocation(), p.getUniqueId());
+    public BigLoot spawnHead(Player p, Location at, Vector speed, boolean live) {
+        BigLoot b = new BigLoot(BigType.HEAD, 0, at, p.getUniqueId());
         b.live = live;
         b.graceUntil = match.tick() + 60;
         b.spawn();
@@ -220,7 +220,7 @@ public final class LootManager {
             b.lastSide = r.side;
             b.ownerSide = r.side;
         }
-        b.vel.set(p.getVelocity().getX(), live ? 0 : 0.15, p.getVelocity().getZ());
+        b.vel.set(speed.getX(), speed.getY(), speed.getZ());
         b.wake();
         return b;
     }

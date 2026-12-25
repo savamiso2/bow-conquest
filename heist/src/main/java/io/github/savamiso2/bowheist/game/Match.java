@@ -723,7 +723,7 @@ public final class Match {
         r.deaths++;
         r.state = Raider.State.DOWN;
         r.downTick = tick;
-        r.head = r.head != null ? loot.deaden(r.head) : loot.spawnHead(p, false);
+        r.head = r.head != null ? loot.deaden(r.head) : loot.spawnHead(p, at, new Vector(p.getVelocity().getX(), 0.15, p.getVelocity().getZ()), false);
         p.closeInventory();
         p.getInventory().clear();
         carrySlow(p, null);
@@ -745,12 +745,11 @@ public final class Match {
     private void followHead(Player p, Raider r) {
         if (r.head != null && loot.bigs.contains(r.head)) {
             if (p.getSpectatorTarget() != null) p.setSpectatorTarget(null);
-            if (p.getFlySpeed() != 0) p.setFlySpeed(0); // 視点は頭についていくだけ
-            HeadCam.follow(p, r.head.location().add(0, EYE, 0));
+            cam.follow(p, r.head.location().add(0, EYE, 0));
             return;
         }
         r.head = null;
-        if (p.getFlySpeed() == 0) p.setFlySpeed(FLY);
+        cam.free(r.id);
         if (p.getSpectatorTarget() instanceof Player t && raider(t) != null && raider(t).alive()) return;
         for (Raider o : raiders.values()) {
             Player op = o.player();
@@ -761,34 +760,40 @@ public final class Match {
         }
     }
 
-    /** 頭の中心から目までの高さと、ふつうの飛ぶ速さ。 */
+    /** 頭の中心から目までの高さ。 */
     private static final double EYE = 0.32;
-    private static final float FLY = 0.1f;
-    /** 止まったままこの tick 数スニークすると頭になる。 */
-    private static final int TUCK = 10;
+    private final HeadCam cam = new HeadCam();
+
+    /** スニークで頭の視点から降りないようにする。 */
+    public boolean headSeat(UUID id, org.bukkit.entity.Entity seat) {
+        return cam.holds(id, seat);
+    }
 
     // ------------------------------------------------------------------ スニークで頭だけになる
 
-    /** 止まってスニークし続けたら頭になる。物を持っている・弓を引いている・空中にいる間はならない。 */
+    /** スニークを押した瞬間に頭になる。物を持っている・弓を引いている時に押しても、ならない（離して押し直す）。 */
     private void sneak(Player p, Raider r) {
-        Location l = p.getLocation();
-        boolean still = p.isSneaking() && p.isOnGround() && r.carrying == null && !p.isHandRaised()
-                && (r.sneakAt == null || r.sneakAt.getWorld() == l.getWorld() && r.sneakAt.distanceSquared(l) < 0.0009);
-        r.sneakAt = l;
-        r.sneakTicks = still ? r.sneakTicks + 1 : 0;
-        if (r.sneakTicks >= TUCK && tick - r.tuckTick > 10) tuck(p, r);
+        Location l = p.getLocation(), last = r.lastAt;
+        boolean pressed = p.isSneaking() && !r.sneaking;
+        r.sneaking = p.isSneaking();
+        r.lastAt = l;
+        if (!pressed || r.carrying != null || p.isHandRaised() || tick - r.tuckTick < 4) return;
+        // 走る・跳ぶ勢いを頭に引きつぐ
+        Vector v = last == null || last.getWorld() != l.getWorld() ? new Vector() : l.toVector().subtract(last.toVector());
+        if (v.lengthSquared() > 1) v.zero();
+        tuck(p, r, v);
     }
 
-    public void tuck(Player p, Raider r) {
+    public void tuck(Player p, Raider r, Vector speed) {
         if (phase != Phase.ROUND || !r.alive()) return;
         if (r.carrying != null) dropCarry(p, r);
         r.state = Raider.State.HEAD;
         r.tuckTick = tick;
-        r.sneakTicks = 0;
-        r.head = loot.spawnHead(p, true);
+        r.head = loot.spawnHead(p, p.getLocation().add(0, 1.15, 0), speed, true); // 頭のあった高さから落ちる
         p.closeInventory();
         p.setGameMode(GameMode.SPECTATOR);
-        p.setFlySpeed(0);
+        cam.follow(p, r.head.location().add(0, EYE, 0));
+        lowSent.remove(r.id);
         p.getWorld().spawnParticle(Particle.POOF, p.getLocation().add(0, 0.9, 0), 10, 0.2, 0.5, 0.2, 0.02);
         Sfx.at(p.getLocation(), "lift", 0.7, 1.2);
     }
@@ -802,21 +807,22 @@ public final class Match {
             return;
         }
         BigLoot h = r.head;
-        if (!p.isSneaking() && tick - r.tuckTick >= 4 && untuck(p, r)) return;
-        org.bukkit.Input in = p.getCurrentInput();
+        org.bukkit.Input in = p.getCurrentInput(); // 乗っている間は isSneaking が消えるので、押しているキーを見る
+        if (!in.isSneak() && tick - r.tuckTick >= 2 && untuck(p, r)) return;
         double f = (in.isForward() ? 1 : 0) - (in.isBackward() ? 1 : 0), s = (in.isLeft() ? 1 : 0) - (in.isRight() ? 1 : 0);
         if (f != 0 || s != 0) {
             double yaw = Math.toRadians(p.getLocation().getYaw()), n = Math.hypot(f, s);
             loot.roll(h, (-Math.sin(yaw) * f + Math.cos(yaw) * s) / n, (Math.cos(yaw) * f + Math.sin(yaw) * s) / n);
         }
         if (in.isJump() && tick - r.hopTick > 12 && loot.hop(h)) r.hopTick = tick;
-        HeadCam.follow(p, h.location().add(0, EYE, 0));
+        cam.follow(p, h.location().add(0, EYE, 0));
     }
 
     /** 体に戻る。投げられて飛んでいる間と、立てる広さがない所では戻れない。 */
     private boolean untuck(Player p, Raider r) {
         BigLoot h = r.head;
-        if (!h.held() && !h.grounded()) return false;
+        if (h.held()) r.tuckTick = -100;
+        else if (!h.grounded() && tick - r.tuckTick > 12) return false; // なった直後なら、落ちきる前でも戻れる
         Location at = standing(h.location().subtract(0, h.half.y, 0));
         if (at == null) {
             if (tick % 20 == 0) notice(p, "せまくて体に戻れない。広い所へ", Hud.ALERT);
@@ -831,12 +837,13 @@ public final class Match {
         r.head = null;
         r.state = Raider.State.ALIVE;
         r.tuckTick = tick;
-        r.sneakAt = null;
+        r.lastAt = null;
+        r.sneaking = true; // 押し直すまで次の頭にはならない
+        cam.free(r.id);
         at.setYaw(p.getLocation().getYaw());
         at.setPitch(p.getLocation().getPitch());
         p.teleport(at);
         p.setGameMode(GameMode.ADVENTURE);
-        p.setFlySpeed(FLY);
         p.setFallDistance(0);
         syncArrows(p, r);
         Sfx.at(at, "release", 0.8, 1.1);
@@ -885,8 +892,8 @@ public final class Match {
             r.head = null;
         }
         r.state = Raider.State.ALIVE;
+        cam.free(r.id);
         p.setSpectatorTarget(null);
-        p.setFlySpeed(FLY);
         at.setYaw(p.getLocation().getYaw());
         p.teleport(at);
         p.setGameMode(GameMode.ADVENTURE);
@@ -900,7 +907,7 @@ public final class Match {
 
     /** 試合中にサーバーに入り直した。 */
     public void rejoin(Player p) {
-        p.setFlySpeed(FLY); // 頭のまま抜けた人は速さ0が残っている
+        cam.free(p.getUniqueId());
         Raider r = raider(p);
         if (!running()) {
             if (plugin.lobby() != null) plugin.lobby().send(p);
@@ -941,6 +948,7 @@ public final class Match {
     }
 
     public void quit(Player p) {
+        cam.free(p.getUniqueId());
         Raider r = raider(p);
         if (r == null || phase != Phase.ROUND) return;
         if (r.alive() || r.state == Raider.State.HEAD) die(p, r, null);
@@ -958,15 +966,15 @@ public final class Match {
         fx.clear(p);
         carrySlow(p, null);
         p.getInventory().clear();
+        cam.free(p.getUniqueId());
         p.setGameMode(GameMode.SURVIVAL);
-        p.setFlySpeed(FLY);
         heal(p);
     }
 
     // ------------------------------------------------------------------ kit & arrows
 
     public void kit(Player p, Raider r) {
-        p.setFlySpeed(FLY);
+        cam.free(r.id);
         PlayerInventory inv = p.getInventory();
         inv.clear();
         for (int i = 0; i < 9; i++) inv.setItem(i, Items.bow());

@@ -224,6 +224,12 @@ public final class PlayerListener implements Listener {
         if (down != 0) match.wheel(e.getPlayer(), r, down);
     }
 
+    /** 頭になっている間は見えない席に乗せて視点を動かしている。スニークで降りないようにする。 */
+    @EventHandler(ignoreCancelled = true)
+    public void onDismount(org.bukkit.event.entity.EntityDismountEvent e) {
+        if (e.isCancellable() && e.getEntity() instanceof Player p && match.headSeat(p.getUniqueId(), e.getDismounted())) e.setCancelled(true);
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void onSwap(PlayerSwapHandItemsEvent e) {
         Player p = e.getPlayer();
