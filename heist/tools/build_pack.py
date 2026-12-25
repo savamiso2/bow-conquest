@@ -630,6 +630,48 @@ float vignette(vec2 uv, float inner, float outer) {
 }
 """
 
+SMOKE = """
+#include <minecraft:globals.glsl>
+
+float grain(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    vec4 h = fract(sin(vec4(0.0, 1.0, 57.0, 58.0) + dot(i, vec2(1.0, 57.0))) * 43758.547);
+    return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
+
+float billow(vec2 p) {
+    float v = 0.0, a = 0.5;
+    for (int i = 0; i < 5; i++) {
+        v += a * grain(p);
+        p = mat2(1.6, 1.2, -1.2, 1.6) * p + 17.0;
+        a *= 0.5;
+    }
+    return v;
+}
+
+void main() {
+    float t = GameTime * 1200.0, aspect = OutSize.x / OutSize.y;
+    vec2 p = (texCoord - 0.5) * vec2(aspect, 1.0) * 2.6;
+    vec2 swirl = vec2(billow(p + vec2(0.0, -t * 0.35)), billow(p + vec2(5.2, t * 0.28)));
+    float puff = billow(p * 1.1 + 2.6 * swirl + vec2(t * 0.22, -t * 0.30));
+
+    // 奥の景色は、煙のゆれに合わせて歪み、輪郭が分からないくらいぼける
+    vec2 at = texCoord + (swirl - 0.5) * 0.07 * Amount;
+    vec3 c = vec3(0.0);
+    for (int i = 0; i < 20; i++) {
+        float r = sqrt((float(i) + 0.5) / 20.0) * 0.045 * Amount, g = float(i) * 2.39996;
+        c += texture(InSampler, clamp(at + vec2(cos(g) / aspect, sin(g)) * r, 0.001, 0.999)).rgb;
+    }
+    c /= 20.0;
+
+    float gap = smoothstep(0.42, 0.30, puff) * (1.0 - 0.7 * vignette(texCoord, 0.2, 0.8));
+    float cover = clamp(Amount * (0.975 - 0.30 * gap), 0.0, 1.0);
+    vec3 smoke = Color * mix(0.50, 1.22, smoothstep(0.25, 0.72, puff));
+    fragColor = vec4(mix(c, smoke, cover), 1.0);
+}
+"""
+
 SHADERS = {
     # 抱えている間: 周りが少し暗く温かい色になり、視野が狭くなった感じ
     "carry": ("CarryConfig", [("Strength", "float", 0.35), ("Tint", "vec3", [0.42, 0.27, 0.12])], """
@@ -657,14 +699,10 @@ void main() {
     fragColor = vec4(c, 1.0);
 }
 """),
-    "smoke": ("SmokeConfig", [("Amount", "float", 0.6), ("Color", "vec3", [0.62, 0.60, 0.64])], """
-void main() {
-    vec3 c = texture(InSampler, texCoord).rgb;
-    float v = 0.6 + 0.4 * vignette(texCoord, 0.0, 0.7);
-    c = mix(c, Color, Amount * v);
-    fragColor = vec4(c, 1.0);
-}
-"""),
+    # 煙の中: ほとんど見えない。うずまく煙の切れ間から、ぼやけて揺れる景色がときどき覗く
+    "smoke": ("SmokeConfig", [("Amount", "float", 1.0), ("Color", "vec3", [0.60, 0.59, 0.62])], SMOKE),
+    # 煙のふち: 出入りがいきなり切りかわらないよう、薄い煙
+    "smoke_edge": ("SmokeConfig", [("Amount", "float", 0.55), ("Color", "vec3", [0.60, 0.59, 0.62])], SMOKE),
     # 脱出の瞬間: 金色にふわっと明るく
     "extract": ("ExtractConfig", [("Strength", "float", 0.55), ("Glow", "vec3", [1.0, 0.85, 0.45])], """
 void main() {

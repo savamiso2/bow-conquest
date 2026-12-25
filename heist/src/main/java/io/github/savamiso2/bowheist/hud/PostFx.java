@@ -12,9 +12,9 @@ import java.util.UUID;
 /** 画面エフェクト（26.3 のポストエフェクト）。出したい一覧が変わった時だけ送る。 */
 public final class PostFx {
     public static final Key CARRY = key("carry"), LOW_HEALTH = key("low_health"), DOWNED = key("downed"),
-            SMOKE = key("smoke"), EXTRACT = key("extract");
+            SMOKE = key("smoke"), SMOKE_EDGE = key("smoke_edge"), EXTRACT = key("extract");
     /** 重ねる順（後ろほど上）。 */
-    public static final List<Key> ORDER = List.of(SMOKE, CARRY, LOW_HEALTH, DOWNED, EXTRACT);
+    public static final List<Key> ORDER = List.of(SMOKE_EDGE, SMOKE, CARRY, LOW_HEALTH, DOWNED, EXTRACT);
 
     private final Map<UUID, List<Key>> sent = new HashMap<>();
     private final Map<UUID, Map<Key, Integer>> pulses = new HashMap<>();
@@ -38,6 +38,7 @@ public final class PostFx {
             m.values().removeIf(t -> t <= now);
             want.addAll(m.keySet());
         }
+        if (want.contains(SMOKE)) want.remove(SMOKE_EDGE);
         List<Key> list = new ArrayList<>();
         for (Key k : ORDER) if (want.contains(k)) list.add(k);
         if (list.equals(sent.get(p.getUniqueId()))) return;

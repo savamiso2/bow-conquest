@@ -18,15 +18,15 @@
      {
       "name": "Amount",
       "type": "float",
-      "value": 0.6
+      "value": 1.0
      },
      {
       "name": "Color",
       "type": "vec3",
       "value": [
-       0.62,
        0.6,
-       0.64
+       0.59,
+       0.62
       ]
      }
     ]

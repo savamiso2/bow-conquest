@@ -585,7 +585,10 @@ public final class Match {
             if (tick % 3 == 0) f.world.spawnParticle(Particle.CAMPFIRE_COSY_SMOKE, c, 6, 1.6, 0.8, 1.6, 0.005);
             for (Raider r : raiders.values()) {
                 Player p = r.player();
-                if (p != null && r.alive() && p.getLocation().distanceSquared(c) < 3.5 * 3.5) fx.pulse(p, PostFx.SMOKE, tick + 8);
+                if (p == null || !(r.alive() || r.state == Raider.State.HEAD)) continue;
+                double away = p.getEyeLocation().distance(c);
+                if (away < 3.5) fx.pulse(p, PostFx.SMOKE, tick + 3);
+                else if (away < 4.5) fx.pulse(p, PostFx.SMOKE_EDGE, tick + 3);
             }
         }
 
