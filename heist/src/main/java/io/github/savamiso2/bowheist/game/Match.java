@@ -1110,8 +1110,13 @@ public final class Match {
             soon = !next.isEmpty();
             if (r != null) pointer = pointer(p, r);
         }
-        return new Hud.Top(r == null ? null : r.side, vault(Side.RED), vault(Side.BLUE), (left + 19) / 20, left / (double) Math.max(1, phaseEnd - phaseStart),
-                round, move, moveSec, soon, pointer, Math.min(1, tick % 100 / 40.0));
+        return new Hud.Top(vault(Side.RED), vault(Side.BLUE), (left + 19) / 20, round, ROUNDS, move, moveSec, soon, !active.isEmpty(), pointer, glint(0));
+    }
+
+    /** HUDの縁を走る光の位置。6秒ごとに1.5秒だけ動かし、あとは 0（同じ中身なので送らない）。 */
+    private double glint(int delay) {
+        int t = (tick - delay + 120) % 120;
+        return t < 30 ? t / 30.0 : 0;
     }
 
     /** 自分の搬入口（開いていなければ次の場所）の向きと距離。 */
@@ -1132,22 +1137,21 @@ public final class Match {
         if (phase == Phase.RESULT) return Hud.plain("あなたの運び込み $" + Glyph.money(r.banked), Hud.GOLD);
         if (phase == Phase.ROUND && r.state == Raider.State.DOWN) {
             int total = (active.isEmpty() ? s().firstPadSeconds : s().padSeconds) * 20, left = Math.max(0, moveAt - tick);
-            return Hud.down(r.head == null ? 0 : BigTypeHp.HEAD - r.head.headHits, left / (double) Math.max(1, total), (left + 19) / 20, notice);
+            return Hud.down(r.head == null ? 0 : BigTypeHp.HEAD - r.head.headHits, BigTypeHp.HEAD, left / (double) Math.max(1, total), (left + 19) / 20, notice, glint(20));
         }
         Hud.Carry carry = null;
         if (r.carrying != null) {
             BigLoot b = r.carrying;
             int need = b.isHead() ? 1 : (int) Math.ceil(b.mass * BigLoot.G / LootManager.STRENGTH);
             carry = new Hud.Carry(b.isHead() ? "味方か敵の頭" : b.type.name, b.isHead() ? -1 : b.value(), b.condition(), b.grabbers.size(), need);
-            if (notice == null && tick - r.carryTick < 60) notice = new Hud.Notice(b.grabbers.size() < need ? "重い。もう1人いると持ち上がる" : "右クリックで投げる  シフト+左で降ろす", Hud.DIM);
+            if (notice == null && tick - r.carryTick < 60) notice = new Hud.Notice(b.grabbers.size() < need ? "重い。もう1人いると持ち上がる" : "右クリックで投げる  シフト+左で降ろす", Hud.WAIT);
         }
         if (notice == null && phase == Phase.LOADOUT) notice = new Hud.Notice("Fで特殊矢を選び直す", Hud.GOLD);
         List<Hud.Ammo> special = new ArrayList<>();
         for (Arrow a : r.loadout) special.add(new Hud.Ammo(a, phase == Phase.LOADOUT ? 2 : r.count(a), a == r.arrow));
-        AttributeInstance max = p.getAttribute(Attribute.MAX_HEALTH);
         double reload = r.reloadUntil > 0 ? Math.max(0, Math.min(1, 1 - (r.reloadUntil - tick) / (double) RELOAD_TICKS)) : -1;
-        return Hud.low(new Hud.Low(p.getHealth(), max == null ? 20 : max.getValue(), r.bandage, r.normal, Raider.MAG, reload, r.arrow == Arrow.NORMAL, special,
-                r.shards.size(), Raider.MAX_SHARDS, r.shardValue(), carry), notice);
+        return Hud.low(new Hud.Low(r.bandage, r.normal, Raider.MAG, reload, r.arrow == Arrow.NORMAL, special,
+                r.shards.size(), Raider.MAX_SHARDS, r.shardValue(), carry, reload >= 0 ? 0 : glint(20)), notice);
     }
 
     private static final class BigTypeHp {

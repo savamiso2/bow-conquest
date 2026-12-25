@@ -2,227 +2,227 @@
  "providers": [
   {
    "type": "bitmap",
-   "file": "bowheist:font/hud/block_5x1.png",
-   "height": 18,
-   "ascent": 6,
+   "file": "bowheist:font/hud/top.png",
+   "height": 36,
+   "ascent": 8,
    "chars": [
     "\ue000"
    ]
   },
   {
    "type": "bitmap",
-   "file": "bowheist:font/hud/block_2x1.png",
-   "height": 32,
-   "ascent": 8,
+   "file": "bowheist:font/hud/band.png",
+   "height": 17,
+   "ascent": 11,
    "chars": [
     "\ue001"
    ]
   },
   {
    "type": "bitmap",
-   "file": "bowheist:font/hud/block_1x1.png",
-   "height": 28,
-   "ascent": -25,
+   "file": "bowheist:font/hud/band_carry.png",
+   "height": 17,
+   "ascent": 11,
    "chars": [
     "\ue002"
    ]
   },
   {
    "type": "bitmap",
-   "file": "bowheist:font/hud/block_10x1.png",
-   "height": 20,
-   "ascent": -29,
+   "file": "bowheist:font/hud/band_down.png",
+   "height": 17,
+   "ascent": 11,
    "chars": [
     "\ue003"
    ]
   },
   {
    "type": "bitmap",
-   "file": "bowheist:font/hud/block_4x1.png",
-   "height": 40,
-   "ascent": -25,
+   "file": "bowheist:font/hud/tag.png",
+   "height": 17,
+   "ascent": -29,
    "chars": [
     "\ue004"
    ]
   },
   {
    "type": "bitmap",
-   "file": "bowheist:font/hud/block_10x1.png",
-   "height": 9,
-   "ascent": -47,
+   "file": "bowheist:font/hud/pips.png",
+   "height": 5,
+   "ascent": 5,
    "chars": [
-    "\ue005"
+    "\ue005\ue006\ue007"
    ]
   },
   {
    "type": "bitmap",
-   "file": "bowheist:font/hud/block_1x1.png",
-   "height": 24,
-   "ascent": -31,
-   "chars": [
-    "\ue006"
-   ]
-  },
-  {
-   "type": "bitmap",
-   "file": "bowheist:font/hud/block_6x1.png",
-   "height": 7,
-   "ascent": -48,
-   "chars": [
-    "\ue007"
-   ]
-  },
-  {
-   "type": "bitmap",
-   "file": "bowheist:font/hud/block_20x1.png",
-   "height": 6,
-   "ascent": -22,
+   "file": "bowheist:font/hud/lead.png",
+   "height": 5,
+   "ascent": 6,
    "chars": [
     "\ue008"
    ]
   },
   {
    "type": "bitmap",
-   "file": "bowheist:font/hud/block_4x1.png",
-   "height": 12,
-   "ascent": -30,
+   "file": "bowheist:font/hud/coin.png",
+   "height": 11,
+   "ascent": -1,
    "chars": [
     "\ue009"
    ]
   },
   {
    "type": "bitmap",
-   "file": "bowheist:font/hud/block_1x1.png",
-   "height": 36,
-   "ascent": -3,
+   "file": "bowheist:font/hud/gate.png",
+   "height": 6,
+   "ascent": -16,
    "chars": [
     "\ue00a"
    ]
   },
   {
    "type": "bitmap",
-   "file": "bowheist:font/hud/block_8x1.png",
-   "height": 6,
+   "file": "bowheist:font/hud/fill4.png",
+   "height": 4,
    "ascent": -17,
    "chars": [
-    "\ue00b"
+    "\ue00b\ue00c\ue00d\ue00e\ue00f\ue010"
    ]
   },
   {
    "type": "bitmap",
-   "file": "bowheist:font/hud/num_big.png",
-   "height": 14,
-   "ascent": 5,
+   "file": "bowheist:font/hud/big.png",
+   "height": 12,
+   "ascent": -1,
    "chars": [
-    "\ue00c\ue00d\ue00e\ue00f\ue010\ue011\ue012\ue013\ue014\ue015\ue016\ue017\ue018\ue019"
+    "\ue011\ue012\ue013\ue014\ue015\ue016\ue017\ue018\ue019\ue01a\ue01b"
    ]
   },
   {
    "type": "bitmap",
-   "file": "bowheist:font/hud/num_big.png",
-   "height": 14,
-   "ascent": -31,
-   "chars": [
-    "\ue01a\ue01b\ue01c\ue01d\ue01e\ue01f\ue020\ue021\ue022\ue023\ue024\ue025\ue026\ue027"
-   ]
-  },
-  {
-   "type": "bitmap",
-   "file": "bowheist:font/hud/num_big.png",
-   "height": 14,
-   "ascent": -5,
-   "chars": [
-    "\ue028\ue029\ue02a\ue02b\ue02c\ue02d\ue02e\ue02f\ue030\ue031\ue032\ue033\ue034\ue035"
-   ]
-  },
-  {
-   "type": "bitmap",
-   "file": "bowheist:font/hud/num_small.png",
-   "height": 11,
-   "ascent": -34,
-   "chars": [
-    "\ue036\ue037\ue038\ue039\ue03a\ue03b\ue03c\ue03d\ue03e\ue03f\ue040\ue041\ue042\ue043"
-   ]
-  },
-  {
-   "type": "bitmap",
-   "file": "bowheist:font/hud/num_small.png",
-   "height": 11,
-   "ascent": -44,
-   "chars": [
-    "\ue044\ue045\ue046\ue047\ue048\ue049\ue04a\ue04b\ue04c\ue04d\ue04e\ue04f\ue050\ue051"
-   ]
-  },
-  {
-   "type": "bitmap",
-   "file": "bowheist:font/hud/num_small.png",
-   "height": 11,
-   "ascent": -4,
-   "chars": [
-    "\ue052\ue053\ue054\ue055\ue056\ue057\ue058\ue059\ue05a\ue05b\ue05c\ue05d\ue05e\ue05f"
-   ]
-  },
-  {
-   "type": "bitmap",
-   "file": "bowheist:font/hud/num_small.png",
-   "height": 11,
-   "ascent": -34,
-   "chars": [
-    "\ue060\ue061\ue062\ue063\ue064\ue065\ue066\ue067\ue068\ue069\ue06a\ue06b\ue06c\ue06d"
-   ]
-  },
-  {
-   "type": "bitmap",
-   "file": "bowheist:font/hud/team.png",
+   "file": "bowheist:font/hud/mid.png",
    "height": 9,
-   "ascent": 2,
-   "chars": [
-    "\ue06e\ue06f"
-   ]
-  },
-  {
-   "type": "bitmap",
-   "file": "bowheist:font/hud/words.png",
-   "height": 10,
-   "ascent": -34,
-   "chars": [
-    "\ue070\ue071\ue072\ue073"
-   ]
-  },
-  {
-   "type": "bitmap",
-   "file": "bowheist:font/hud/icons.png",
-   "height": 16,
-   "ascent": -34,
-   "chars": [
-    "\ue074\ue075\ue076\ue077\ue078\ue079\ue07a\ue07b"
-   ]
-  },
-  {
-   "type": "bitmap",
-   "file": "bowheist:font/hud/icons.png",
-   "height": 16,
-   "ascent": -30,
-   "chars": [
-    "\ue07c\ue07d\ue07e\ue07f\ue080\ue081\ue082\ue083"
-   ]
-  },
-  {
-   "type": "bitmap",
-   "file": "bowheist:font/hud/icons.png",
-   "height": 16,
    "ascent": -2,
    "chars": [
-    "\ue084\ue085\ue086\ue087\ue088\ue089\ue08a\ue08b"
+    "\ue01c\ue01d\ue01e\ue01f\ue020\ue021\ue022\ue023\ue024\ue025\ue026\ue027\ue028\ue029\ue02a\ue02b"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/hud/small.png",
+   "height": 5,
+   "ascent": -16,
+   "chars": [
+    "\ue02c\ue02d\ue02e\ue02f\ue030\ue031\ue032\ue033\ue034\ue035\ue036"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/hud/compass.png",
+   "height": 13,
+   "ascent": -31,
+   "chars": [
+    "\ue037\ue038\ue039\ue03a\ue03b\ue03c\ue03d\ue03e\ue03f\ue040\ue041\ue042\ue043\ue044\ue045\ue046"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/hud/mid.png",
+   "height": 9,
+   "ascent": -33,
+   "chars": [
+    "\ue047\ue048\ue049\ue04a\ue04b\ue04c\ue04d\ue04e\ue04f\ue050\ue051\ue052\ue053\ue054\ue055\ue056"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/hud/chosen.png",
+   "height": 9,
+   "ascent": 7,
+   "chars": [
+    "\ue057\ue058"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/hud/arrows.png",
+   "height": 11,
+   "ascent": 8,
+   "chars": [
+    "\ue059\ue05a\ue05b\ue05c\ue05d\ue05e\ue05f"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/hud/bandage.png",
+   "height": 9,
+   "ascent": 7,
+   "chars": [
+    "\ue060"
    ]
   },
   {
    "type": "bitmap",
    "file": "bowheist:font/hud/skull.png",
-   "height": 16,
-   "ascent": -12,
+   "height": 9,
+   "ascent": 7,
    "chars": [
-    "\ue08c"
+    "\ue061"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/hud/coin.png",
+   "height": 11,
+   "ascent": 8,
+   "chars": [
+    "\ue062"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/hud/person.png",
+   "height": 8,
+   "ascent": 7,
+   "chars": [
+    "\ue063\ue064"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/hud/pips.png",
+   "height": 5,
+   "ascent": 5,
+   "chars": [
+    "\ue065\ue066\ue067"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/hud/fill7.png",
+   "height": 7,
+   "ascent": 6,
+   "chars": [
+    "\ue068\ue069\ue06a\ue06b\ue06c\ue06d"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/hud/fill4.png",
+   "height": 4,
+   "ascent": 5,
+   "chars": [
+    "\ue06e\ue06f\ue070\ue071\ue072\ue073"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/hud/mid.png",
+   "height": 9,
+   "ascent": 7,
+   "chars": [
+    "\ue074\ue075\ue076\ue077\ue078\ue079\ue07a\ue07b\ue07c\ue07d\ue07e\ue07f\ue080\ue081\ue082\ue083"
    ]
   }
  ]

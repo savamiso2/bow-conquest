@@ -1,7 +1,6 @@
 package io.github.savamiso2.bowheist.hud;
 
 import io.github.savamiso2.bowheist.game.Arrow;
-import io.github.savamiso2.bowheist.game.Side;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
@@ -12,7 +11,7 @@ import java.util.List;
 
 /**
  * 画面のHUDを1行の文字として組む。上はボスバーの名前、下はアクションバー。
- * 絵と数字は tools/hud_art.py のフォント、帯・コンパス・ゲージは tools/shaders/text.* が描く。
+ * 絵は heist/hud/ と tools/hud_art.py のフォント、縁の光とゲージの縞は tools/shaders/text.* が描く。
  * ここは値を受け取って並べるだけで、試合の状態は持たない。
  */
 public final class Hud {
@@ -21,21 +20,14 @@ public final class Hud {
     private static final Key FONT = Key.key("bowheist", "ingame");
 
     /** 色の番号（text.vsh の tint）。 */
-    public static final int WHITE = 0, RED = 1, BLUE = 2, GOLD = 3, DIM = 4, INK = 5, ALERT = 6, SAND = 7;
-    /** 置き場所: そのまま / 画面の左端 / 右端。 */
-    private static final int MID = 0, LEFT = 1, RIGHT = 2;
-    /** シェーダーが描く部品の番号（text.fsh の part）。 */
-    private static final int PLATE_RED = 0, PLATE_BLUE = 1, CLOCK = 2, DIAL = 3, NEEDLE = 4, HP = 5, SHADE = 6, TILE = 7, TICKS = 8, VALUE = 9, CREW = 10, FALLEN = 11, SHARDS = 12, STRIP = 13;
+    public static final int WHITE = 0, GOLD = 1, ALERT = 2, OPEN = 3, WAIT = 4, DIM = 5;
+    private static final int SHADOW = 6;
 
-    /** 自分の搬入口への向き。turn は 0〜1（上が正面、時計回り）。 */
+    /** 自分の搬入口への向き。turn は 0〜1（0 が正面、時計回り）。 */
     public record Pointer(double turn, int distance, boolean open) {}
 
-    /** 上のHUD。moveLeft が負なら搬入口の輪を出さない。lead は勝っているチーム（同点なら null）。 */
-    public record Top(Side me, int red, int blue, int seconds, double left, int round, double moveLeft, int moveSeconds, boolean moveSoon, Pointer pointer, double shine) {
-        Side lead() {
-            return red == blue ? null : red > blue ? Side.RED : Side.BLUE;
-        }
-    }
+    /** 上のHUD。round は 0 から。moveLeft（搬入口が移るまでの割合）が負なら試合前後。glint は縁の光の位置（0 なら光らない）。 */
+    public record Top(int red, int blue, int seconds, int round, int rounds, double moveLeft, int moveSeconds, boolean moveSoon, boolean open, Pointer pointer, double glint) {}
 
     public record Ammo(Arrow type, int count, boolean selected) {}
 
@@ -43,19 +35,26 @@ public final class Hud {
     public record Carry(String name, int value, double condition, int have, int need) {}
 
     /** 下のHUD。reload が負ならリロードしていない。 */
-    public record Low(double hp, double maxHp, boolean bandage, int arrows, int mag, double reload, boolean normalSelected, List<Ammo> special,
-                      int shards, int maxShards, int shardValue, Carry carry) {}
+    public record Low(boolean bandage, int arrows, int mag, double reload, boolean normalSelected, List<Ammo> special,
+                      int shards, int maxShards, int shardValue, Carry carry, double glint) {}
 
-    /** 真ん中の短いお知らせ。 */
+    /** 帯の上に出す短いお知らせ。 */
     public record Notice(String text, int color) {}
 
     // ------------------------------------------------------------ 並べる道具
 
-    /** 画面中央からの位置（px）を指定して置く。左右同じ幅で閉じるので、中央揃えの行でも位置がずれない。 */
+    /** 左端（画面中央から -half）からの位置で置く。左右同じ幅で閉じるので、中央揃えの行でも位置がずれない。 */
     private static final class Line {
         private static final int HALF = 230;
         private final TextComponent.Builder b = Component.text();
+        private final int left, flow;
         private int cur = -HALF;
+
+        /** origin は絵の左端（中央から）。 */
+        Line(int origin, double glint) {
+            left = origin;
+            flow = (int) Math.round(Math.max(0, Math.min(1, glint)) * 255);
+        }
 
         private void add(int x, Component c, int width) {
             if (x != cur) b.append(Glyph.shift(x - cur));
@@ -63,23 +62,32 @@ public final class Hud {
             cur = x + width;
         }
 
-        void glyph(int x, String s, int side, int tint) {
-            if (!s.isEmpty()) add(x, Component.text(s, color(254, 80 + side, tint)).font(FONT).shadowColor(ShadowColor.none()), width(s));
+        void glyph(int x, String set, int i, int tint) {
+            char c = set.charAt(i);
+            add(left + x, Component.text(String.valueOf(c), TextColor.color(253, flow, tint)).font(FONT).shadowColor(ShadowColor.none()), HudGlyphs.ADV[c - HudGlyphs.BASE]);
         }
 
-        void part(int x, String s, int kind, double amount, int state) {
-            int v = (int) Math.round(Math.max(0, Math.min(1, amount)) * 255);
-            add(x, Component.text(s, color(253, v, kind * 16 + state)).font(FONT).shadowColor(ShadowColor.none()), width(s));
+        /** 数字。gap は隣との間（太い縁の字は -1 で縁を重ねる）。 */
+        void digits(int x, String set, String order, String text, int gap, int tint) {
+            for (char c : text.toCharArray()) {
+                int i = order.indexOf(c);
+                glyph(x, set, i, tint);
+                x += adv(set, i) + gap;
+            }
         }
 
-        /** バニラの字。dy は行の高さから下へずらすpx（-20〜43）。 */
-        void text(int x, String s, int dy, int tint) {
-            int g = (dy + 20) * 4;
-            add(x, Component.text(s, color(254, g, tint)).shadowColor(ShadowColor.shadowColor(254, g, INK, 215)), textWidth(s));
+        /** ゲージ。幅 1・2・4…32 の絵をつなぐ。 */
+        void bar(int x, String set, double amount, int max, int tint) {
+            int px = (int) Math.round(Math.max(0, Math.min(1, amount)) * max);
+            for (int bit = 5; bit >= 0; bit--) {
+                for (; px >= 1 << bit; px -= 1 << bit, x += 1 << bit) glyph(x, set, bit, tint);
+            }
         }
 
-        void centered(String s, int dy, int tint) {
-            text(-textWidth(s) / 2, s, dy, tint);
+        /** バニラの字を中央に。dy は行の高さから下へずらすpx。帯に重ねない（重なる順が決まっていないため）。 */
+        void text(String s, int dy, int tint) {
+            int g = (dy + 40) * 4;
+            add(-textWidth(s) / 2, Component.text(s, TextColor.color(254, g, tint)).shadowColor(ShadowColor.shadowColor(254, g, SHADOW, 215)), textWidth(s));
         }
 
         Component done() {
@@ -88,13 +96,14 @@ public final class Hud {
         }
     }
 
-    private static TextColor color(int r, int g, int b) {
-        return TextColor.color(r, g, b);
+    /** 絵の幅。 */
+    private static int adv(String set, int i) {
+        return HudGlyphs.ADV[set.charAt(i) - HudGlyphs.BASE] - 1;
     }
 
-    private static int width(String s) {
-        int w = 0;
-        for (int i = 0; i < s.length(); i++) w += HudGlyphs.ADV[s.charAt(i) - HudGlyphs.BASE];
+    private static int width(String set, String order, String text, int gap) {
+        int w = -gap;
+        for (char c : text.toCharArray()) w += adv(set, order.indexOf(c)) + gap;
         return w;
     }
 
@@ -112,136 +121,121 @@ public final class Hud {
         return w;
     }
 
-    private static String digits(String set, String text) {
-        StringBuilder sb = new StringBuilder();
-        for (char c : text.toCharArray()) {
-            int i = HudGlyphs.ORDER.indexOf(c);
-            if (i >= 0) sb.append(set.charAt(i));
-        }
-        return sb.toString();
-    }
-
     private static String clock(int s) {
+        s = Math.max(0, s);
         return s / 60 + ":" + (s % 60 < 10 ? "0" : "") + s % 60;
     }
 
-    private static int icon(Arrow a) {
+    /** arrows.png の並び。 */
+    private static int shaft(Arrow a) {
         return switch (a) {
             case NORMAL -> 0;
-            case IMPACT -> 1;
-            case PIN -> 2;
-            case PULL -> 3;
-            case CUT -> 4;
+            case CUT -> 1;
+            case IMPACT -> 2;
+            case PIN -> 3;
+            case PULL -> 4;
             case SMOKE -> 5;
         };
     }
 
-    private static final int BANDAGE = 6, COIN = 7;
-
-    private static String at(String s, int i) {
-        return s.substring(i, i + 1);
-    }
+    private static final int EMPTY = 6;
 
     // ------------------------------------------------------------ 上
 
     public static Component top(Top t) {
-        Line l = new Line();
-        for (Side s : Side.values()) {
-            boolean red = s == Side.RED;
-            l.part(red ? -118 : 28, HudGlyphs.PLATE, red ? PLATE_RED : PLATE_BLUE, t.shine, (t.me == s ? 1 : 0) + (t.lead() == s ? 2 : 0));
-            l.glyph(red ? -106 : 97, at(HudGlyphs.TEAM, red ? 0 : 1), MID, SAND);
-            String n = digits(HudGlyphs.NUM_TOP, Glyph.money(red ? t.red : t.blue));
-            l.glyph(red ? -39 - width(n) : 40, n, MID, WHITE);
-        }
-        boolean hot = t.seconds <= 30;
-        l.part(-32, HudGlyphs.CLOCK, CLOCK, t.left, t.round + (hot ? 4 : 0));
-        String c = digits(HudGlyphs.NUM_TOP, clock(t.seconds));
-        l.glyph(-(width(c) - 2) / 2, c, MID, hot ? ALERT : SAND);
+        Line l = new Line(-105, t.glint);
+        l.glyph(0, HudGlyphs.TOP, 0, WHITE);
+        l.glyph(12, HudGlyphs.TOP_COIN, 0, WHITE);
+        l.glyph(187, HudGlyphs.TOP_COIN, 0, WHITE);
+        if (t.red != t.blue) l.glyph(t.red > t.blue ? 44 : 159, HudGlyphs.LEAD, 0, WHITE);
+        String a = Glyph.money(t.red), b = Glyph.money(t.blue);
+        l.digits(69 - width(HudGlyphs.NUM_MONEY, HudGlyphs.ORDER, a, -1), HudGlyphs.NUM_MONEY, HudGlyphs.ORDER, a, -1, WHITE);
+        l.digits(184 - width(HudGlyphs.NUM_MONEY, HudGlyphs.ORDER, b, -1), HudGlyphs.NUM_MONEY, HudGlyphs.ORDER, b, -1, WHITE);
+        for (int i = 0; i < t.rounds; i++) l.glyph(105 - (t.rounds * 7 - 2) / 2 + i * 7, HudGlyphs.PIPS, i < t.round ? 0 : i == t.round ? 1 : 2, WHITE);
+        String c = clock(t.seconds);
+        l.digits(105 - width(HudGlyphs.NUM_CLOCK, HudGlyphs.CLOCK_ORDER, c, -1) / 2, HudGlyphs.NUM_CLOCK, HudGlyphs.CLOCK_ORDER, c, -1, t.seconds <= 30 ? ALERT : WHITE);
         if (t.moveLeft >= 0) {
-            l.part(-100, HudGlyphs.STRIP, STRIP, 1, 0);
-            l.part(-14, HudGlyphs.DIAL, DIAL, t.moveLeft, t.moveSoon ? 1 : 0);
-            int text = t.moveSoon ? ALERT : SAND;
-            String m = digits(HudGlyphs.NUM_DIAL, clock(t.moveSeconds));
-            int x = -18 - width(m);
-            l.glyph(x, m, MID, text);
-            String label = at(HudGlyphs.WORDS, t.pointer == null || t.pointer.open ? 0 : 1);
-            l.glyph(x - width(label), label, MID, text);
-            if (t.pointer != null && t.me != null) {
-                l.part(-14, HudGlyphs.DIAL, NEEDLE, t.pointer.turn, (t.me == Side.BLUE ? 1 : 0) + (t.pointer.open ? 0 : 2));
-                String d = digits(HudGlyphs.NUM_DIAL, t.pointer.distance + "m");
-                int tint = t.pointer.open ? t.me == Side.RED ? RED : BLUE : DIM;
-                l.glyph(18, d, MID, tint);
-                l.glyph(18 + width(d), at(HudGlyphs.WORDS, t.pointer.open ? 2 : 3), MID, tint);
-            }
+            int tint = t.moveSoon && t.open ? ALERT : t.open ? OPEN : WAIT;
+            l.glyph(79, HudGlyphs.GATE, 0, tint);
+            l.bar(88, HudGlyphs.GATE_FILL, t.moveLeft, 20, tint);
+            l.digits(112, HudGlyphs.NUM_GATE, HudGlyphs.CLOCK_ORDER, clock(t.moveSeconds), 1, tint);
+        }
+        if (t.pointer != null) { // 搬入口の向きと距離。枠の真下に下げた札
+            int x = 74, tint = t.pointer.open ? OPEN : WAIT;
+            l.glyph(x, HudGlyphs.TAG, 0, WHITE);
+            l.glyph(x + 7, HudGlyphs.COMPASS, (int) Math.round(t.pointer.turn * 16) & 15, tint);
+            String m = Math.min(999, t.pointer.distance) + "m";
+            l.digits(x + 54 - width(HudGlyphs.NUM_TAG, HudGlyphs.ORDER, m, -1), HudGlyphs.NUM_TAG, HudGlyphs.ORDER, m, -1, t.pointer.open ? WHITE : WAIT);
         }
         return l.done();
     }
 
     // ------------------------------------------------------------ 下
 
+    private static void low(Line l, int right, String text, int tint) {
+        l.digits(right - width(HudGlyphs.NUM_LOW, HudGlyphs.ORDER, text, -1), HudGlyphs.NUM_LOW, HudGlyphs.ORDER, text, -1, tint);
+    }
+
     public static Component low(Low s, Notice notice) {
-        Line l = new Line();
-        // 左下: 体力と包帯
-        boolean weak = s.hp <= s.maxHp * 0.3;
-        l.part(-212, HudGlyphs.SHADE, SHADE, 1, 0);
-        String hp = digits(HudGlyphs.NUM_LOW, String.valueOf((int) Math.ceil(s.hp)));
-        l.glyph(-199, hp, LEFT, weak ? ALERT : WHITE);
-        l.glyph(-197 + width(hp), digits(HudGlyphs.NUM_FOOT, "/" + (int) s.maxHp), LEFT, DIM);
-        if (s.bandage) l.glyph(-130, at(HudGlyphs.ICON_FOOT, BANDAGE), LEFT, WHITE);
-        l.part(-200, HudGlyphs.HP, HP, s.hp / s.maxHp, weak ? 1 : 0);
-
-        // 真ん中: 運んでいる物とお知らせ
-        if (s.carry != null) {
-            Carry c = s.carry;
-            l.centered(c.name, 0, SAND);
-            if (c.value >= 0) {
-                String v = digits(HudGlyphs.NUM_VALUE, Glyph.money(c.value));
-                l.glyph(-(width(v) - 2) / 2, v, MID, GOLD);
-                l.part(-60, HudGlyphs.VALUE, VALUE, c.condition, 0);
-            }
-            int n = Math.min(5, Math.max(c.have, c.need));
-            if (n > 1) l.part(-(n * 9 - 1) / 2, HudGlyphs.CREW, CREW, (c.have * 16 + c.need) / 255.0, 0);
-        }
-        if (notice != null) l.centered(notice.text, -14, notice.color);
-
-        // 右下: 特殊矢と普通の矢
-        l.part(52, HudGlyphs.SHADE, SHADE, 1, 1);
-        int x = 152 - 26 * s.special.size();
-        for (Ammo a : s.special) {
-            l.part(x, HudGlyphs.TILE, TILE, 1, (a.selected ? 1 : 0) + (a.count == 0 ? 2 : 0));
-            l.glyph(x + 4, at(HudGlyphs.ICON_TILE, icon(a.type)), RIGHT, a.count == 0 ? DIM : WHITE);
-            String n = digits(HudGlyphs.NUM_TILE, String.valueOf(a.count));
-            l.glyph(x + 23 - width(n), n, RIGHT, a.count == 0 ? DIM : WHITE);
-            x += 26;
-        }
-        boolean reloading = s.reload >= 0;
-        l.glyph(161, at(HudGlyphs.ICON_FOOT, 0), RIGHT, s.normalSelected ? WHITE : DIM);
-        String n = digits(HudGlyphs.NUM_LOW, String.valueOf(s.arrows));
-        l.glyph(200 - width(n), n, RIGHT, s.arrows == 0 ? ALERT : s.normalSelected ? WHITE : DIM);
-        l.part(158, HudGlyphs.TICKS, TICKS, reloading ? s.reload : s.arrows / (double) s.mag, reloading ? 1 : 0);
-        if (s.shards > 0) {
-            String v = digits(HudGlyphs.NUM_SHARD, String.valueOf(s.shardValue));
-            l.glyph(200 - width(v), v, RIGHT, GOLD);
-            l.glyph(182 - width(v), at(HudGlyphs.ICON_SHARD, COIN), RIGHT, WHITE);
-            l.part(152, HudGlyphs.SHARDS, SHARDS, s.shards / (double) s.maxShards, 0);
-        }
+        Line l = new Line(-91, s.glint);
+        if (s.carry != null) carry(l, s.carry);
+        else quiver(l, s);
+        if (s.carry != null) l.text(s.carry.name, -16, WHITE);
+        if (notice != null) l.text(notice.text, s.carry != null ? -27 : -16, notice.color);
         return l.done();
+    }
+
+    private static void carry(Line l, Carry c) {
+        l.glyph(0, HudGlyphs.BAND_CARRY, 0, WHITE);
+        if (c.value >= 0) {
+            l.glyph(7, HudGlyphs.LOW_COIN, 0, WHITE);
+            low(l, 60, Glyph.money(c.value), GOLD);
+        } else l.glyph(29, HudGlyphs.SKULL, 0, WHITE);
+        l.bar(69, HudGlyphs.FILL4, c.condition, 72, c.condition < 0.35 ? ALERT : OPEN);
+        int n = Math.min(5, Math.max(c.have, c.need));
+        for (int i = 0; i < n; i++) l.glyph(175 - n * 6 + i * 6, HudGlyphs.PERSON, i < c.have ? 0 : 1, i < c.have && c.have < c.need ? ALERT : WHITE);
+    }
+
+    private static void quiver(Line l, Low s) {
+        l.glyph(0, HudGlyphs.BAND, 0, WHITE);
+        // 普通の矢
+        if (s.reload >= 0) l.bar(7, HudGlyphs.FILL7, s.reload, 54, GOLD);
+        else {
+            if (s.normalSelected) l.glyph(6, HudGlyphs.CHOSEN, 1, WHITE);
+            for (int i = 0; i < s.mag; i++) l.glyph(34 - (s.mag * 8 - 3) / 2 + i * 8, HudGlyphs.ARROWS, i < s.arrows ? 0 : EMPTY, s.normalSelected ? WHITE : DIM);
+        }
+        // 特殊矢
+        int x = 68;
+        for (Ammo a : s.special) {
+            if (a.selected) l.glyph(x, HudGlyphs.CHOSEN, 0, WHITE);
+            l.glyph(x + 3, HudGlyphs.ARROWS, a.count == 0 ? EMPTY : shaft(a.type), WHITE);
+            low(l, x + 23, "x" + a.count, a.count == 0 ? ALERT : a.selected ? WHITE : DIM);
+            x += 28;
+        }
+        // 包帯と欠片
+        l.glyph(129, HudGlyphs.BANDAGE, 0, s.bandage ? WHITE : DIM);
+        if (s.shards > 0) {
+            l.glyph(139, HudGlyphs.LOW_COIN, 0, WHITE);
+            low(l, 175, String.valueOf(s.shardValue), s.shards >= s.maxShards ? ALERT : GOLD);
+        }
     }
 
     /** 倒れている間。hits は頭の残り耐久（0 なら壊された）。left は搬入口が移るまでの残り。 */
-    public static Component down(int hits, double left, int seconds, Notice notice) {
-        Line l = new Line();
-        l.part(-18, HudGlyphs.FALLEN, FALLEN, left, Math.max(0, hits));
-        l.glyph(-8, HudGlyphs.SKULL, MID, hits > 0 ? WHITE : DIM);
-        l.centered(notice != null ? notice.text : hits > 0 ? "味方が頭を搬入口へ運ぶと復活" : "頭が壊された", -12, notice != null ? notice.color : SAND);
-        l.centered("全員の復活まで " + clock(seconds), -1, hits > 0 ? DIM : ALERT);
+    public static Component down(int hits, int maxHits, double left, int seconds, Notice notice, double glint) {
+        Line l = new Line(-91, glint);
+        l.glyph(0, HudGlyphs.BAND_DOWN, 0, WHITE);
+        l.glyph(8, HudGlyphs.SKULL, 0, hits > 0 ? WHITE : DIM);
+        for (int i = 0; i < Math.min(3, maxHits); i++) l.glyph(22 + i * 7, HudGlyphs.LIVES, i < hits ? 1 : 2, WHITE);
+        l.bar(52, HudGlyphs.FILL7, left, 82, ALERT);
+        low(l, 174, clock(seconds), WHITE);
+        l.text(notice != null ? notice.text : hits > 0 ? "味方が頭を搬入口へ運ぶか、時間が来ると復活" : "頭が壊された。時間が来ると復活", -16, notice != null ? notice.color : WHITE);
         return l.done();
     }
 
-    /** 1行だけの文字（準備中・結果など）。 */
+    /** 1行だけの文字（結果など）。 */
     public static Component plain(String text, int color) {
-        Line l = new Line();
-        l.centered(text, 0, color);
+        Line l = new Line(0, 0);
+        l.text(text, 0, color);
         return l.done();
     }
 }
