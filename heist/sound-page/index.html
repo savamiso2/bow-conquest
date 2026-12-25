@@ -45,7 +45,7 @@ let ctx,gain,cur,marks=new Set,peaks={};const buf={},nth={};
 try{marks=new Set(JSON.parse(localStorage.getItem('bh-marks')||'[]'));$('vol').value=localStorage.getItem('bh-vol')??70}catch{}
 const say=t=>$('n').textContent=t;
 const count=()=>say(marks.size?`合わない音 ${marks.size}個`:'合わない音はまだありません');
-const load=async f=>buf[f]??=await ctx.decodeAudioData(await(await fetch('snd/'+f+'.mp3')).arrayBuffer());
+let snd;const load=async f=>buf[f]??=await ctx.decodeAudioData(Uint8Array.from(atob((await snd)[f]),c=>c.charCodeAt(0)).buffer);
 async function play(id,card){
   if(!ctx){ctx=new AudioContext;gain=ctx.createGain();gain.connect(ctx.destination)}
   ctx.resume();gain.gain.value=$('vol').value/50;
@@ -60,6 +60,7 @@ $('vol').oninput=e=>{if(gain)gain.gain.value=e.target.value/50;try{localStorage.
 $('copy').onclick=async()=>{if(!marks.size)return say('先に、合わない音の旗を押してください');
   const t='合わない音: '+[...marks].map(i=>`${names[i]}（${i}）`).join('、');
   try{await navigator.clipboard.writeText(t);say('コピーしました。スレッドに貼ってください')}catch{say(t)}};
+snd=fetch('snd.json').then(r=>r.json());snd.catch(()=>{});
 fetch('peaks.json').then(r=>r.json()).then(d=>{peaks=d;
   $('main').innerHTML=S.map(([t,l])=>`<section><h2>${t}</h2><div class="g">${l.map(([id,n,w])=>{names[id]=/_(wood|metal|stone|pot)$/.test(id)?t+' '+n:n;
     return `<div class="c" data-id="${id}"><button class="p" id="p-${id}"><b>${n}</b><small>${[w,d[id].length>1?d[id].length+'通り':'',d[id][0][0].toFixed(1)+'秒'].filter(Boolean).join('、')}</small><span class="w">${d[id][0][1].map(h=>`<i style="height:${h}%"></i>`).join('')}</span></button><button class="m" id="m-${id}" aria-label="${names[id]}は合わない" aria-pressed="${marks.has(id)}">⚑</button></div>`}).join('')}</div></section>`).join('');
