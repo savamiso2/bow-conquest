@@ -96,11 +96,6 @@ public final class Items {
         return base(Material.PAPER, "pad/" + kind, Component.empty());
     }
 
-    /** 掴む光の線の1区切り（red / blue、綱引き中は _tug。最後の番号は模様の続き）。 */
-    static ItemStack band(String kind) {
-        return base(Material.PAPER, "grab/" + kind, Component.empty());
-    }
-
     public static String ui(ItemStack it) {
         if (it == null || !it.hasItemMeta()) return null;
         return it.getPersistentDataContainer().get(K.UI, PersistentDataType.STRING);

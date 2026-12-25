@@ -44,6 +44,7 @@ public final class LootManager {
     private final List<Floor.Spot> unused = new ArrayList<>();
     private Floor floor;
     private final GrabBeams grabBeams = new GrabBeams();
+    private GrabMarks grabMarks;
 
     public LootManager(Match match) {
         this.match = match;
@@ -337,9 +338,25 @@ public final class LootManager {
         return best;
     }
 
+    /** 手ぶらの人が狙っている物に、本人だけに見える枠を出す。aiming はその人が狙っている物（なければ null）を返す。 */
+    public void mark(Iterable<Raider> raiders, java.util.function.BiFunction<Player, Raider, BigLoot> aiming, int now) {
+        for (Raider r : raiders) {
+            Player p = r.player();
+            BigLoot b = p == null ? null : aiming.apply(p, r);
+            if (b != null) marks().show(p, b, grabbersOf(b, r.side), now);
+        }
+        marks().sweep(now);
+    }
+
+    private GrabMarks marks() {
+        if (grabMarks == null) grabMarks = new GrabMarks(match.plugin());
+        return grabMarks;
+    }
+
     public void grab(BigLoot b, Player p, org.joml.Vector3d local, double dist, int now) {
         b.grabbers.put(p.getUniqueId(), new BigLoot.Grab(new org.joml.Vector3d(local), Math.max(NEAR, Math.min(2.6, dist)), now));
         b.lastToucher = p.getUniqueId();
+        marks().taken(p, b, now);
         Raider r = match.raider(p);
         if (r != null) b.lastSide = r.side;
         b.wake();
@@ -711,6 +728,7 @@ public final class LootManager {
         for (BigLoot b : bigs) b.remove();
         bigs.clear();
         grabBeams.clear();
+        marks().clear();
         for (Entity e : spawned) if (e.isValid()) e.remove();
         spawned.clear();
         arrows.clear();

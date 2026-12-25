@@ -13,6 +13,8 @@ INK = rgb("#17100f")
 GOLD = [rgb(c) for c in ("#5a3413", "#9a5f1c", "#d99a2b", "#ffd75e", "#fff3b0")]
 LEATHER = [rgb(c) for c in ("#2a1912", "#3f271a", "#5b3a24", "#7d5433")]
 WELL = rgb("#1b110d")
+BEAM_PARTS = 10                                   # text.vsh と loot/GrabBeams.java も同じ数
+CORNERS = [(0, 0), (0, 1), (1, 1), (1, 0)]        # 文字の板の頂点の順
 SKULL = [".kkkkkkk.", "kwwwwwwhk", "kwwwwwwhk", "kwkkwkkhk", "kwkkwkkhk", "khwwkwwhk", ".khhhhhk.", ".kwkwkhk.", "..kkkkk.."]
 
 
@@ -76,6 +78,47 @@ def check_fonts(assets):
             w, h = im.width / len(rows[0]), im.height / len(rows)
             if p["ascent"] > p.get("height", 8) or w % 1 or h % 1 or max(w, h) > 256 or len({len(r) for r in rows}) > 1:
                 raise SystemExit(f"フォントの設定がおかしい: {name} {p['file']} ascent {p['ascent']} height {p.get('height', 8)} 1文字 {w}x{h}")
+
+
+def beam_font(tex, assets):
+    """掴む線と、狙いの枠の文字。1文字 = 線の1区切りで、2x2 の点の色が中身（loot/GrabBeams.java と text.vsh が読む）。
+    線: R = 251（目印）、G = 区切り * 16 + 力 0〜7、B = 角の番号 + 青 4 + 綱引き 8。
+    枠: R = 250（目印）、G = 種類 0〜3、B = 角の番号 + 掴んだ 4。"""
+    im = Image.new("RGBA", (2 * BEAM_PARTS, 2 * 32))
+    for row in range(32):
+        for part in range(BEAM_PARTS):
+            for c, (x, y) in enumerate(CORNERS):
+                im.putpixel((part * 2 + x, row * 2 + y), (251, part * 16 + row % 8, c + row // 8 * 4, 255))
+    im.save(os.path.join(tex, "font", "beam.png"))
+    chars = ["".join(chr(0xE000 + r * BEAM_PARTS + i) for i in range(BEAM_PARTS)) for r in range(32)]
+    mark = Image.new("RGBA", (16, 2))
+    for i in range(8):
+        for c, (x, y) in enumerate(CORNERS):
+            mark.putpixel((i * 2 + x, y), (250, i % 4, c + i // 4 * 4, 255))
+    mark.save(os.path.join(tex, "font", "mark.png"))
+    json.dump({"providers": [{"type": "bitmap", "file": f"{NS}:font/beam.png", "height": 2, "ascent": 2, "chars": chars},
+                             {"type": "bitmap", "file": f"{NS}:font/mark.png", "height": 2, "ascent": 2, "chars": ["".join(chr(0xE200 + i) for i in range(8))]}]},
+              open(os.path.join(assets, NS, "font", "beam.json"), "w"), indent=1)
+
+
+def mark_corners(assets):
+    """HUD の絵の1文字ごとに、四隅の青の下2桁へ角の番号を入れる（text.vsh が読む。見た目には分からない）。"""
+    done = set()
+    for name in ("ingame", "result", "result_low"):
+        for p in json.load(open(os.path.join(assets, NS, "font", name + ".json")))["providers"]:
+            if p["type"] != "bitmap" or p["file"] in done:
+                continue
+            done.add(p["file"])
+            path = os.path.join(assets, NS, "textures", p["file"].split(":")[1])
+            im, rows = Image.open(path).convert("RGBA"), p["chars"]
+            w, h = im.width // len(rows[0]), im.height // len(rows)
+            for x0 in range(0, im.width, w):
+                for y0 in range(0, im.height, h):
+                    for c, (x, y) in enumerate(CORNERS):
+                        at = (x0 + x * (w - 1), y0 + y * (h - 1))
+                        r, g, b, a = im.getpixel(at)
+                        im.putpixel(at, (r, g, b & 252 | c, a))
+            im.save(path)
 
 
 def build(root, pack):
@@ -150,6 +193,8 @@ def build(root, pack):
     json.dump({"providers": providers}, open(os.path.join(assets, NS, "font", "ingame.json"), "w"), indent=1)
 
     result_art.build(root, pack, panel, skull)
+    beam_font(tex, assets)
+    mark_corners(assets)
     check_fonts(assets)
 
     # 白いボスバー・経験値の棒・手持ち枠は消す（ボスバーは名前だけを使う）

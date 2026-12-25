@@ -71,7 +71,7 @@ public final class Match {
     public static final int SLOT_ARROWS = 9;
     private static final NamespacedKey CARRY_SPEED = new NamespacedKey(K.NS, "carry_speed");
     private static final NamespacedKey CARRY_JUMP = new NamespacedKey(K.NS, "carry_jump");
-    private static final int MAX_PER_TEAM = 3;
+    public static final int MAX_PER_TEAM = 3;
     public static final int RELOAD_TICKS = 50;
 
     private final BowHeistPlugin plugin;
@@ -590,6 +590,7 @@ public final class Match {
         }
 
         loot.tick(tick);
+        loot.mark(raiders.values(), this::aiming, tick);
         padDeposits(f);
 
         if (tick >= phaseEnd) endRound();
@@ -1096,13 +1097,22 @@ public final class Match {
         }
     }
 
+    /** 手を伸ばして掴める距離。 */
+    private static final double REACH = 3.6;
+
+    /** いま左クリックしたら掴む物。手がふさがっているときと弓を引いている間は null。 */
+    private BigLoot aiming(Player p, Raider r) {
+        if (!r.alive() || r.carrying != null || tick < r.grabLockUntil || p.isHandRaised()) return null;
+        return loot.aim(p, REACH, new org.joml.Vector3d(), new double[1]);
+    }
+
     /** 目線の先の戦利品（頭も）を掴む。1つの物を掴めるのは1チーム3人まで。 */
     public void tryGrab(Player p, Raider r) {
         if (phase != Phase.ROUND || !r.alive() || r.carrying != null) return;
         if (tick < r.grabLockUntil) return;
         org.joml.Vector3d local = new org.joml.Vector3d();
         double[] dist = new double[1];
-        BigLoot b = loot.aim(p, 3.6, local, dist);
+        BigLoot b = loot.aim(p, REACH, local, dist);
         if (b == null) return;
         if (loot.grabbersOf(b, r.side) >= MAX_PER_TEAM) {
             notice(p, "1つの物を掴めるのは1チーム" + MAX_PER_TEAM + "人まで", Hud.ALERT);

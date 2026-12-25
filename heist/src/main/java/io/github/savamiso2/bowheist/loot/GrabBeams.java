@@ -1,12 +1,15 @@
 package io.github.savamiso2.bowheist.loot;
 
 import io.github.savamiso2.bowheist.game.Side;
+import net.kyori.adventure.key.Key;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextColor;
+import org.bukkit.Color;
 import org.bukkit.Location;
 import org.bukkit.Particle;
 import org.bukkit.entity.Display;
-import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemStack;
+import org.bukkit.entity.TextDisplay;
 import org.bukkit.util.Transformation;
 import org.bukkit.util.Vector;
 import org.joml.Quaternionf;
@@ -17,24 +20,29 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * 掴んでいる人の手元から戦利品へ伸びる光の線（REPO式）。手元からは狙っている向きに出て、掴んだ点へ曲がりこむ。
- * 物が遅れるほど、振り回すほど大きく曲がる。綱引き中は白く震える。
+ * 物が遅れるほど、振り回すほど大きく曲がる。
+ * 1本は短い区切りをつないだもので、区切りごとに文字を1つ置く。絵はシェーダー（tools/shaders/text.*）が描く。
  */
 final class GrabBeams {
-    /** 1本を何個の帯でつなぐか。光の粒の模様は4個で1周する。 */
-    private static final int PARTS = 8, PHASES = 4;
+    /** 1本を何個の区切りでつなぐか（tools/hud_art.py と text.vsh も同じ数）。力は 0〜7 の8段階。 */
+    private static final int PARTS = 10, FORCES = 8;
+    private static final Key FONT = Key.key("bowheist", "beam");
+    /** 線の文字だという目印の不透明度。 */
+    static final byte MARK = (byte) 250;
+    /** 文字の板の左端の x と幅（ブロック）。幅2px・送り3px の文字を1つ置いたとき。 */
+    private static final float LEFT = -0.0125f, WIDTH = 0.05f;
 
     private static final class Beam {
-        final ItemDisplay[] d = new ItemDisplay[PARTS];
+        final TextDisplay[] d = new TextDisplay[PARTS];
+        final Quaternionf[] turn = new Quaternionf[PARTS];
         final Vector3d bend = new Vector3d();
-        String model;
         int seen;
 
         void remove() {
-            for (ItemDisplay e : d) if (e != null) e.remove();
+            for (TextDisplay e : d) if (e != null) e.remove();
         }
     }
 
@@ -60,40 +68,41 @@ final class GrabBeams {
         Vector3d end = new Vector3d(to).sub(hand.getX(), hand.getY(), hand.getZ());
         Vector3d mid = new Vector3d(b.bend).sub(hand.getX(), hand.getY(), hand.getZ());
         mid.y -= 0.05 * end.length(); // まっすぐ持っていても、わずかにたるむ
-        ThreadLocalRandom r = ThreadLocalRandom.current();
         if (tug && now % 3 == 0) p.getWorld().spawnParticle(Particle.CRIT, to.x, to.y, to.z, 3, 0.1, 0.1, 0.1, 0.25);
-        String model = (side == Side.BLUE ? "blue" : "red") + (tug ? "_tug" : "");
-        boolean recolor = !model.equals(b.model);
-        b.model = model;
         if (fresh) b.remove();
 
+        int row = (tug ? 2 : 0) + (side == Side.BLUE ? 1 : 0);
+        int force = (int) Math.round(Math.clamp(strain, 0, 1) * (FORCES - 1));
         Vector3d a = new Vector3d();
+        int in = heading(mid, end, 0);
         for (int i = 0; i < PARTS; i++) {
-            Vector3d z = curve(mid, end, (i + 1) / (double) PARTS);
-            if (tug && i < PARTS - 1) z.add(r.nextDouble(-0.09, 0.09), r.nextDouble(-0.09, 0.09), r.nextDouble(-0.09, 0.09));
-            float width = 0.07f + 0.04f * i / PARTS + 0.06f * (float) strain;
-            if (tug) width = 0.18f + r.nextFloat() * 0.10f;
-            Transformation t = part(a, z, width);
+            double t = (i + 1) / (double) PARTS;
+            Vector3d z = curve(mid, end, t);
+            int out = heading(mid, end, t);
+            if (fresh) b.turn[i] = new Quaternionf();
+            Transformation shape = part(a, z, b.turn[i]);
+            Component text = Component.text((char) (0xE000 + (row * FORCES + force) * PARTS + i), TextColor.color(in << 12 | out)).font(FONT);
             a = z;
-            ItemStack item = Items.band(model + "_" + i % PHASES);
+            in = out;
             if (fresh) {
-                b.d[i] = p.getWorld().spawn(hand, ItemDisplay.class, d -> {
-                    d.setItemStack(item);
-                    d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+                b.d[i] = p.getWorld().spawn(hand, TextDisplay.class, d -> {
+                    d.text(text);
+                    d.setTextOpacity(MARK);
+                    d.setBackgroundColor(Color.fromARGB(0));
                     d.setBrightness(new Display.Brightness(15, 15));
                     d.setTeleportDuration(2);
                     d.setInterpolationDuration(2);
                     d.setViewRange(2f);
                     d.setPersistent(false);
-                    d.setTransformation(t);
+                    d.setTransformation(shape);
                 });
                 continue;
             }
-            ItemDisplay d = b.d[i];
-            if (recolor) d.setItemStack(item);
+            TextDisplay d = b.d[i];
+            d.text(text);
             d.teleport(hand);
             d.setInterpolationDelay(0);
-            d.setTransformation(t);
+            d.setTransformation(shape);
         }
     }
 
@@ -102,13 +111,28 @@ final class GrabBeams {
         return new Vector3d(mid).mul(2 * t * (1 - t)).fma(t * t, end);
     }
 
-    /** a から b までの帯。ねじれないよう、左右と上下の向きだけで回す。 */
-    private static Transformation part(Vector3d a, Vector3d b, float width) {
+    /** 曲線の t での向きを12bitに詰めたもの（八面体に広げて 6bit × 2）。隣り合う区切りは同じ値を使うので、継ぎ目が開かない。 */
+    static int heading(Vector3d mid, Vector3d end, double t) {
+        Vector3d v = new Vector3d(mid).mul(2 - 4 * t).fma(2 * t, end);
+        double sum = Math.abs(v.x) + Math.abs(v.y) + Math.abs(v.z);
+        if (sum < 1e-6) return 0;
+        double x = v.x / sum, y = v.y / sum;
+        if (v.z < 0) {
+            double fold = (1 - Math.abs(y)) * (x < 0 ? -1 : 1);
+            y = (1 - Math.abs(x)) * (y < 0 ? -1 : 1);
+            x = fold;
+        }
+        return (int) Math.round((x + 1) * 31.5) << 6 | (int) Math.round((y + 1) * 31.5);
+    }
+
+    /** 文字の板の左端を a、右端を b に合わせる。高さはほぼ0で、太さはシェーダーが見る人の方へ広げる。turn は前の向き（ねじれないよう引き継ぐ）。 */
+    private static Transformation part(Vector3d a, Vector3d b, Quaternionf turn) {
         Vector3f dir = new Vector3f((float) (b.x - a.x), (float) (b.y - a.y), (float) (b.z - a.z));
-        float len = Math.max(0.01f, dir.length()), flat = (float) Math.hypot(dir.x, dir.z);
-        Quaternionf q = new Quaternionf().rotateY((float) Math.atan2(dir.x, dir.z)).rotateX((float) -Math.atan2(dir.y, flat));
-        Vector3f at = new Vector3f((float) (a.x + b.x) / 2, (float) (a.y + b.y) / 2, (float) (a.z + b.z) / 2);
-        return new Transformation(at, q, new Vector3f(width, width, len * 1.03f), new Quaternionf());
+        float len = Math.max(0.001f, dir.length());
+        if (dir.lengthSquared() > 1e-8f) new Quaternionf().rotationTo(turn.transform(new Vector3f(1, 0, 0)), dir).mul(turn, turn).normalize();
+        float stretch = len / WIDTH;
+        Vector3f at = new Vector3f((float) a.x, (float) a.y, (float) a.z).sub(turn.transform(new Vector3f(LEFT * stretch, 0, 0)));
+        return new Transformation(at, new Quaternionf(turn), new Vector3f(stretch, 0.001f, 1), new Quaternionf());
     }
 
     /** このtickに掴んでいなかった人の線を消す。 */
