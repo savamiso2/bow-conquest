@@ -95,6 +95,11 @@ public final class Items {
         return it;
     }
 
+    /** 搬入口の光の柱（red / blue / next）。 */
+    public static ItemStack beam(String kind) {
+        return base(Material.PAPER, "pad/" + kind, Component.empty());
+    }
+
     public static String ui(ItemStack it) {
         if (it == null || !it.hasItemMeta()) return null;
         return it.getPersistentDataContainer().get(K.UI, PersistentDataType.STRING);

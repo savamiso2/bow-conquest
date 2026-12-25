@@ -432,6 +432,42 @@ for bid, elements in BIG.items():
         "type": "minecraft:range_dispatch", "property": "minecraft:custom_model_data", "index": 0,
         "entries": entries, "fallback": entries[0]["model"]}})
 
+# ---------------------------------------------------------------- 搬入口の光の柱（1x1x1 の筒。大きさはプラグインが決める）
+def beam_frame(col, k, frames, rings):
+    """縦じまが上へ薄れ、明るい輪がゆっくり昇る。"""
+    im = Image.new("RGBA", (16, 64))
+    for y in range(64):
+        v = 1 - (y + 0.5) / 64          # 0=足元 1=てっぺん
+        fall = (1 - v) ** 1.6
+        d = abs((v * 2 - k / frames) % 1 - 0.5)
+        ring = max(0.0, 1 - d / 0.07) if rings else 0.0
+        for x in range(16):
+            stripe = 1.0 if x % 4 in (1, 2) else 0.55
+            a = fall * (stripe * 0.62 + ring * 0.55)
+            m = min(1.0, ring * 0.7 + max(0.0, 0.10 - v) * 5)   # 輪と足元は白っぽく
+            im.putpixel((x, y), tuple(int(c + (255 - c) * m) for c in col[:3]) + (int(min(0.88, a) * 255),))
+    return im
+
+
+for name, col, rings in (("red", "#ff5a46", True), ("blue", "#4a96ff", True), ("next", "#fff3d0", False)):
+    frames = 14 if rings else 1
+    sheet = Image.new("RGBA", (16, 64 * frames))
+    for k in range(frames):
+        sheet.paste(beam_frame(rgb(col), k, frames, rings), (0, 64 * k))
+    tex = f"assets/{NS}/textures/item/pad/{name}.png"
+    w(tex, sheet)
+    if rings:
+        w(tex + ".mcmeta", {"animation": {"width": 16, "height": 64, "frametime": 4, "interpolate": True}})
+    side = {"uv": [0, 0, 16, 16], "texture": "#a"}
+    w(f"assets/{NS}/models/item/pad/{name}.json", {
+        "textures": {"a": f"{NS}:item/pad/{name}", "particle": f"{NS}:item/pad/{name}"},
+        "elements": [   # 厚み0の板4枚。内側に立っても見えるよう両面に張る
+            {"from": [0, 0, z], "to": [16, 16, z], "faces": {"north": side, "south": side}} for z in (0, 16)
+        ] + [
+            {"from": [x, 0, 0], "to": [x, 16, 16], "faces": {"west": side, "east": side}} for x in (0, 16)
+        ]})
+    w(f"assets/{NS}/items/pad/{name}.json", {"model": {"type": "minecraft:model", "model": f"{NS}:item/pad/{name}"}})
+
 # ---------------------------------------------------------------- fonts: HUD icons + pouch background
 FONT_TEX = f"assets/{NS}/textures/font"
 

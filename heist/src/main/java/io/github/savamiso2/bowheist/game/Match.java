@@ -81,6 +81,7 @@ public final class Match {
     private final BossBar bar = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.WHITE, BossBar.Overlay.PROGRESS);
     private final List<double[]> smokes = new ArrayList<>(); // x,y,z,untilTick
     private final Random rnd = new Random();
+    private final PadBeams beams;
     private Phase phase = Phase.IDLE;
     private int tick, phaseStart, phaseEnd, round;
     private int moveAt;
@@ -90,6 +91,7 @@ public final class Match {
 
     public Match(BowHeistPlugin plugin) {
         this.plugin = plugin;
+        this.beams = new PadBeams(plugin);
     }
 
     // ------------------------------------------------------------------ accessors
@@ -224,7 +226,7 @@ public final class Match {
         phaseEnd = tick + s().loadoutSeconds * 20;
         Floor f = floor();
         Dungeon.gates(f, true);
-        for (Floor.Exit e : f.exits) Dungeon.paintExit(e, Dungeon.PadState.CLOSED);
+        for (Floor.Exit e : f.exits) showPad(e, Dungeon.PadState.CLOSED);
         active.clear();
         next.clear();
         for (Raider r : raiders.values()) {
@@ -256,7 +258,7 @@ public final class Match {
         for (Side s : Side.values()) {
             int n = pick(f, s, -1);
             next.put(s, n);
-            Dungeon.paintExit(f.exits.get(n), Dungeon.PadState.NEXT);
+            showPad(f.exits.get(n), Dungeon.PadState.NEXT);
         }
         moveAt = tick + s().firstPadSeconds * 20;
         for (Raider r : raiders.values()) {
@@ -285,7 +287,7 @@ public final class Match {
         }
         loot.clear();
         smokes.clear();
-        for (Floor.Exit e : f.exits) Dungeon.paintExit(e, Dungeon.PadState.CLOSED);
+        for (Floor.Exit e : f.exits) showPad(e, Dungeon.PadState.CLOSED);
         broadcast(Component.text("ラウンド" + (round + 1) + "終了  赤 " + Glyph.money(vault(Side.RED)) + " / 青 " + Glyph.money(vault(Side.BLUE)), Items.GOLD));
         if (round < ROUNDS - 1) loadout(round + 1);
         else result();
@@ -323,6 +325,7 @@ public final class Match {
         loot.clear();
         smokes.clear();
         phase = Phase.IDLE;
+        beams.clear();
         if (world != null) world.removePluginChunkTickets(plugin);
         World main = Bukkit.getWorlds().getFirst();
         for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(bar);
@@ -460,13 +463,13 @@ public final class Match {
             for (Side s : Side.values()) {
                 int n = pick(f, s, active.getOrDefault(s, -1));
                 next.put(s, n);
-                Dungeon.paintExit(f.exits.get(n), Dungeon.PadState.NEXT);
+                showPad(f.exits.get(n), Dungeon.PadState.NEXT);
             }
             for (Raider r : raiders.values()) {
                 Player p = r.player();
                 if (p != null) p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 0.8f, 0.7f);
             }
-            broadcast(Component.text(s().padWarning + "秒後に搬入口が移る（白い床が次の場所）", NamedTextColor.YELLOW));
+            broadcast(Component.text(s().padWarning + "秒後に搬入口が移る（白い光が次の場所）", NamedTextColor.YELLOW));
         }
         if (tick >= moveAt) movePads(f);
 
@@ -479,16 +482,6 @@ public final class Match {
                     Player p = r.player();
                     if (p != null) p.playSound(p.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1f, 0.8f);
                 }
-            }
-        }
-
-        if (tick % 10 == 0) {
-            for (Side s : Side.values()) {
-                Integer a = active.get(s);
-                if (a == null) continue;
-                Floor.Exit e = f.exits.get(a);
-                f.world.spawnParticle(Particle.DUST, e.center().clone().add(0, 0.6, 0), 10, 0.9, 0.5, 0.9,
-                        new Particle.DustOptions(s == Side.RED ? org.bukkit.Color.fromRGB(0xE2595E) : org.bukkit.Color.fromRGB(0x4F9BE8), 1.4f));
             }
         }
 
@@ -548,15 +541,21 @@ public final class Match {
         return a == null ? null : floor().exits.get(a);
     }
 
+    /** 搬入口の床の色と光の柱を、その状態にする。 */
+    private void showPad(Floor.Exit e, Dungeon.PadState state) {
+        Dungeon.paintExit(e, state);
+        beams.set(e, state);
+    }
+
     private void movePads(Floor f) {
         boolean first = active.isEmpty();
         for (Side s : Side.values()) {
             Integer old = active.get(s);
-            if (old != null) Dungeon.paintExit(f.exits.get(old), Dungeon.PadState.CLOSED);
+            if (old != null) showPad(f.exits.get(old), Dungeon.PadState.CLOSED);
             Integer n = next.get(s);
             if (n == null) n = pick(f, s, old == null ? -1 : old);
             active.put(s, n);
-            Dungeon.paintExit(f.exits.get(n), Dungeon.PadState.OPEN);
+            showPad(f.exits.get(n), Dungeon.PadState.OPEN);
         }
         next.clear();
         moveAt = tick + s().padSeconds * 20;
