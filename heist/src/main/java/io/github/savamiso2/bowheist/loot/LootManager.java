@@ -208,19 +208,46 @@ public final class LootManager {
         return b;
     }
 
-    /** 倒れた人の頭を置く。 */
-    public BigLoot spawnHead(Player p) {
-        Location at = p.getLocation();
-        BigLoot b = spawnBig(BigType.HEAD, 0, at, p.getUniqueId());
+    /** 頭を置く。live は、倒れたのではなくスニークで頭になった時。 */
+    public BigLoot spawnHead(Player p, boolean live) {
+        BigLoot b = new BigLoot(BigType.HEAD, 0, p.getLocation(), p.getUniqueId());
+        b.live = live;
+        b.graceUntil = match.tick() + 60;
+        b.spawn();
+        bigs.add(b);
         Raider r = match.raider(p);
         if (r != null) {
             b.lastSide = r.side;
             b.ownerSide = r.side;
         }
-        b.vel.set(p.getVelocity().getX(), 0.15, p.getVelocity().getZ());
+        b.vel.set(p.getVelocity().getX(), live ? 0 : 0.15, p.getVelocity().getZ());
         b.wake();
         return b;
     }
+
+    /** 生きていた頭を、倒れた人の頭に変える（場所と勢いはそのまま）。 */
+    public BigLoot deaden(BigLoot b) {
+        b.deaden();
+        return b;
+    }
+
+    /** 頭になった人が移動キーで転がる。x, z は進みたい向き（長さ1）。掴まれている間や空中では効かない。 */
+    public void roll(BigLoot b, double x, double z) {
+        if (b.held() || b.pinned || !b.grounded()) return;
+        if (b.vel.x * x + b.vel.z * z > ROLL) return;
+        // 上の方を押すので、つんのめって転がる
+        b.impulse(new org.joml.Vector3d(x, 0.35, z).mul(0.075 * b.mass), new org.joml.Vector3d(0, 0.2, 0));
+    }
+
+    /** 頭のまま小さく跳ねる。 */
+    public boolean hop(BigLoot b) {
+        if (b.held() || b.pinned || !b.grounded()) return false;
+        b.vel.y = Math.max(b.vel.y, HOP);
+        b.wake();
+        return true;
+    }
+
+    private static final double ROLL = 0.13, HOP = 0.3;
 
     // ------------------------------------------------------------------ shards
 
@@ -529,7 +556,10 @@ public final class LootManager {
                     case IMPACT, PULL -> 0.5;
                     default -> 0;
                 };
-                if (hitBig.isHead()) {
+                if (hitBig.live) {
+                    float force = a.getPersistentDataContainer().getOrDefault(K.FORCE, PersistentDataType.FLOAT, 1f);
+                    match.hurtHead(hitBig.owner, shooter, (type == Arrow.NORMAL ? 7 : 3.5) * force);
+                } else if (hitBig.isHead()) {
                     Raider sr = match.raider(shooter);
                     boolean enemy = sr == null || sr.side != hitBig.lastSideOfOwner();
                     if (frac > 0 && enemy && ++hitBig.headHits >= BigType.HEAD.hp) {

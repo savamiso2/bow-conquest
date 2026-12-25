@@ -12,7 +12,7 @@ Paper 26.3 用プラグイン。占領戦（BowConquest）とは別のjarで、�
 
 ## 遊び方
 
-1. `BowHeist-0.7.0.jar` を `plugins/` に入れて起動（リソースパックはjarに同梱、ポート8163から自動配信）
+1. `BowHeist-0.8.0.jar` を `plugins/` に入れて起動（リソースパックはjarに同梱、ポート8163から自動配信）
 2. 入った人はロビー（`bowheist_lobby` ワールド）に集まる。赤か青の床に立つとそのチームに入る。両チームに1人以上・合計4人（config の `lobby.min-players`）になると30秒のカウントダウンで自動開始。OP は `/heist start` ですぐ始められる（床に立っていない人は自動で振り分け。観戦したい人は先に `/heist leave`）。試合が終わると全員ロビーに戻る。ロビーの奥には戦利品の見本が並ぶ
 3. 装備選択40秒 → ラウンド6分、を3回 → 結果。合計得点の多いチームの勝ち。1ラウンド目は1層、2ラウンド目は2層、3ラウンド目は3層のマップで（3層とも手作り）、各層の形はいつも同じ（config.yml の `map-seeds`）。戦利品の場所と種類は毎回ランダム。値段は 1.0 / 1.3 / 1.7 倍。
 
@@ -62,6 +62,7 @@ Paper 26.3 用プラグイン。占領戦（BowConquest）とは別のjarで、�
 | 掴んだままホイール | 持つ距離を変える（上で遠く、下で近く。1.3〜4.2ブロック） |
 | 掴んだまま右クリック | 投げる |
 | Q | 包帯。体力+8（1回の命につき1つ） |
+| 止まってスニークを0.5秒 | 頭だけになる。離すと体に戻る（投げられて飛んでいる間と、せまい所では戻れない）。移動キーで転がり、ジャンプで跳ねる。敵味方が掴んで運べる。敵の矢は体力に当たる |
 
 ## ルール
 
@@ -84,7 +85,7 @@ Paper 26.3 用プラグイン。占領戦（BowConquest）とは別のjarで、�
 
 - テクスチャ・モデル・ポストエフェクトは `tools/build_pack.py` で全部生成する（`cd heist/tools && python3 build_pack.py`）。
 - 手作りマップ: 1層「沈んだ宝物都」、2層「廃坑の船着き場」、3層「紫水晶の王墓」（どれも 176×112、`hand-made-map: false` で自動生成に戻る）。形は `preview-map/map.js` `layer2.js` `layer3.js` で直し、`node heist/tools/export_map.js`（引数なしで1層、`layer2` `layer3` `lobby`）で `src/main/resources/maps/` に書き出す（到達・点対称・出発部屋の閉まりを確かめてから書く）。`preview-map/index.html` で3つの層を切りかえて歩ける。
-- ビルド: リポジトリ直下で `./gradlew :heist:build` → `heist/build/libs/BowHeist-0.7.0.jar`
+- ビルド: リポジトリ直下で `./gradlew :heist:build` → `heist/build/libs/BowHeist-0.8.0.jar`
 
 ## まだ入れていないもの（v0.2 の第1段階）
 

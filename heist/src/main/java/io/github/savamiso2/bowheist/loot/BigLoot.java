@@ -137,6 +137,14 @@ public final class BigLoot {
         return (1 - FLOOR) / type.hp;
     }
 
+    /** 生きている人がスニークで頭になっている。名札は出さず、矢は本人の体力に効く。 */
+    public boolean live;
+
+    /** 床などに乗っているか。 */
+    public boolean grounded() {
+        return asleep || lastUp > 0;
+    }
+
     /** 頭の持ち主のチーム（頭を出したときに決まる）。 */
     public io.github.savamiso2.bowheist.game.Side ownerSide;
 
@@ -223,6 +231,14 @@ public final class BigLoot {
 
     public Vector3d pointVelocity(Vector3d r) {
         return new Vector3d(ang).cross(r).add(vel);
+    }
+
+    /** 生きていた頭が倒れた: 名札を出し、矢で壊せる頭になる。 */
+    void deaden() {
+        live = false;
+        if (label != null && label.isValid()) label.setBackgroundColor(org.bukkit.Color.fromARGB(110, 20, 14, 20));
+        refresh();
+        wake();
     }
 
     public void wake() {
@@ -421,7 +437,7 @@ public final class BigLoot {
             t.setBillboard(Display.Billboard.CENTER);
             t.setTeleportDuration(2);
             t.setShadowed(true);
-            t.setBackgroundColor(org.bukkit.Color.fromARGB(110, 20, 14, 20));
+            t.setBackgroundColor(org.bukkit.Color.fromARGB(live ? 0 : 110, 20, 14, 20));
             t.setPersistent(false);
         });
         refresh();
@@ -439,7 +455,8 @@ public final class BigLoot {
             stage = st;
         }
         if (label != null && label.isValid()) {
-            if (isHead()) {
+            if (live) label.text(Component.empty());
+            else if (isHead()) {
                 String name = owner == null ? null : org.bukkit.Bukkit.getOfflinePlayer(owner).getName(); // テストで出した頭は持ち主なし
                 label.text(Component.text((name == null ? "?" : name) + " の頭", NamedTextColor.WHITE)
                         .append(Component.text("  搬入口へ運ぶと復活", Items.MUTED)));

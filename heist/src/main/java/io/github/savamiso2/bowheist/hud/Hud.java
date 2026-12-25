@@ -222,6 +222,17 @@ public final class Hud {
         }
     }
 
+    /** スニークで頭になっている間。hp は残り体力（0〜1）、hearts は体力の数字。 */
+    public static Component tucked(double hp, int hearts, Notice notice, double glint) {
+        Line l = new Line(-91, glint);
+        l.glyph(0, HudGlyphs.BAND_DOWN, 0, WHITE);
+        l.glyph(22, HudGlyphs.PERSON, 0, WHITE);
+        l.bar(52, HudGlyphs.FILL7, hp, 82, hp <= 0.35 ? ALERT : OPEN);
+        low(l, 174, String.valueOf(hearts), hp <= 0.35 ? ALERT : WHITE);
+        l.text(notice.text, NOTE, notice.color);
+        return l.done();
+    }
+
     /** 倒れている間。hits は頭の残り耐久（0 なら壊された）。left は搬入口が移るまでの残り。 */
     public static Component down(int hits, int maxHits, double left, int seconds, Notice notice, double glint) {
         Line l = new Line(-91, glint);

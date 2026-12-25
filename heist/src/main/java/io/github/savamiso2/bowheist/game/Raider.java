@@ -12,8 +12,8 @@ import java.util.UUID;
 
 /** 試合に出ている1人。 */
 public final class Raider {
-    /** ALIVE: 動ける / DOWN: 倒れて頭になっている / WAITING: ラウンドの外。 */
-    public enum State { ALIVE, DOWN, WAITING }
+    /** ALIVE: 動ける / HEAD: スニークで自分から頭になっている / DOWN: 倒れて頭になっている / WAITING: ラウンドの外。 */
+    public enum State { ALIVE, HEAD, DOWN, WAITING }
 
     /** 普通の矢は無限。MAG 本撃つとリロード。 */
     public static final int MAG = 6, MAX_SHARDS = 8;
@@ -40,8 +40,11 @@ public final class Raider {
     public boolean bandage = true;
     /** 拾った破片の価値（1つずつ）。 */
     public final List<Integer> shards = new ArrayList<>();
-    /** 倒れている間の頭。 */
+    /** 頭になっている間（HEAD・DOWN）の頭。 */
     public BigLoot head;
+    /** 止まってスニークしている tick 数と、最後に頭になった・戻った tick、最後に跳ねた tick。 */
+    public int sneakTicks, tuckTick = -100, hopTick = -100;
+    public org.bukkit.Location sneakAt;
     public int downTick;
 
     public int banked;       // この試合で運び込んだ合計

@@ -346,8 +346,12 @@ public final class Match {
     private ResultHud.Row row(Raider r, Raider viewer) {
         int place = 1;
         for (Raider o : ranking) if (o.banked > r.banked || o.banked == r.banked && o.kills > r.kills) place++;
-        String name = Bukkit.getOfflinePlayer(r.id).getName();
-        return new ResultHud.Row(place, name == null ? "?" : name, r.side == Side.RED, r.banked, r.kills, r.deaths, r == viewer);
+        return new ResultHud.Row(place, name(r.id), r.side == Side.RED, r.banked, r.kills, r.deaths, r == viewer);
+    }
+
+    private static String name(UUID id) {
+        String name = Bukkit.getOfflinePlayer(id).getName();
+        return name == null ? "?" : name;
     }
 
     private Component resultTop(Raider viewer) {
@@ -561,6 +565,9 @@ public final class Match {
                     Floor.Exit e = pad(r.side);
                     if (e != null && e.pad().contains(p.getLocation().toVector())) depositShards(p, r);
                 }
+                sneak(p, r);
+            } else if (r.state == Raider.State.HEAD) {
+                tucked(p, r);
             } else if (r.state == Raider.State.DOWN) {
                 followHead(p, r);
             }
@@ -654,6 +661,7 @@ public final class Match {
                 b.padTicks = 0;
                 continue;
             }
+            if (b.live) continue; // 生きている頭は得点にも復活にもならない
             int need = b.isHead() ? 20 : s().restSeconds * 20;
             if (++b.padTicks < need) {
                 if (b.padTicks % 10 == 0) f.world.spawnParticle(Particle.WAX_ON, b.location(), 6, 0.3, 0.3, 0.3);
@@ -705,7 +713,7 @@ public final class Match {
 
     /** 倒れた: 欠片を落とし、頭になる。時間では戻れない。 */
     public void die(Player p, Raider r, Player killer) {
-        Location at = p.getLocation();
+        Location at = r.head != null ? r.head.location() : p.getLocation();
         if (r.carrying != null) dropCarry(p, r);
         for (int v : r.shards) {
             Vector vel = new Vector(rnd.nextDouble() - 0.5, 0.3, rnd.nextDouble() - 0.5).multiply(0.35);
@@ -715,7 +723,7 @@ public final class Match {
         r.deaths++;
         r.state = Raider.State.DOWN;
         r.downTick = tick;
-        r.head = loot.spawnHead(p);
+        r.head = r.head != null ? loot.deaden(r.head) : loot.spawnHead(p, false);
         p.closeInventory();
         p.getInventory().clear();
         carrySlow(p, null);
@@ -737,15 +745,12 @@ public final class Match {
     private void followHead(Player p, Raider r) {
         if (r.head != null && loot.bigs.contains(r.head)) {
             if (p.getSpectatorTarget() != null) p.setSpectatorTarget(null);
-            Location h = r.head.location().add(0, 0.35, 0);
-            if (p.getWorld() != h.getWorld() || p.getLocation().distanceSquared(h) > 0.25) {
-                h.setYaw(p.getLocation().getYaw());
-                h.setPitch(p.getLocation().getPitch());
-                p.teleport(h);
-            }
+            if (p.getFlySpeed() != 0) p.setFlySpeed(0); // 視点は頭についていくだけ
+            HeadCam.follow(p, r.head.location().add(0, EYE, 0));
             return;
         }
         r.head = null;
+        if (p.getFlySpeed() == 0) p.setFlySpeed(FLY);
         if (p.getSpectatorTarget() instanceof Player t && raider(t) != null && raider(t).alive()) return;
         for (Raider o : raiders.values()) {
             Player op = o.player();
@@ -754,6 +759,112 @@ public final class Match {
                 return;
             }
         }
+    }
+
+    /** 頭の中心から目までの高さと、ふつうの飛ぶ速さ。 */
+    private static final double EYE = 0.32;
+    private static final float FLY = 0.1f;
+    /** 止まったままこの tick 数スニークすると頭になる。 */
+    private static final int TUCK = 10;
+
+    // ------------------------------------------------------------------ スニークで頭だけになる
+
+    /** 止まってスニークし続けたら頭になる。物を持っている・弓を引いている・空中にいる間はならない。 */
+    private void sneak(Player p, Raider r) {
+        Location l = p.getLocation();
+        boolean still = p.isSneaking() && p.isOnGround() && r.carrying == null && !p.isHandRaised()
+                && (r.sneakAt == null || r.sneakAt.getWorld() == l.getWorld() && r.sneakAt.distanceSquared(l) < 0.0009);
+        r.sneakAt = l;
+        r.sneakTicks = still ? r.sneakTicks + 1 : 0;
+        if (r.sneakTicks >= TUCK && tick - r.tuckTick > 10) tuck(p, r);
+    }
+
+    public void tuck(Player p, Raider r) {
+        if (phase != Phase.ROUND || !r.alive()) return;
+        if (r.carrying != null) dropCarry(p, r);
+        r.state = Raider.State.HEAD;
+        r.tuckTick = tick;
+        r.sneakTicks = 0;
+        r.head = loot.spawnHead(p, true);
+        p.closeInventory();
+        p.setGameMode(GameMode.SPECTATOR);
+        p.setFlySpeed(0);
+        p.getWorld().spawnParticle(Particle.POOF, p.getLocation().add(0, 0.9, 0), 10, 0.2, 0.5, 0.2, 0.02);
+        Sfx.at(p.getLocation(), "lift", 0.7, 1.2);
+    }
+
+    /** 頭になっている間: 視点がついていき、移動キーで転がり、ジャンプで跳ねる。スニークを離したら戻る。 */
+    private void tucked(Player p, Raider r) {
+        if (r.head == null || !loot.bigs.contains(r.head)) {
+            // 頭がなくなった（テスト用コマンドなど）: 出発地点で体に戻す
+            r.head = null;
+            body(p, r, floor().spawn.get(r.side).clone());
+            return;
+        }
+        BigLoot h = r.head;
+        if (!p.isSneaking() && tick - r.tuckTick >= 4 && untuck(p, r)) return;
+        org.bukkit.Input in = p.getCurrentInput();
+        double f = (in.isForward() ? 1 : 0) - (in.isBackward() ? 1 : 0), s = (in.isLeft() ? 1 : 0) - (in.isRight() ? 1 : 0);
+        if (f != 0 || s != 0) {
+            double yaw = Math.toRadians(p.getLocation().getYaw()), n = Math.hypot(f, s);
+            loot.roll(h, (-Math.sin(yaw) * f + Math.cos(yaw) * s) / n, (Math.cos(yaw) * f + Math.sin(yaw) * s) / n);
+        }
+        if (in.isJump() && tick - r.hopTick > 12 && loot.hop(h)) r.hopTick = tick;
+        HeadCam.follow(p, h.location().add(0, EYE, 0));
+    }
+
+    /** 体に戻る。投げられて飛んでいる間と、立てる広さがない所では戻れない。 */
+    private boolean untuck(Player p, Raider r) {
+        BigLoot h = r.head;
+        if (!h.held() && !h.grounded()) return false;
+        Location at = standing(h.location().subtract(0, h.half.y, 0));
+        if (at == null) {
+            if (tick % 20 == 0) notice(p, "せまくて体に戻れない。広い所へ", Hud.ALERT);
+            return false;
+        }
+        body(p, r, at);
+        return true;
+    }
+
+    private void body(Player p, Raider r, Location at) {
+        if (r.head != null) loot.remove(r.head);
+        r.head = null;
+        r.state = Raider.State.ALIVE;
+        r.tuckTick = tick;
+        r.sneakAt = null;
+        at.setYaw(p.getLocation().getYaw());
+        at.setPitch(p.getLocation().getPitch());
+        p.teleport(at);
+        p.setGameMode(GameMode.ADVENTURE);
+        p.setFlySpeed(FLY);
+        p.setFallDistance(0);
+        syncArrows(p, r);
+        Sfx.at(at, "release", 0.8, 1.1);
+    }
+
+    /** 足元 feet の近くで、人が立てる場所。なければ null。 */
+    private static Location standing(Location feet) {
+        double[] side = {0, 0.3, -0.3, 0.6, -0.6};
+        for (double up : new double[]{0.02, 0.3, 0.6})
+            for (double x : side)
+                for (double z : side) {
+                    Location l = feet.clone().add(x, up, z);
+                    if (!l.getWorld().hasCollisionsIn(new org.bukkit.util.BoundingBox(l.getX() - 0.3, l.getY(), l.getZ() - 0.3, l.getX() + 0.3, l.getY() + 1.8, l.getZ() + 0.3))) return l;
+                }
+        return null;
+    }
+
+    /** 頭になっている人に敵の矢が当たった。体力がなくなると、そのまま倒れた頭になる。 */
+    public void hurtHead(UUID owner, Player shooter, double dmg) {
+        Raider r = raiders.get(owner), s = raider(shooter);
+        Player p = r == null ? null : r.player();
+        if (p == null || r.state != Raider.State.HEAD || s != null && s.side == r.side || god(p)) return;
+        if (p.getHealth() - dmg <= 0) {
+            die(p, r, shooter);
+            return;
+        }
+        p.setHealth(p.getHealth() - dmg);
+        p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_HURT, 1f, 1.2f);
     }
 
     /** 頭が矢で壊された。 */
@@ -775,6 +886,7 @@ public final class Match {
         }
         r.state = Raider.State.ALIVE;
         p.setSpectatorTarget(null);
+        p.setFlySpeed(FLY);
         at.setYaw(p.getLocation().getYaw());
         p.teleport(at);
         p.setGameMode(GameMode.ADVENTURE);
@@ -788,6 +900,7 @@ public final class Match {
 
     /** 試合中にサーバーに入り直した。 */
     public void rejoin(Player p) {
+        p.setFlySpeed(FLY); // 頭のまま抜けた人は速さ0が残っている
         Raider r = raider(p);
         if (!running()) {
             if (plugin.lobby() != null) plugin.lobby().send(p);
@@ -830,7 +943,7 @@ public final class Match {
     public void quit(Player p) {
         Raider r = raider(p);
         if (r == null || phase != Phase.ROUND) return;
-        if (r.alive()) die(p, r, null);
+        if (r.alive() || r.state == Raider.State.HEAD) die(p, r, null);
     }
 
     private static void heal(Player p) {
@@ -846,12 +959,14 @@ public final class Match {
         carrySlow(p, null);
         p.getInventory().clear();
         p.setGameMode(GameMode.SURVIVAL);
+        p.setFlySpeed(FLY);
         heal(p);
     }
 
     // ------------------------------------------------------------------ kit & arrows
 
     public void kit(Player p, Raider r) {
+        p.setFlySpeed(FLY);
         PlayerInventory inv = p.getInventory();
         inv.clear();
         for (int i = 0; i < 9; i++) inv.setItem(i, Items.bow());
@@ -1153,11 +1268,17 @@ public final class Match {
             int total = (active.isEmpty() ? s().firstPadSeconds : s().padSeconds) * 20, left = Math.max(0, moveAt - tick);
             return Hud.down(r.head == null ? 0 : BigTypeHp.HEAD - r.head.headHits, BigTypeHp.HEAD, left / (double) Math.max(1, total), (left + 19) / 20, notice, glint(20));
         }
+        if (phase == Phase.ROUND && r.state == Raider.State.HEAD) {
+            AttributeInstance a = p.getAttribute(Attribute.MAX_HEALTH);
+            if (notice == null) notice = r.head != null && r.head.held() ? new Hud.Notice("持たれている。スニークを離すと体に戻る", Hud.GOLD)
+                    : new Hud.Notice("スニークを離すと体に戻る  移動キーで転がる", Hud.WHITE);
+            return Hud.tucked(p.getHealth() / (a == null ? 20 : a.getValue()), (int) Math.ceil(p.getHealth()), notice, glint(20));
+        }
         Hud.Carry carry = null;
         if (r.carrying != null) {
             BigLoot b = r.carrying;
             int need = b.isHead() ? 1 : (int) Math.ceil(b.mass * BigLoot.G / LootManager.STRENGTH);
-            carry = new Hud.Carry(b.isHead() ? "味方か敵の頭" : b.type.name, b.isHead() ? -1 : b.value(), b.condition(), b.grabbers.size(), need);
+            carry = new Hud.Carry(b.live ? name(b.owner) + "（頭だけ）" : b.isHead() ? "味方か敵の頭" : b.type.name, b.isHead() ? -1 : b.value(), b.condition(), b.grabbers.size(), need);
             if (notice == null && tick - r.carryTick < 60) notice = new Hud.Notice(b.grabbers.size() < need ? "重い。もう1人いると持ち上がる" : "ホイールで距離  右クリックで投げる  シフト+左で降ろす", Hud.WAIT);
         }
         if (notice == null && phase == Phase.LOADOUT) notice = new Hud.Notice("Fで特殊矢を選び直す", Hud.GOLD);
