@@ -443,6 +443,12 @@ public final class BigLoot {
         refresh();
     }
 
+    /** p の画面にだけ出さない。 */
+    public void hideFrom(org.bukkit.plugin.Plugin plugin, org.bukkit.entity.Player p) {
+        if (display != null && p.canSee(display)) p.hideEntity(plugin, display);
+        if (label != null && p.canSee(label)) p.hideEntity(plugin, label);
+    }
+
     private Transformation transform() {
         Quaternionf q = new Quaternionf((float) rot.x, (float) rot.y, (float) rot.z, (float) rot.w);
         return new Transformation(new Vector3f(), q, new Vector3f(1f), new Quaternionf());

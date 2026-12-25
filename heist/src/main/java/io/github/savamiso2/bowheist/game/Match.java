@@ -756,7 +756,7 @@ public final class Match {
     private void followHead(Player p, Raider r) {
         if (r.head != null && loot.bigs.contains(r.head)) {
             if (p.getSpectatorTarget() != null) p.setSpectatorTarget(null);
-            cam.follow(p, r.head.location().add(0, EYE, 0));
+            viewFrom(p, r.head);
             return;
         }
         r.head = null;
@@ -774,6 +774,12 @@ public final class Match {
     /** 頭の中心から目までの高さ。 */
     private static final double EYE = 0.32;
     private final HeadCam cam = new HeadCam();
+
+    /** p の視点を自分の頭に置く。自分の頭は画面の端に映りこんで邪魔なので、本人にだけ見えなくする。 */
+    private void viewFrom(Player p, BigLoot head) {
+        head.hideFrom(plugin, p);
+        cam.follow(p, head.location().add(0, EYE, 0));
+    }
 
     /** スニークで頭の視点から降りないようにする。 */
     public boolean headSeat(UUID id, org.bukkit.entity.Entity seat) {
@@ -803,7 +809,7 @@ public final class Match {
         r.head = loot.spawnHead(p, p.getLocation().add(0, 1.15, 0), speed, true); // 頭のあった高さから落ちる
         p.closeInventory();
         p.setGameMode(GameMode.SPECTATOR);
-        cam.follow(p, r.head.location().add(0, EYE, 0));
+        viewFrom(p, r.head);
         lowSent.remove(r.id);
         p.getWorld().spawnParticle(Particle.POOF, p.getLocation().add(0, 0.9, 0), 10, 0.2, 0.5, 0.2, 0.02);
         Sfx.at(p.getLocation(), "lift", 0.7, 1.2);
@@ -826,7 +832,7 @@ public final class Match {
             loot.roll(h, (-Math.sin(yaw) * f + Math.cos(yaw) * s) / n, (Math.cos(yaw) * f + Math.sin(yaw) * s) / n);
         }
         if (in.isJump() && tick - r.hopTick > 12 && loot.hop(h)) r.hopTick = tick;
-        cam.follow(p, h.location().add(0, EYE, 0));
+        viewFrom(p, h);
     }
 
     /** 体に戻る。投げられて飛んでいる間と、立てる広さがない所では戻れない。 */
