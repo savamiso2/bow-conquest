@@ -53,19 +53,15 @@ public final class Items {
         return pdc.getOrDefault(K.VALUE, PersistentDataType.INTEGER, 0);
     }
 
+    /** 9つの枠すべてに入れる（どの枠を選んでも同じ。アイコンは画面の下に出さない）。 */
     public static ItemStack bow() {
         ItemStack it = ItemStack.of(Material.BOW);
         it.setData(DataComponentTypes.CUSTOM_NAME, plain("弓", NamedTextColor.WHITE));
+        it.setData(DataComponentTypes.ITEM_MODEL, K.model("bow"));
         it.setData(DataComponentTypes.UNBREAKABLE);
         it.setData(DataComponentTypes.LORE, ItemLore.lore(List.of(
-                plain("Q: 矢の種類を切り替え  F: リロード（普通の矢は無限、6本ごと）", MUTED),
-                plain("戦利品に左クリック: 掴む / シフト+左クリック: 降ろす / 掴んだまま右クリック: 投げる", MUTED))));
-        return it;
-    }
-
-    public static ItemStack bandage() {
-        ItemStack it = base(Material.PAPER, "loot/bandage", plain("包帯（右クリックで体力+8）", GOLD));
-        it.editPersistentDataContainer(pdc -> pdc.set(K.UI, PersistentDataType.STRING, "bandage"));
+                plain("ホイール: 矢の種類を切り替え  F: リロード（普通の矢は無限、6本ごと）  Q: 包帯", MUTED),
+                plain("戦利品に左クリック: 掴む / シフト+左クリック: 降ろす / 掴んだまま右クリック: 投げる / 掴んだままホイール: 持つ距離", MUTED))));
         return it;
     }
 
@@ -100,7 +96,7 @@ public final class Items {
         return base(Material.PAPER, "pad/" + kind, Component.empty());
     }
 
-    /** 掴む光の帯（red / blue、綱引き中は _tug）。 */
+    /** 掴む光の線の1区切り（red / blue、綱引き中は _tug。最後の番号は模様の続き）。 */
     static ItemStack band(String kind) {
         return base(Material.PAPER, "grab/" + kind, Component.empty());
     }

@@ -1,7 +1,7 @@
 {
  "textures": {
-  "a": "bowheist:item/grab/red_tug",
-  "particle": "bowheist:item/grab/red_tug"
+  "a": "bowheist:item/grab/red",
+  "particle": "bowheist:item/grab/red"
  },
  "elements": [
   {
@@ -19,27 +19,27 @@
     "up": {
      "uv": [
       8,
-      0,
+      4,
       16,
-      16
+      8
      ],
      "texture": "#a"
     },
     "down": {
      "uv": [
       8,
+      8,
       16,
-      16,
-      0
+      4
      ],
      "texture": "#a"
     },
     "east": {
      "uv": [
       8,
-      0,
+      4,
       16,
-      16
+      8
      ],
      "texture": "#a",
      "rotation": 90
@@ -47,9 +47,9 @@
     "west": {
      "uv": [
       8,
-      0,
+      4,
       16,
-      16
+      8
      ],
      "texture": "#a",
      "rotation": 270
@@ -71,27 +71,27 @@
     "up": {
      "uv": [
       0,
-      0,
+      4,
       8,
-      16
+      8
      ],
      "texture": "#a"
     },
     "down": {
      "uv": [
       0,
-      16,
       8,
-      0
+      8,
+      4
      ],
      "texture": "#a"
     },
     "east": {
      "uv": [
       0,
-      0,
+      4,
       8,
-      16
+      8
      ],
      "texture": "#a",
      "rotation": 90
@@ -99,9 +99,9 @@
     "west": {
      "uv": [
       0,
-      0,
+      4,
       8,
-      16
+      8
      ],
      "texture": "#a",
      "rotation": 270

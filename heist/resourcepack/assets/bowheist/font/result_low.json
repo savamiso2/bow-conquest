@@ -4,7 +4,7 @@
    "type": "bitmap",
    "file": "bowheist:font/hud/r_band.png",
    "height": 17,
-   "ascent": 11,
+   "ascent": -45,
    "chars": [
     "\ue086"
    ]
@@ -13,7 +13,7 @@
    "type": "bitmap",
    "file": "bowheist:font/hud/coin.png",
    "height": 11,
-   "ascent": 8,
+   "ascent": -48,
    "chars": [
     "\ue087"
    ]
@@ -22,7 +22,7 @@
    "type": "bitmap",
    "file": "bowheist:font/hud/r_mid.png",
    "height": 9,
-   "ascent": 7,
+   "ascent": -49,
    "chars": [
     "\ue088\ue089\ue08a\ue08b\ue08c\ue08d\ue08e\ue08f\ue090\ue091\ue092\ue093\ue094\ue095\ue096"
    ]
@@ -31,7 +31,7 @@
    "type": "bitmap",
    "file": "bowheist:font/hud/r_arrow.png",
    "height": 11,
-   "ascent": 8,
+   "ascent": -48,
    "chars": [
     "\ue097"
    ]
@@ -40,7 +40,7 @@
    "type": "bitmap",
    "file": "bowheist:font/hud/skull.png",
    "height": 9,
-   "ascent": 7,
+   "ascent": -49,
    "chars": [
     "\ue098"
    ]
@@ -49,7 +49,7 @@
    "type": "bitmap",
    "file": "bowheist:font/hud/r_place.png",
    "height": 9,
-   "ascent": 7,
+   "ascent": -49,
    "chars": [
     "\ue099"
    ]

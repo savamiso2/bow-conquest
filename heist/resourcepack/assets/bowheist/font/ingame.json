@@ -13,7 +13,7 @@
    "type": "bitmap",
    "file": "bowheist:font/hud/band.png",
    "height": 17,
-   "ascent": 11,
+   "ascent": -45,
    "chars": [
     "\ue001"
    ]
@@ -22,7 +22,7 @@
    "type": "bitmap",
    "file": "bowheist:font/hud/band_carry.png",
    "height": 17,
-   "ascent": 11,
+   "ascent": -45,
    "chars": [
     "\ue002"
    ]
@@ -31,7 +31,7 @@
    "type": "bitmap",
    "file": "bowheist:font/hud/band_down.png",
    "height": 17,
-   "ascent": 11,
+   "ascent": -45,
    "chars": [
     "\ue003"
    ]
@@ -139,7 +139,7 @@
    "type": "bitmap",
    "file": "bowheist:font/hud/chosen.png",
    "height": 9,
-   "ascent": 7,
+   "ascent": -49,
    "chars": [
     "\ue057\ue058"
    ]
@@ -148,7 +148,7 @@
    "type": "bitmap",
    "file": "bowheist:font/hud/arrows.png",
    "height": 11,
-   "ascent": 8,
+   "ascent": -48,
    "chars": [
     "\ue059\ue05a\ue05b\ue05c\ue05d\ue05e\ue05f"
    ]
@@ -157,7 +157,7 @@
    "type": "bitmap",
    "file": "bowheist:font/hud/bandage.png",
    "height": 9,
-   "ascent": 7,
+   "ascent": -49,
    "chars": [
     "\ue060"
    ]
@@ -166,7 +166,7 @@
    "type": "bitmap",
    "file": "bowheist:font/hud/skull.png",
    "height": 9,
-   "ascent": 7,
+   "ascent": -49,
    "chars": [
     "\ue061"
    ]
@@ -175,7 +175,7 @@
    "type": "bitmap",
    "file": "bowheist:font/hud/coin.png",
    "height": 11,
-   "ascent": 8,
+   "ascent": -48,
    "chars": [
     "\ue062"
    ]
@@ -184,7 +184,7 @@
    "type": "bitmap",
    "file": "bowheist:font/hud/person.png",
    "height": 8,
-   "ascent": 7,
+   "ascent": -49,
    "chars": [
     "\ue063\ue064"
    ]
@@ -193,7 +193,7 @@
    "type": "bitmap",
    "file": "bowheist:font/hud/pips.png",
    "height": 5,
-   "ascent": 5,
+   "ascent": -51,
    "chars": [
     "\ue065\ue066\ue067"
    ]
@@ -202,7 +202,7 @@
    "type": "bitmap",
    "file": "bowheist:font/hud/fill7.png",
    "height": 7,
-   "ascent": 6,
+   "ascent": -50,
    "chars": [
     "\ue068\ue069\ue06a\ue06b\ue06c\ue06d"
    ]
@@ -210,8 +210,8 @@
   {
    "type": "bitmap",
    "file": "bowheist:font/hud/fill4.png",
-   "height": 5,
-   "ascent": 5,
+   "height": 4,
+   "ascent": -51,
    "chars": [
     "\ue06e\ue06f\ue070\ue071\ue072\ue073"
    ]
@@ -220,7 +220,7 @@
    "type": "bitmap",
    "file": "bowheist:font/hud/mid.png",
    "height": 9,
-   "ascent": 7,
+   "ascent": -49,
    "chars": [
     "\ue074\ue075\ue076\ue077\ue078\ue079\ue07a\ue07b\ue07c\ue07d\ue07e\ue07f\ue080\ue081\ue082\ue083"
    ]

@@ -139,6 +139,8 @@ public final class Hud {
     }
 
     private static final int EMPTY = 6;
+    /** 帯の上（体力のすぐ上）に出す字の高さ。 */
+    private static final int NOTE = 20;
 
     // ------------------------------------------------------------ 上
 
@@ -180,8 +182,8 @@ public final class Hud {
         Line l = new Line(-91, s.glint);
         if (s.carry != null) carry(l, s.carry);
         else quiver(l, s);
-        if (s.carry != null) l.text(s.carry.name, -16, WHITE);
-        if (notice != null) l.text(notice.text, s.carry != null ? -27 : -16, notice.color);
+        if (s.carry != null) l.text(s.carry.name, NOTE, WHITE);
+        if (notice != null) l.text(notice.text, s.carry != null ? NOTE - 11 : NOTE, notice.color);
         return l.done();
     }
 
@@ -228,7 +230,7 @@ public final class Hud {
         for (int i = 0; i < Math.min(3, maxHits); i++) l.glyph(22 + i * 7, HudGlyphs.LIVES, i < hits ? 1 : 2, WHITE);
         l.bar(52, HudGlyphs.FILL7, left, 82, ALERT);
         low(l, 174, clock(seconds), WHITE);
-        l.text(notice != null ? notice.text : hits > 0 ? "味方が頭を搬入口へ運ぶか、時間が来ると復活" : "頭が壊された。時間が来ると復活", -16, notice != null ? notice.color : WHITE);
+        l.text(notice != null ? notice.text : hits > 0 ? "味方が頭を搬入口へ運ぶか、時間が来ると復活" : "頭が壊された。時間が来ると復活", NOTE, notice != null ? notice.color : WHITE);
         return l.done();
     }
 

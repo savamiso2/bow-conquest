@@ -472,7 +472,7 @@ for name, col, rings in (("red", "#ff5a46", True), ("blue", "#4a96ff", True), ("
 def band_frame(col, k, frames, hot):
     im = Image.new("RGBA", (16, 32))
     for y in range(32):
-        d = abs(((y / 32) * 2 + k / frames) % 1 - 0.5)
+        d = abs((y / 32 + k / frames) % 1 - 0.5)
         pulse = max(0.0, 1 - d / 0.22)
         for x in range(8):       # 左半分 = 外の光
             edge = 1 - abs(x - 3.5) / 5
@@ -495,14 +495,26 @@ for name, col in (("red", "#ff5a46"), ("blue", "#4a96ff")):
         w(tex, sheet)
         w(tex + ".mcmeta", {"animation": {"width": 16, "height": 32, "frametime": 1 if hot else 2}})
 
-        def tube(lo, hi, u0, u1):
-            f = lambda flip, rot: {"uv": [u0, 16, u1, 0] if flip else [u0, 0, u1, 16], "texture": "#a", **({"rotation": rot} if rot else {})}
-            return {"from": [lo, lo, 0], "to": [hi, hi, 16],
-                    "faces": {"up": f(False, 0), "down": f(True, 0), "east": f(False, 90), "west": f(False, 270)}}
-        w(f"assets/{NS}/models/item/grab/{n}.json", {
-            "textures": {"a": f"{NS}:item/grab/{n}", "particle": f"{NS}:item/grab/{n}"},
-            "elements": [tube(5.5, 10.5, 8, 16), tube(0, 16, 0, 8)]})
-        w(f"assets/{NS}/items/grab/{n}.json", {"model": {"type": "minecraft:model", "model": f"{NS}:item/grab/{n}"}})
+        # 線は短い帯をつないで曲げる。模様は4個で1周するので、4つに切ったモデルを作る
+        for q in range(4):
+            def tube(lo, hi, u0, u1):
+                a, b = q * 4, q * 4 + 4
+                f = lambda flip, rot: {"uv": [u0, b, u1, a] if flip else [u0, a, u1, b], "texture": "#a", **({"rotation": rot} if rot else {})}
+                return {"from": [lo, lo, 0], "to": [hi, hi, 16],
+                        "faces": {"up": f(False, 0), "down": f(True, 0), "east": f(False, 90), "west": f(False, 270)}}
+            w(f"assets/{NS}/models/item/grab/{n}_{q}.json", {
+                "textures": {"a": f"{NS}:item/grab/{n}", "particle": f"{NS}:item/grab/{n}"},
+                "elements": [tube(5.5, 10.5, 8, 16), tube(0, 16, 0, 8)]})
+            w(f"assets/{NS}/items/grab/{n}_{q}.json", {"model": {"type": "minecraft:model", "model": f"{NS}:item/grab/{n}_{q}"}})
+
+# ---------------------------------------------------------------- 弓（形はバニラのまま。画面の下と持ち物画面ではアイコンを出さない）
+bow = lambda s: {"type": "minecraft:model", "model": "minecraft:item/bow" + s}
+w(f"assets/{NS}/items/bow.json", {"model": {
+    "type": "minecraft:select", "property": "minecraft:display_context",
+    "cases": [{"when": "gui", "model": {"type": "minecraft:empty"}}],
+    "fallback": {"type": "minecraft:condition", "property": "minecraft:using_item", "on_false": bow(""),
+                 "on_true": {"type": "minecraft:range_dispatch", "property": "minecraft:use_duration", "scale": 0.05, "fallback": bow("_pulling_0"),
+                             "entries": [{"threshold": 0.65, "model": bow("_pulling_1")}, {"threshold": 0.9, "model": bow("_pulling_2")}]}}}})
 
 # ---------------------------------------------------------------- 効果音（tools/build_sounds.py が heist/sounds/ に作る）
 SOUNDS = {}

@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "io.github.savamiso2"
-version = "0.6.2"
+version = "0.7.0"
 
 repositories {
     mavenCentral()
@@ -36,6 +36,7 @@ tasks {
     }
     processResources {
         filteringCharset = "UTF-8"
+        inputs.property("version", project.version)
         filesMatching("plugin.yml") {
             expand("version" to project.version)
         }

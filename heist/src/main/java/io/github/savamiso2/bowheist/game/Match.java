@@ -68,7 +68,7 @@ public final class Match {
     public enum Phase { IDLE, LOADOUT, ROUND, RESULT }
 
     public static final int ROUNDS = 3;
-    public static final int SLOT_BOW = 0, SLOT_BANDAGE = 7, SLOT_ARROWS = 9;
+    public static final int SLOT_ARROWS = 9;
     private static final NamespacedKey CARRY_SPEED = new NamespacedKey(K.NS, "carry_speed");
     private static final NamespacedKey CARRY_JUMP = new NamespacedKey(K.NS, "carry_jump");
     private static final int MAX_PER_TEAM = 3;
@@ -854,9 +854,7 @@ public final class Match {
     public void kit(Player p, Raider r) {
         PlayerInventory inv = p.getInventory();
         inv.clear();
-        inv.setItem(SLOT_BOW, Items.bow());
-        if (r.bandage) inv.setItem(SLOT_BANDAGE, Items.bandage());
-        inv.setHeldItemSlot(SLOT_BOW);
+        for (int i = 0; i < 9; i++) inv.setItem(i, Items.bow());
         carrySlow(p, null);
         syncArrows(p, r);
     }
@@ -874,14 +872,21 @@ public final class Match {
         }
     }
 
-    /** Q: 次の矢へ（普通の矢 → 選んだ特殊矢）。 */
-    public void cycleArrow(Player p, Raider r) {
+    /** ホイールを下へ down 目盛り回した（負なら上へ）。上に回すと持っている物が遠ざかる。 */
+    public void wheel(Player p, Raider r, int down) {
+        if (!r.alive() || phase == Phase.RESULT) return;
+        if (r.carrying != null) loot.reel(r.carrying, r.id, -down);
+        else cycleArrow(p, r, down > 0 ? 1 : -1);
+    }
+
+    /** ホイール: 次（dir が負なら前）の矢へ（普通の矢 → 選んだ特殊矢）。 */
+    public void cycleArrow(Player p, Raider r, int dir) {
         List<Arrow> order = new ArrayList<>();
         order.add(Arrow.NORMAL);
         order.addAll(r.loadout);
         int start = Math.max(0, order.indexOf(r.arrow));
         for (int k = 1; k <= order.size(); k++) {
-            Arrow a = order.get((start + k) % order.size());
+            Arrow a = order.get(Math.floorMod(start + k * dir, order.size()));
             if (r.count(a) > 0) {
                 r.arrow = a;
                 break;
@@ -929,15 +934,14 @@ public final class Match {
         Sfx.at(p.getLocation(), "reload", 0.7, 1);
     }
 
-    /** 包帯: 1回の命につき1つ、体力+8。 */
+    /** Q: 包帯。1回の命につき1つ、体力+8。 */
     public void useBandage(Player p, Raider r) {
-        if (!r.alive() || !r.bandage) return;
+        if (phase != Phase.ROUND || !r.alive() || !r.bandage) return;
         AttributeInstance a = p.getAttribute(Attribute.MAX_HEALTH);
         double max = a == null ? 20 : a.getValue();
         if (p.getHealth() >= max) return;
         r.bandage = false;
         p.setHealth(Math.min(max, p.getHealth() + 8));
-        p.getInventory().setItem(SLOT_BANDAGE, null);
         Sfx.at(p.getLocation(), "bandage", 0.8, 1);
     }
 
@@ -1154,9 +1158,10 @@ public final class Match {
             BigLoot b = r.carrying;
             int need = b.isHead() ? 1 : (int) Math.ceil(b.mass * BigLoot.G / LootManager.STRENGTH);
             carry = new Hud.Carry(b.isHead() ? "味方か敵の頭" : b.type.name, b.isHead() ? -1 : b.value(), b.condition(), b.grabbers.size(), need);
-            if (notice == null && tick - r.carryTick < 60) notice = new Hud.Notice(b.grabbers.size() < need ? "重い。もう1人いると持ち上がる" : "右クリックで投げる  シフト+左で降ろす", Hud.WAIT);
+            if (notice == null && tick - r.carryTick < 60) notice = new Hud.Notice(b.grabbers.size() < need ? "重い。もう1人いると持ち上がる" : "ホイールで距離  右クリックで投げる  シフト+左で降ろす", Hud.WAIT);
         }
         if (notice == null && phase == Phase.LOADOUT) notice = new Hud.Notice("Fで特殊矢を選び直す", Hud.GOLD);
+        if (notice == null && phase == Phase.ROUND && r.bandage && p.getHealth() <= 10) notice = new Hud.Notice("Qで包帯（体力+8）", Hud.ALERT);
         List<Hud.Ammo> special = new ArrayList<>();
         for (Arrow a : r.loadout) special.add(new Hud.Ammo(a, phase == Phase.LOADOUT ? 2 : r.count(a), a == r.arrow));
         double reload = r.reloadUntil > 0 ? Math.max(0, Math.min(1, 1 - (r.reloadUntil - tick) / (double) RELOAD_TICKS)) : -1;

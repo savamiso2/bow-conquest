@@ -104,7 +104,7 @@ def build(root, pack):
         names[name] = chars
 
     top = lambda y: 8 - y           # 上の枠の中の y。枠は画面の上から2px
-    low = lambda y: 11 - y          # 下の帯の中の y。帯は画面の下から76px
+    low = lambda y: -45 - y         # 下の帯の中の y。帯は手持ち枠のあった所（画面の下から20px）
     tag = lambda y: top(37 + y)     # 上の枠の下に下げる札（搬入口の向き）
 
     mid = cells("mid", 15)
@@ -152,12 +152,13 @@ def build(root, pack):
     result_art.build(root, pack, panel, skull)
     check_fonts(assets)
 
-    # 白いボスバーと経験値の棒は消す（ボスバーは名前だけを使う）
+    # 白いボスバー・経験値の棒・手持ち枠は消す（ボスバーは名前だけを使う）
     gui = os.path.join(assets, "minecraft", "textures", "gui", "sprites")
-    for n, h in (("boss_bar/white_background", 5), ("boss_bar/white_progress", 5), ("hud/experience_bar_background", 5), ("hud/experience_bar_progress", 5)):
+    for n, h in (("boss_bar/white_background", 5), ("boss_bar/white_progress", 5), ("hud/experience_bar_background", 5), ("hud/experience_bar_progress", 5),
+                 ("hud/hotbar", 22), ("hud/hotbar_selection", 23)):
         p = os.path.join(gui, n + ".png")
         os.makedirs(os.path.dirname(p), exist_ok=True)
-        Image.new("RGBA", (182, h)).save(p)
+        Image.new("RGBA", (24 if n.endswith("selection") else 182, h)).save(p)
 
     core = os.path.join(assets, "minecraft", "shaders", "core")
     os.makedirs(core, exist_ok=True)

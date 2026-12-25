@@ -1,0 +1,112 @@
+{
+ "textures": {
+  "a": "bowheist:item/grab/blue",
+  "particle": "bowheist:item/grab/blue"
+ },
+ "elements": [
+  {
+   "from": [
+    5.5,
+    5.5,
+    0
+   ],
+   "to": [
+    10.5,
+    10.5,
+    16
+   ],
+   "faces": {
+    "up": {
+     "uv": [
+      8,
+      4,
+      16,
+      8
+     ],
+     "texture": "#a"
+    },
+    "down": {
+     "uv": [
+      8,
+      8,
+      16,
+      4
+     ],
+     "texture": "#a"
+    },
+    "east": {
+     "uv": [
+      8,
+      4,
+      16,
+      8
+     ],
+     "texture": "#a",
+     "rotation": 90
+    },
+    "west": {
+     "uv": [
+      8,
+      4,
+      16,
+      8
+     ],
+     "texture": "#a",
+     "rotation": 270
+    }
+   }
+  },
+  {
+   "from": [
+    0,
+    0,
+    0
+   ],
+   "to": [
+    16,
+    16,
+    16
+   ],
+   "faces": {
+    "up": {
+     "uv": [
+      0,
+      4,
+      8,
+      8
+     ],
+     "texture": "#a"
+    },
+    "down": {
+     "uv": [
+      0,
+      8,
+      8,
+      4
+     ],
+     "texture": "#a"
+    },
+    "east": {
+     "uv": [
+      0,
+      4,
+      8,
+      8
+     ],
+     "texture": "#a",
+     "rotation": 90
+    },
+    "west": {
+     "uv": [
+      0,
+      4,
+      8,
+      8
+     ],
+     "texture": "#a",
+     "rotation": 270
+    }
+   }
+  }
+ ]
+}

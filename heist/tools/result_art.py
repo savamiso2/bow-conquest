@@ -202,7 +202,7 @@ def build(root, pack, panel, skull):
         names[name] = chars
 
     y = lambda v: 10 - v            # ボスバーの行: 画面の上からのpx
-    low = lambda v: 11 - v          # アクションバーの行: 下の帯の中のpx
+    low = lambda v: -45 - v         # アクションバーの行: 下の帯の中のpx
     cut = lambda im, n: [im.crop((i * im.width // n, 0, (i + 1) * im.width // n, im.height)) for i in range(n)]
 
     # 勝った側の布と見出し

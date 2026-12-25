@@ -211,8 +211,17 @@ public final class PlayerListener implements Listener {
         e.setCancelled(true);
         ItemStack it = e.getItemDrop().getItemStack();
         if (it.getType() == org.bukkit.Material.BOW) {
-            org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> match.cycleArrow(p, r));
+            org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> match.useBandage(p, r));
         }
+    }
+
+    /** ホイール: 掴んでいる間は持つ距離、それ以外は矢の切り替え。9つの枠は全部同じ弓なので、どこを選んでもよい。 */
+    @EventHandler(ignoreCancelled = true)
+    public void onWheel(PlayerItemHeldEvent e) {
+        Raider r = active(e.getPlayer());
+        if (r == null) return;
+        int down = Math.floorMod(e.getNewSlot() - e.getPreviousSlot() + 4, 9) - 4;
+        if (down != 0) match.wheel(e.getPlayer(), r, down);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -240,11 +249,6 @@ public final class PlayerListener implements Listener {
                 return;
             }
             if (bow && match.tick() - r.throwTick < 10) e.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
-            if ("bandage".equals(Items.ui(e.getItem()))) {
-                e.setCancelled(true);
-                match.useBandage(p, r);
-                return;
-            }
         }
         if (e.getClickedBlock() != null && e.getAction() == Action.RIGHT_CLICK_BLOCK) {
             // 樽などを開けないように

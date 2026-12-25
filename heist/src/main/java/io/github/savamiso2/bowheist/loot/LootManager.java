@@ -269,6 +269,17 @@ public final class LootManager {
     public static final double STRENGTH = 0.15;
     private static final double SPRING = 0.32, DAMP = 0.6, BREAK = 4.5;
 
+    /** 持つ距離の範囲と、ホイール1目盛りで動く長さ。 */
+    public static final double NEAR = 1.3, FAR = 4.2, STEP = 0.3;
+
+    /** ホイール: 持っている物を遠ざける（正）・近づける（負）。 */
+    public void reel(BigLoot b, UUID player, int steps) {
+        BigLoot.Grab g = b.grabbers.get(player);
+        if (g == null) return;
+        g.dist = Math.max(NEAR, Math.min(FAR, g.dist + steps * STEP));
+        b.wake();
+    }
+
     public BigLoot carriedBy(UUID player) {
         for (BigLoot b : bigs) if (b.grabbers.containsKey(player)) return b;
         return null;
@@ -300,7 +311,7 @@ public final class LootManager {
     }
 
     public void grab(BigLoot b, Player p, org.joml.Vector3d local, double dist, int now) {
-        b.grabbers.put(p.getUniqueId(), new BigLoot.Grab(new org.joml.Vector3d(local), Math.max(1.3, Math.min(2.6, dist)), now));
+        b.grabbers.put(p.getUniqueId(), new BigLoot.Grab(new org.joml.Vector3d(local), Math.max(NEAR, Math.min(2.6, dist)), now));
         b.lastToucher = p.getUniqueId();
         Raider r = match.raider(p);
         if (r != null) b.lastSide = r.side;
@@ -428,7 +439,7 @@ public final class LootManager {
                 b.torque.add(new org.joml.Vector3d(r).cross(f));
                 b.wake();
                 Raider holder = match.raider(p);
-                grabBeams.show(p, holder == null ? Side.RED : holder.side, gp, Math.min(1, f.length() / STRENGTH), b.tugSince >= 0, now);
+                grabBeams.show(p, holder == null ? Side.RED : holder.side, target, gp, Math.min(1, f.length() / STRENGTH), b.tugSince >= 0, now);
             }
 
             double impact = b.step();
