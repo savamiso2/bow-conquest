@@ -443,7 +443,7 @@ public final class LootManager {
             if (sides(b).size() == 2) {
                 if (b.tugSince < 0) b.tugSince = now;
                 if ((now - b.tugSince) % 24 == 0) Sfx.at(b.location(), "tug", 1.1, 1);
-                if (now - b.tugSince >= 60 && (now - b.tugSince) % 40 == 0) {
+                if (now - b.tugSince >= 60 && (now - b.tugSince) % 40 == 0 && !match.onOpenPad(b)) {
                     Sfx.at(b.location(), "crack", 1, 1);
                     hurt(b, b.hitFraction(), null);
                     if (!bigs.contains(b)) continue;
@@ -493,7 +493,7 @@ public final class LootManager {
             } else if (hurt > 0.3 && now - b.lastDamageTick > 6) {
                 b.lastDamageTick = now;
                 Sfx.loot(b.location(), "slam", b.type, Math.min(1.5, 0.6 + impact), 1);
-                if (!b.isHead()) Sfx.at(b.location(), "crack", 0.7, 1);
+                if (!b.isHead() && !match.onOpenPad(b)) Sfx.at(b.location(), "crack", 0.7, 1);
                 if (!b.isHead()) hurt(b, b.hitFraction() * (hurt > 0.6 ? 2 : 1), null);
                 if (!bigs.contains(b)) continue;
             } else if (impact > 0.1) {
@@ -579,7 +579,7 @@ public final class LootManager {
                 } else if (hitBig.isHead()) {
                     Raider sr = match.raider(shooter);
                     boolean enemy = sr == null || sr.side != hitBig.lastSideOfOwner();
-                    if (frac > 0 && enemy && ++hitBig.headHits >= BigType.HEAD.hp) {
+                    if (frac > 0 && enemy && !match.onOpenPad(hitBig) && ++hitBig.headHits >= BigType.HEAD.hp) {
                         Location hl = hitBig.location();
                         hl.getWorld().playSound(hl, Sound.ENTITY_PLAYER_HURT_SWEET_BERRY_BUSH, 1f, 0.6f);
                         hl.getWorld().spawnParticle(Particle.SMOKE, hl, 20, 0.2, 0.2, 0.2, 0.02);
@@ -695,9 +695,9 @@ public final class LootManager {
 
     private static final org.bukkit.block.data.BlockData CLAY = org.bukkit.Material.TERRACOTTA.createBlockData();
 
-    /** 値段を削る（基本価値に対する割合）。下限まで削れたら壊れて破片になる。 */
+    /** 値段を削る（基本価値に対する割合）。下限まで削れたら壊れて破片になる。開いている搬入口の上では、何をされても削れない。 */
     public void hurt(BigLoot b, double fraction, Location at) {
-        if (b.isHead() || b.baseValue <= 0) return;
+        if (b.isHead() || b.baseValue <= 0 || match.onOpenPad(b)) return;
         int before = b.value();
         b.cur -= b.baseValue * fraction;
         int lost = before - (int) Math.round(Math.max(b.cur, b.baseValue * BigLoot.FLOOR));

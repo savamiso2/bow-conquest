@@ -643,6 +643,16 @@ public final class Match {
     // ------------------------------------------------------------------ delivery
 
     /** 搬入口の上で止まっている戦利品は、そのチームの得点になる。敵が掴んでいる間・固定矢で止まっている間は進まない。 */
+    /** 開いている搬入口の上か（縁に当たったときも含むよう、少し広めに見る）。どちらのチームの物でもよい。 */
+    public boolean onOpenPad(BigLoot b) {
+        if (phase != Phase.ROUND) return false;
+        for (Side s : Side.values()) {
+            Floor.Exit e = pad(s);
+            if (e != null && b.world == floor().world && e.pad().clone().expand(1, 1, 1).contains(b.pos.x, b.pos.y, b.pos.z)) return true;
+        }
+        return false;
+    }
+
     private void padDeposits(Floor f) {
         for (BigLoot b : new ArrayList<>(loot.bigs)) {
             Side owner = null;

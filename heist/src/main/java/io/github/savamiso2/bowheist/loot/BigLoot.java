@@ -462,8 +462,7 @@ public final class BigLoot {
                         .append(Component.text("  搬入口へ運ぶと復活", Items.MUTED)));
             } else {
                 double f = condition();
-                label.text(Component.text(type.name + "  ", Items.MUTED)
-                        .append(Component.text("$" + value(), f > 0.66 ? Items.GOLD : f > 0.33 ? NamedTextColor.YELLOW : NamedTextColor.RED)));
+                label.text(Component.text("$" + value(), f > 0.66 ? Items.GOLD : f > 0.33 ? NamedTextColor.YELLOW : NamedTextColor.RED));
             }
         }
     }
