@@ -35,7 +35,7 @@ public final class Hud {
     public record Carry(String name, int value, double condition, int have, int need) {}
 
     /** 下のHUD。reload が負ならリロードしていない。 */
-    public record Low(boolean bandage, int arrows, int mag, double reload, boolean normalSelected, List<Ammo> special,
+    public record Low(int arrows, int mag, double reload, boolean normalSelected, List<Ammo> special,
                       int shards, int maxShards, int shardValue, Carry carry, double glint) {}
 
     /** 帯の上に出す短いお知らせ。 */
@@ -214,12 +214,9 @@ public final class Hud {
             low(l, x + 23, "x" + a.count, a.count == 0 ? ALERT : a.selected ? WHITE : DIM);
             x += 28;
         }
-        // 包帯と欠片
-        l.glyph(129, HudGlyphs.BANDAGE, 0, s.bandage ? WHITE : DIM);
-        if (s.shards > 0) {
-            l.glyph(139, HudGlyphs.LOW_COIN, 0, WHITE);
-            low(l, 175, String.valueOf(s.shardValue), s.shards >= s.maxShards ? ALERT : GOLD);
-        }
+        // 拾った欠片の合計
+        l.glyph(133, HudGlyphs.LOW_COIN, 0, s.shards > 0 ? WHITE : DIM);
+        low(l, 172, String.valueOf(s.shardValue), s.shards >= s.maxShards ? ALERT : s.shards > 0 ? GOLD : DIM);
     }
 
     /** スニークで頭になっている間。hp は残り体力（0〜1）、hearts は体力の数字。 */

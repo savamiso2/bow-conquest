@@ -66,7 +66,6 @@ S = {
     # 弓と道具
     "reload": lambda: [h("belt", .6), h("leather", .45, .28), h("woodL", .25, .52, 1.35)],
     "reload_done": lambda: [h("latch", .5, r=1.1), h("woodL", .3, .04, 1.3)],
-    "bandage": lambda: [h("cloth", .7), h("cloth", .6, .25), h("leather", .4, .45)],
     # ロビーと画面
     "join": lambda: [h("cloth", .6), h("step_stone", .7, .08), h("latch", .35, .16, .9)],
     "count": lambda: [h("woodH", .7, r=1.1)],

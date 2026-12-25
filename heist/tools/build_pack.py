@@ -158,14 +158,6 @@ def arrow_icon(head, fletch, n=3, extra=None):
     return outline(im)
 
 
-def bandage():
-    im = canvas(1, 1); d = ImageDraw.Draw(im)
-    d.ellipse((3, 3, 12, 12), fill=rgb("#f3efe6")); d.ellipse((6, 6, 9, 9), fill=rgb("#c9c1b0"))
-    d.rectangle((10, 9, 14, 12), fill=rgb("#f3efe6")); d.line((4, 5, 5, 4), fill=(255, 255, 255, 255))
-    d.rectangle((7, 1, 8, 4), fill=rgb("#e2595e")); d.rectangle((6, 2, 9, 3), fill=rgb("#e2595e"))
-    return outline(im)
-
-
 def bag():
     im = canvas(1, 1); d = ImageDraw.Draw(im)
     l, ld = rgb("#9a6a3f"), rgb("#6d4526")
@@ -232,7 +224,7 @@ def chain(d):
 SMALL = {  # id: (img, w, h)
     "coin": (coin(), 1, 1), "ring": (ring(), 1, 1), "key": (key(), 1, 1), "gem": (gem(), 1, 1),
     "chalice": (chalice(), 1, 2), "scroll": (scroll(), 2, 1), "idol": (idol(), 1, 2), "crown": (crown(), 2, 2),
-    "shard": (shard(), 1, 1), "bandage": (bandage(), 1, 1),
+    "shard": (shard(), 1, 1),
     "arrow": (arrow_icon(SILVER, rgb("#e8e8e8")), 1, 1),
     "arrow_impact": (arrow_icon(rgb("#4a4f58"), rgb("#f08a3c"), 2, burst), 1, 1),
     "arrow_pull": (arrow_icon(SILVER, rgb("#5fbf6a"), 2, hook), 1, 1),

@@ -20,6 +20,8 @@ public final class Settings {
     public final String packHost, packUrl, packPrompt;
     public final String lobbyWorld;
     public final boolean lobbyEnabled, lobbyAutoStart;
+    /** 傷を負わないままこの秒数たつと体力が戻り始める。0 なら戻らない。 */
+    public final int healAfter;
     public final int lobbyMinPlayers, lobbyCountdown;
 
     public Settings(FileConfiguration c) {
@@ -29,12 +31,13 @@ public final class Settings {
         for (int i = 0; i < 3; i++) mapSeeds[i] = i < ls.size() ? ls.get(i) : defSeeds[i];
         handMap = c.getBoolean("hand-made-map", true);
         loadoutSeconds = c.getInt("timing.loadout-seconds", 40);
-        roundSeconds = c.getInt("timing.round-seconds", 360);
+        roundSeconds = c.getInt("timing.round-seconds", 240);
         resultSeconds = c.getInt("timing.result-seconds", 20);
-        reinforceAt = ints(c.getIntegerList("timing.reinforce-at"), 120, 240);
+        reinforceAt = ints(c.getIntegerList("timing.reinforce-at"), 80, 160);
+        healAfter = c.getInt("heal-after-seconds", 8);
         roundMult = doubles(c.getDoubleList("round-multiplier"), 1.0, 1.3, 1.7);
         firstPadSeconds = c.getInt("delivery.first-pad-seconds", 30);
-        padSeconds = c.getInt("delivery.pad-seconds", 90);
+        padSeconds = c.getInt("delivery.pad-seconds", 70);
         padWarning = c.getInt("delivery.pad-warning-seconds", 15);
         restSeconds = c.getInt("delivery.rest-seconds", 3);
         packEnabled = c.getBoolean("resource-pack.enabled", true);

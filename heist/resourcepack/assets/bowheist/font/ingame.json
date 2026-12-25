@@ -155,7 +155,7 @@
   },
   {
    "type": "bitmap",
-   "file": "bowheist:font/hud/bandage.png",
+   "file": "bowheist:font/hud/skull.png",
    "height": 9,
    "ascent": -49,
    "chars": [
@@ -164,20 +164,11 @@
   },
   {
    "type": "bitmap",
-   "file": "bowheist:font/hud/skull.png",
-   "height": 9,
-   "ascent": -49,
-   "chars": [
-    "\ue061"
-   ]
-  },
-  {
-   "type": "bitmap",
    "file": "bowheist:font/hud/coin.png",
    "height": 11,
    "ascent": -48,
    "chars": [
-    "\ue062"
+    "\ue061"
    ]
   },
   {
@@ -186,7 +177,7 @@
    "height": 8,
    "ascent": -49,
    "chars": [
-    "\ue063\ue064"
+    "\ue062\ue063"
    ]
   },
   {
@@ -195,7 +186,7 @@
    "height": 5,
    "ascent": -51,
    "chars": [
-    "\ue065\ue066\ue067"
+    "\ue064\ue065\ue066"
    ]
   },
   {
@@ -204,7 +195,7 @@
    "height": 7,
    "ascent": -50,
    "chars": [
-    "\ue068\ue069\ue06a\ue06b\ue06c\ue06d"
+    "\ue067\ue068\ue069\ue06a\ue06b\ue06c"
    ]
   },
   {
@@ -213,7 +204,7 @@
    "height": 4,
    "ascent": -51,
    "chars": [
-    "\ue06e\ue06f\ue070\ue071\ue072\ue073"
+    "\ue06d\ue06e\ue06f\ue070\ue071\ue072"
    ]
   },
   {
@@ -222,7 +213,7 @@
    "height": 9,
    "ascent": -49,
    "chars": [
-    "\ue074\ue075\ue076\ue077\ue078\ue079\ue07a\ue07b\ue07c\ue07d\ue07e\ue07f\ue080\ue081\ue082\ue083"
+    "\ue073\ue074\ue075\ue076\ue077\ue078\ue079\ue07a\ue07b\ue07c\ue07d\ue07e\ue07f\ue080\ue081\ue082"
    ]
   }
  ]

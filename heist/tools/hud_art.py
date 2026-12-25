@@ -181,7 +181,6 @@ def build(root, pack):
 
     sheet("CHOSEN", [chosen(25, 9), chosen(55, 9)], low(4), "chosen")
     sheet("ARROWS", cells("arrows", 7), low(3), "arrows")
-    sheet("BANDAGE", cells("bandage"), low(4), "bandage")
     sheet("SKULL", [skull], low(4), "skull")
     sheet("LOW_COIN", cells("coin"), low(3), "coin")
     sheet("PERSON", cells("person", 2), low(4), "person")

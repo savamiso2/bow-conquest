@@ -60,7 +60,7 @@ public final class Items {
         it.setData(DataComponentTypes.ITEM_MODEL, K.model("bow"));
         it.setData(DataComponentTypes.UNBREAKABLE);
         it.setData(DataComponentTypes.LORE, ItemLore.lore(List.of(
-                plain("ホイール: 矢の種類を切り替え  F: リロード（普通の矢は無限、6本ごと）  Q: 包帯", MUTED),
+                plain("ホイール: 矢の種類を切り替え  F: リロード（普通の矢は無限、6本ごと）", MUTED),
                 plain("戦利品に左クリック: 掴む / シフト+左クリック: 降ろす / 掴んだまま右クリック: 投げる / 掴んだままホイール: 持つ距離", MUTED))));
         return it;
     }

@@ -552,6 +552,7 @@ public final class Match {
         for (Raider r : raiders.values()) {
             Player p = r.player();
             if (p == null) continue;
+            if (r.alive() || r.state == Raider.State.HEAD) heal(p, r);
             if (r.alive()) {
                 if (tick % 10 == 0) syncArrows(p, r);
                 if (r.reloadUntil > 0 && tick >= r.reloadUntil) {
@@ -1077,15 +1078,17 @@ public final class Match {
         Sfx.at(p.getLocation(), "reload", 0.7, 1);
     }
 
-    /** Q: 包帯。1回の命につき1つ、体力+8。 */
-    public void useBandage(Player p, Raider r) {
-        if (phase != Phase.ROUND || !r.alive() || !r.bandage) return;
+    /** 傷を負わないまましばらくたつと、体力が少しずつ戻る（頭になっている間も）。 */
+    private void heal(Player p, Raider r) {
+        double hp = p.getHealth();
+        if (hp < r.lastHealth) r.hurtAt = tick;
         AttributeInstance a = p.getAttribute(Attribute.MAX_HEALTH);
         double max = a == null ? 20 : a.getValue();
-        if (p.getHealth() >= max) return;
-        r.bandage = false;
-        p.setHealth(Math.min(max, p.getHealth() + 8));
-        Sfx.at(p.getLocation(), "bandage", 0.8, 1);
+        if (s().healAfter > 0 && hp < max && tick - r.hurtAt >= s().healAfter * 20 && tick % 10 == 0) {
+            hp = Math.min(max, hp + 1);
+            p.setHealth(hp);
+        }
+        r.lastHealth = hp;
     }
 
     /** 切断矢が運んでいる人に当たった: 手が外れて1.5秒掴めない。 */
@@ -1319,11 +1322,10 @@ public final class Match {
             if (notice == null && tick - r.carryTick < 60) notice = new Hud.Notice(b.grabbers.size() < need ? "重い。もう1人いると持ち上がる" : "ホイールで距離  右クリックで投げる  シフト+左で降ろす", Hud.WAIT);
         }
         if (notice == null && phase == Phase.LOADOUT) notice = new Hud.Notice("Fで特殊矢を選び直す", Hud.GOLD);
-        if (notice == null && phase == Phase.ROUND && r.bandage && p.getHealth() <= 10) notice = new Hud.Notice("Qで包帯（体力+8）", Hud.ALERT);
         List<Hud.Ammo> special = new ArrayList<>();
         for (Arrow a : r.loadout) special.add(new Hud.Ammo(a, phase == Phase.LOADOUT ? 2 : r.count(a), a == r.arrow));
         double reload = r.reloadUntil > 0 ? Math.max(0, Math.min(1, 1 - (r.reloadUntil - tick) / (double) RELOAD_TICKS)) : -1;
-        return Hud.low(new Hud.Low(r.bandage, r.normal, Raider.MAG, reload, r.arrow == Arrow.NORMAL, special,
+        return Hud.low(new Hud.Low(r.normal, Raider.MAG, reload, r.arrow == Arrow.NORMAL, special,
                 r.shards.size(), Raider.MAX_SHARDS, r.shardValue(), carry, reload >= 0 ? 0 : glint(20)), notice);
     }
 

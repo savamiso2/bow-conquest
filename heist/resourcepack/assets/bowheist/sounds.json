@@ -1,11 +1,4 @@
 {
- "bandage": {
-  "sounds": [
-   "bowheist:bandage_0",
-   "bowheist:bandage_1",
-   "bowheist:bandage_2"
-  ]
- },
  "bank": {
   "sounds": [
    "bowheist:bank_0",

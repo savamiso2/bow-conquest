@@ -132,25 +132,6 @@ s.grid(['................',
 s.put(5,3,'clay',3); s.put(6,2,'clay',3); s.put(9,12,'clay',1)
 out['item/loot/shard']=s.render(wear=0.12)
 
-# 包帯: 巻いたロールと、のびた端に赤い十字
-s=S(seed=3)
-s.grid(['................',
-        '................',
-        '....wwwww.......',
-        '...wwwwwww......',
-        '..wwwsssww......',
-        '..wwsswssw......',
-        '..wwswwwsw......',
-        '..wwsswssww.....',
-        '..wwwsssawwww...',
-        '...wwwwwawwwww..',
-        '....wwwwwwwrww..',
-        '.........wrrrw..',
-        '..........wrww..',
-        '...........www..',
-        '................',
-        '................'],{'w':('cloth',2),'s':('cloth',1),'a':('cloth',0),'r':('red',2)})
-out['item/loot/bandage']=s.render(wear=0.06)
 
 # HUD アイコン（16x16 を7つ並べる）: COIN, ARROW, BAG, HAND, POUCH, EXIT, CLOCK
 hud=[]

@@ -16,6 +16,7 @@ public final class BowHeistPlugin extends JavaPlugin {
     @Override
     public void onEnable() {
         saveDefaultConfig();
+        updateConfig();
         settings = new Settings(getConfig());
         pack = new PackServer(this);
         pack.start();
@@ -34,6 +35,20 @@ public final class BowHeistPlugin extends JavaPlugin {
             match.update();
             if (lobby != null) lobby.tick(match.tick());
         }, 1L, 1L);
+    }
+
+    /** 前の版が書き出した config.yml のうち、手を加えていない時間だけを新しい初期値にする（1ラウンド6分 → 4分）。 */
+    private void updateConfig() {
+        var c = getConfig();
+        if (c.contains("config-version", true)) return;
+        if (c.getInt("timing.round-seconds") == 360) {
+            c.set("timing.round-seconds", 240);
+            if (c.getIntegerList("timing.reinforce-at").equals(java.util.List.of(120, 240))) c.set("timing.reinforce-at", java.util.List.of(80, 160));
+            if (c.getInt("delivery.pad-seconds") == 90) c.set("delivery.pad-seconds", 70);
+            getLogger().info("config.yml: 1ラウンドを6分から4分にしました（timing.round-seconds）");
+        }
+        c.set("config-version", 2);
+        saveConfig();
     }
 
     @Override

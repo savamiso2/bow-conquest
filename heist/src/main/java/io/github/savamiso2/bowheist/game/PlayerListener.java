@@ -209,10 +209,6 @@ public final class PlayerListener implements Listener {
         Raider r = active(p);
         if (r == null) return;
         e.setCancelled(true);
-        ItemStack it = e.getItemDrop().getItemStack();
-        if (it.getType() == org.bukkit.Material.BOW) {
-            org.bukkit.Bukkit.getScheduler().runTask(plugin, () -> match.useBandage(p, r));
-        }
     }
 
     /** ホイール: 掴んでいる間は持つ距離、それ以外は矢の切り替え。9つの枠は全部同じ弓なので、どこを選んでもよい。 */

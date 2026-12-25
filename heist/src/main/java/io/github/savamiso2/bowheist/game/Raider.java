@@ -37,7 +37,9 @@ public final class Raider {
     /** 装備選択で選んだ特殊矢（2つまで）。 */
     public final List<Arrow> loadout = new ArrayList<>(List.of(Arrow.IMPACT, Arrow.CUT));
     public Arrow arrow = Arrow.NORMAL;
-    public boolean bandage = true;
+    /** 最後に体力が減った tick と、直前の体力（自然回復用）。 */
+    public int hurtAt;
+    public double lastHealth;
     /** 拾った破片の価値（1つずつ）。 */
     public final List<Integer> shards = new ArrayList<>();
     /** 頭になっている間（HEAD・DOWN）の頭。 */
@@ -85,7 +87,6 @@ public final class Raider {
     public void refill(boolean specials) {
         normal = MAG;
         reloadUntil = -1;
-        bandage = true;
         if (specials) {
             special.clear();
             for (Arrow a : loadout) special.put(a, 2);
