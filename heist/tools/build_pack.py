@@ -740,3 +740,7 @@ for src in (os.path.join(ROOT, "art"), os.path.join(ROOT, "icons")):
                 dst = os.path.join(PACK, "assets", NS, "textures", rel)
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
                 shutil.copyfile(os.path.join(dirpath, fn), dst)
+
+# ---------------------------------------------------------------- HUD（帯・数字・アイコンの文字と、文字のシェーダー）
+import hud_art
+hud_art.build(ROOT, PACK)

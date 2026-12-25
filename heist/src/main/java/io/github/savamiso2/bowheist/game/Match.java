@@ -4,6 +4,7 @@ import io.github.savamiso2.bowheist.BowHeistPlugin;
 import io.github.savamiso2.bowheist.K;
 import io.github.savamiso2.bowheist.Settings;
 import io.github.savamiso2.bowheist.hud.Glyph;
+import io.github.savamiso2.bowheist.hud.Hud;
 import io.github.savamiso2.bowheist.hud.PostFx;
 import io.github.savamiso2.bowheist.hud.Sfx;
 import io.github.savamiso2.bowheist.loot.BigLoot;
@@ -45,6 +46,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -79,7 +81,6 @@ public final class Match {
     private final Map<Side, Integer> next = new EnumMap<>(Side.class);
     private final LootManager loot = new LootManager(this);
     private final PostFx fx = new PostFx();
-    private final BossBar bar = BossBar.bossBar(Component.empty(), 1f, BossBar.Color.WHITE, BossBar.Overlay.PROGRESS);
     private final List<double[]> smokes = new ArrayList<>(); // x,y,z,untilTick
     private final Random rnd = new Random();
     private final PadBeams beams;
@@ -221,7 +222,7 @@ public final class Match {
             r.head = null;
             r.shards.clear();
         }
-        for (Player p : Bukkit.getOnlinePlayers()) p.showBossBar(bar);
+        for (Player p : Bukkit.getOnlinePlayers()) showBar(p);
         loadout(0);
         broadcast(Component.text("持ち帰り戦を始めます。戦利品を自分のチームの搬入口へ運び、3ラウンドの合計で勝負です。", Items.GOLD));
         return null;
@@ -359,7 +360,7 @@ public final class Match {
         beams.clear();
         if (world != null) world.removePluginChunkTickets(plugin);
         World main = Bukkit.getWorlds().getFirst();
-        for (Player p : Bukkit.getOnlinePlayers()) p.hideBossBar(bar);
+        hideBars();
         for (Raider r : raiders.values()) {
             Player p = r.player();
             r.state = Raider.State.WAITING;
@@ -487,7 +488,7 @@ public final class Match {
             default -> {}
         }
         if (phase == Phase.IDLE) return;
-        if (tick % 5 == 0) hud();
+        if (tick % 2 == 0) hud();
         for (Raider r : raiders.values()) {
             Player p = r.player();
             if (p == null) continue;
@@ -786,12 +787,12 @@ public final class Match {
             // 試合中に来た人は観戦。次の試合からロビーで参加できる
             p.getInventory().clear();
             p.setGameMode(GameMode.SPECTATOR);
-            p.showBossBar(bar);
+            showBar(p);
             p.teleport(floor().spawn.get(Side.RED));
             p.sendMessage(Component.text("試合中なので観戦します。終わるとロビーに戻ります", NamedTextColor.GRAY));
             return;
         }
-        p.showBossBar(bar);
+        showBar(p);
         if (phase == Phase.RESULT && plugin.lobby() != null) {
             reset(p);
             plugin.lobby().view(p, 0);
@@ -878,7 +879,7 @@ public final class Match {
         }
         syncArrows(p, r);
         Sfx.to(p, "select", 0.8, 1);
-        p.sendActionBar(Component.text("次の矢: " + r.arrow.name + "（" + r.count(r.arrow) + "）", Items.GOLD));
+        notice(p, r.arrow.name, Hud.GOLD);
     }
 
     /** 撃った: 1本減らし、矢に種類と溜めを記録する。false なら撃てない。 */
@@ -936,7 +937,7 @@ public final class Match {
         dropCarry(p, r);
         r.grabLockUntil = tick + 30;
         p.playSound(p.getLocation(), Sound.ENTITY_SHEEP_SHEAR, 1f, 0.8f);
-        p.sendActionBar(Component.text("切断矢で手が外れた", NamedTextColor.RED));
+        notice(p, "切断矢で手が外れた", Hud.ALERT);
     }
 
     /** F: 装備選択中は選び直し、ラウンド中はリロード。 */
@@ -967,7 +968,7 @@ public final class Match {
         BigLoot b = loot.aim(p, 3.6, local, dist);
         if (b == null) return;
         if (loot.grabbersOf(b, r.side) >= MAX_PER_TEAM) {
-            p.sendActionBar(Component.text("1つの物を掴めるのは1チーム" + MAX_PER_TEAM + "人まで", NamedTextColor.RED));
+            notice(p, "1つの物を掴めるのは1チーム" + MAX_PER_TEAM + "人まで", Hud.ALERT);
             return;
         }
         loot.grab(b, p, local, dist[0], tick);
@@ -1041,95 +1042,112 @@ public final class Match {
         for (Player p : Bukkit.getOnlinePlayers()) if (raiders.containsKey(p.getUniqueId()) || p.isOp()) p.sendMessage(c);
     }
 
-    private static String clock(int ticks) {
-        int s = Math.max(0, ticks) / 20;
-        return s / 60 + ":" + String.format("%02d", s % 60);
+    /** 上のHUD（ボスバーの名前）。人ごとに向きが違うので、バーも1人1本。 */
+    private final Map<UUID, BossBar> bars = new HashMap<>();
+    private final Map<UUID, Component> lowSent = new HashMap<>();
+    /** 短いお知らせ。アクションバーを別に送るとHUDが一瞬消えるので、HUDの行に混ぜる。 */
+    private record Note(Hud.Notice notice, int until) {}
+    private final Map<UUID, Note> notes = new HashMap<>();
+
+    private void showBar(Player p) {
+        p.showBossBar(bars.computeIfAbsent(p.getUniqueId(), u -> BossBar.bossBar(Component.empty(), 0f, BossBar.Color.WHITE, BossBar.Overlay.PROGRESS)));
+    }
+
+    private void hideBars() {
+        bars.forEach((u, b) -> {
+            Player p = Bukkit.getPlayer(u);
+            if (p != null) p.hideBossBar(b);
+        });
+        bars.clear();
+        lowSent.clear();
+        notes.clear();
+    }
+
+    /** 画面の真ん中の下に2秒出す。color は Hud の色の番号。 */
+    public void notice(Player p, String text, int color) {
+        notes.put(p.getUniqueId(), new Note(new Hud.Notice(text, color), tick + 40));
+        Raider r = raider(p);
+        if (r != null && running()) sendLow(p, r);
+    }
+
+    private Hud.Notice note(UUID id) {
+        Note n = notes.get(id);
+        if (n == null) return null;
+        if (n.until > tick) return n.notice;
+        notes.remove(id);
+        return null;
     }
 
     private void hud() {
-        int left = phaseEnd - tick;
-        float progress = Math.max(0f, Math.min(1f, left / (float) Math.max(1, phaseEnd - phaseStart)));
-        TextComponent.Builder b = Component.text();
-        Component vaults = Component.text().append(Glyph.icon(Glyph.COIN)).append(Component.text(" 赤 " + Glyph.money(vault(Side.RED)), Side.RED.color))
-                .append(Component.text("   ")).append(Component.text("青 " + Glyph.money(vault(Side.BLUE)), Side.BLUE.color)).build();
-        switch (phase) {
-            case LOADOUT -> b.append(Component.text("ラウンド" + (round + 1) + "の準備  ", NamedTextColor.WHITE))
-                    .append(Glyph.icon(Glyph.CLOCK)).append(Component.text(" " + clock(left) + "     ", NamedTextColor.WHITE)).append(vaults);
-            case ROUND -> {
-                b.append(Component.text("ラウンド " + (round + 1) + "/" + ROUNDS + "  ", Items.GOLD))
-                        .append(Glyph.icon(Glyph.CLOCK)).append(Component.text(" " + clock(left) + "     ", NamedTextColor.WHITE))
-                        .append(Glyph.icon(Glyph.EXIT))
-                        .append(active.isEmpty() ? Component.text(" 搬入口まで " + clock(moveAt - tick) + "     ", Items.MUTED)
-                                : Component.text(" 移動まで " + clock(moveAt - tick) + "     ", next.isEmpty() ? Items.MUTED : NamedTextColor.YELLOW))
-                        .append(vaults);
-            }
-            case RESULT -> b.append(Component.text("結果  ", Items.GOLD)).append(vaults);
-            default -> {}
+        for (Map.Entry<UUID, BossBar> e : bars.entrySet()) {
+            Player p = Bukkit.getPlayer(e.getKey());
+            if (p != null) e.getValue().name(Hud.top(top(p, raiders.get(e.getKey())))); // 同じ中身なら送られない
         }
-        bar.name(b.build());
-        bar.progress(progress);
         for (Raider r : raiders.values()) {
             Player p = r.player();
-            if (p != null) p.sendActionBar(actionBar(p, r));
+            if (p != null) sendLow(p, r);
         }
     }
 
-    private static final String[] COMPASS = {"↑", "↗", "→", "↘", "↓", "↙", "←", "↖"};
+    private void sendLow(Player p, Raider r) {
+        Component c = low(p, r);
+        // 変わった時と、消える前（約1秒おき）だけ送る
+        if (tick % 20 >= 2 && c.equals(lowSent.put(p.getUniqueId(), c))) return;
+        lowSent.put(p.getUniqueId(), c);
+        p.sendActionBar(c);
+    }
+
+    private Hud.Top top(Player p, Raider r) {
+        int left = Math.max(0, phaseEnd - tick);
+        double move = -1;
+        int moveSec = 0;
+        boolean soon = false;
+        Hud.Pointer pointer = null;
+        if (phase == Phase.ROUND) {
+            int total = (active.isEmpty() ? s().firstPadSeconds : s().padSeconds) * 20;
+            move = Math.max(0, moveAt - tick) / (double) Math.max(1, total);
+            moveSec = Math.max(0, moveAt - tick + 19) / 20;
+            soon = !next.isEmpty();
+            if (r != null) pointer = pointer(p, r);
+        }
+        return new Hud.Top(r == null ? null : r.side, vault(Side.RED), vault(Side.BLUE), (left + 19) / 20, left / (double) Math.max(1, phaseEnd - phaseStart),
+                round, move, moveSec, soon, pointer, Math.min(1, tick % 100 / 40.0));
+    }
 
     /** 自分の搬入口（開いていなければ次の場所）の向きと距離。 */
-    private Component padPointer(Player p, Raider r) {
+    private Hud.Pointer pointer(Player p, Raider r) {
         Floor.Exit e = pad(r.side);
         boolean open = e != null;
         if (e == null && next.containsKey(r.side)) e = floor().exits.get(next.get(r.side));
-        if (e == null) return Component.empty();
+        if (e == null) return null;
         Location c = e.center(), l = p.getLocation();
         double dx = c.getX() - l.getX(), dz = c.getZ() - l.getZ();
         double yaw = Math.toDegrees(Math.atan2(-dx, dz));
-        double rel = ((yaw - l.getYaw()) % 360 + 540) % 360 - 180;
-        int idx = (int) Math.round(rel / 45.0) & 7;
-        int dist = (int) Math.round(Math.sqrt(dx * dx + dz * dz));
-        return Component.text(COMPASS[idx] + " 搬入口 " + dist + "m" + (open ? "" : "（未開放）") + "   ", open ? r.side.color : Items.MUTED);
+        double turn = ((yaw - l.getYaw()) % 360 + 360) % 360 / 360;
+        return new Hud.Pointer(turn, (int) Math.round(Math.sqrt(dx * dx + dz * dz)), open);
     }
 
-    private Component actionBar(Player p, Raider r) {
-        if (phase == Phase.RESULT) return Component.text("運び込み " + Glyph.money(r.banked), Items.GOLD);
-        if (phase == Phase.LOADOUT) {
-            StringBuilder sb = new StringBuilder("特殊矢: ");
-            for (Arrow a : r.loadout) sb.append(a.name).append(" ");
-            return Component.text(sb + "（F で選び直し）", Items.GOLD);
+    private Component low(Player p, Raider r) {
+        Hud.Notice notice = note(p.getUniqueId());
+        if (phase == Phase.RESULT) return Hud.plain("あなたの運び込み $" + Glyph.money(r.banked), Hud.GOLD);
+        if (phase == Phase.ROUND && r.state == Raider.State.DOWN) {
+            int total = (active.isEmpty() ? s().firstPadSeconds : s().padSeconds) * 20, left = Math.max(0, moveAt - tick);
+            return Hud.down(r.head == null ? 0 : BigTypeHp.HEAD - r.head.headHits, left / (double) Math.max(1, total), (left + 19) / 20, notice);
         }
-        if (r.state == Raider.State.DOWN) {
-            if (r.head == null) return Component.text("頭が壊された。搬入口が移るまで待機  " + clock(moveAt - tick), NamedTextColor.RED);
-            return Component.text("倒れた。頭を味方に運んでもらうか、搬入口が移ると復活  " + clock(moveAt - tick)
-                    + "   頭 " + (BigTypeHp.HEAD - r.head.headHits) + "/" + BigTypeHp.HEAD, NamedTextColor.RED);
-        }
-        TextComponent.Builder b = Component.text();
-        b.append(padPointer(p, r));
+        Hud.Carry carry = null;
         if (r.carrying != null) {
-            BigLoot c = r.carrying;
-            String crew = c.grabbers.size() > 1 ? "（" + c.grabbers.size() + "人で）"
-                    : c.mass * BigLoot.G > LootManager.STRENGTH ? "（重い！もう1人いると持ち上がる）" : "";
-            String what = c.isHead() ? "頭（搬入口で復活）" : c.type.name + "  " + Glyph.money(c.value());
-            return b.append(Glyph.icon(Glyph.HAND)).append(Component.text(" " + what + crew, Items.GOLD))
-                    .append(Component.text("   右クリック: 投げる  シフト+左: 降ろす", Items.MUTED)).build();
+            BigLoot b = r.carrying;
+            int need = b.isHead() ? 1 : (int) Math.ceil(b.mass * BigLoot.G / LootManager.STRENGTH);
+            carry = new Hud.Carry(b.isHead() ? "味方か敵の頭" : b.type.name, b.isHead() ? -1 : b.value(), b.condition(), b.grabbers.size(), need);
+            if (notice == null && tick - r.carryTick < 60) notice = new Hud.Notice(b.grabbers.size() < need ? "重い。もう1人いると持ち上がる" : "右クリックで投げる  シフト+左で降ろす", Hud.DIM);
         }
-        b.append(Glyph.icon(Glyph.ARROW)).append(Component.text(" "));
-        List<Arrow> order = new ArrayList<>();
-        order.add(Arrow.NORMAL);
-        order.addAll(r.loadout);
-        for (Arrow a : order) {
-            String n;
-            if (a == Arrow.NORMAL && r.reloadUntil > 0) {
-                int done = Math.min(6, (RELOAD_TICKS - (r.reloadUntil - tick)) * 6 / RELOAD_TICKS);
-                n = "リロード " + "■".repeat(done) + "□".repeat(6 - done);
-            } else n = a == Arrow.NORMAL ? r.normal + "/" + Raider.MAG : String.valueOf(r.count(a));
-            b.append(Component.text(a.name + " " + n + "  ", a == r.arrow ? NamedTextColor.WHITE : Items.MUTED));
-        }
-        if (!r.shards.isEmpty()) {
-            b.append(Component.text("  ")).append(Glyph.icon(Glyph.COIN))
-                    .append(Component.text(" 欠片 " + r.shards.size() + "/" + Raider.MAX_SHARDS + "（" + Glyph.money(r.shardValue()) + "）", Items.GOLD));
-        }
-        return b.build();
+        if (notice == null && phase == Phase.LOADOUT) notice = new Hud.Notice("Fで特殊矢を選び直す", Hud.GOLD);
+        List<Hud.Ammo> special = new ArrayList<>();
+        for (Arrow a : r.loadout) special.add(new Hud.Ammo(a, phase == Phase.LOADOUT ? 2 : r.count(a), a == r.arrow));
+        AttributeInstance max = p.getAttribute(Attribute.MAX_HEALTH);
+        double reload = r.reloadUntil > 0 ? Math.max(0, Math.min(1, 1 - (r.reloadUntil - tick) / (double) RELOAD_TICKS)) : -1;
+        return Hud.low(new Hud.Low(p.getHealth(), max == null ? 20 : max.getValue(), r.bandage, r.normal, Raider.MAG, reload, r.arrow == Arrow.NORMAL, special,
+                r.shards.size(), Raider.MAX_SHARDS, r.shardValue(), carry), notice);
     }
 
     private static final class BigTypeHp {

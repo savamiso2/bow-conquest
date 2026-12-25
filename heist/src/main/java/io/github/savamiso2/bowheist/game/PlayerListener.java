@@ -180,7 +180,7 @@ public final class PlayerListener implements Listener {
             Sfx.to(p, "coins", 0.7, 1);
         } else if (match.tick() - r.lastFullMsg > 40) {
             r.lastFullMsg = match.tick();
-            p.sendActionBar(Component.text("欠片は" + Raider.MAX_SHARDS + "個まで。自分の搬入口に入ると預けられる", NamedTextColor.RED));
+            match.notice(p, "欠片は" + Raider.MAX_SHARDS + "個まで。自分の搬入口に入ると預けられる", io.github.savamiso2.bowheist.hud.Hud.ALERT);
         }
     }
 
