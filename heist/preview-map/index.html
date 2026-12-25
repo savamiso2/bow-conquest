@@ -29,6 +29,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-o
 nav{position:fixed;left:0;right:0;bottom:0;padding:0 max(12px,var(--sl)) var(--sb);background:#081519ee;display:flex;justify-content:center;gap:4px;z-index:20}
 nav button{min-height:56px;padding:0 clamp(12px,3.4vw,24px);color:var(--dim);border-top:3px solid transparent;font-size:15px}
 nav button[aria-selected=true]{color:#fff2cf;border-color:var(--gold)}
+#layers{display:flex;gap:6px;margin-top:10px;pointer-events:auto}#layers button{min-height:44px;min-width:64px;padding:0 16px;font-weight:700;background:#12292edd;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)}#layers button[aria-current]{background:var(--gold);color:#2b1a05}
 .pin{position:fixed;left:0;top:0;z-index:4;font-size:14px;font-weight:700;line-height:1;padding:9px 11px;background:#081519d9;color:var(--sand);white-space:nowrap;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);will-change:transform}
 .pin.red{background:#8d2c2bf0}.pin.blue{background:#2b4e9cf0}.pin.top{background:var(--gold);color:#2b1a05}
 /* 下から出る見本の面 */
@@ -83,7 +84,7 @@ body.touch #ammo{bottom:calc(14px + var(--sb));right:50%;transform:translateX(50
 <canvas id="c" aria-label="マップの3D表示"></canvas><div id="fade"></div>
 <div id="load"><h1>沈んだ宝物都</h1><i><b id="bar"></b></i><p id="ltxt">石を積んでいます</p></div>
 <section id="home" hidden>
-  <header class="sh"><h1>沈んだ宝物都</h1><p>地名を押すと、その場所に降りて歩けます。</p></header>
+  <header class="sh"><h1>沈んだ宝物都</h1><p>地名を押すと、その場所に降りて歩けます。</p><div id="layers"></div></header>
   <div id="pins"></div>
   <div id="go"><button class="p" id="bWalk">赤の砦から歩く</button><button id="bTour">案内を見る</button></div>
 </section>
@@ -110,5 +111,5 @@ body.touch #ammo{bottom:calc(14px + var(--sb));right:50%;transform:translateX(50
 <section class="scr" id="result" hidden><div><h2>赤の勝ち</h2><p>3ラウンドの合計。数字は見本です。</p><div class="vs"><div><span>赤</span><b>3,860</b></div><div><span>青</span><b>3,215</b></div></div><div class="rd"></div><div class="best"><div><b>さばみそに君像を搬入</b><span>この試合で一番高い戦利品（512）</span></div><div><b>無傷で3つ運んだ</b><span>一番ていねいな運び手</span></div><div><b>奪い返し 4回</b><span>一番多く取り返した人</span></div></div><button class="ok">閉じる</button></div></section>
 <section class="scr" id="dead" hidden><div><h2>頭だけになった</h2><div class="hint"><div><b>運んでもらう</b>仲間が頭を搬入口まで運ぶと復活</div><div><b>待つ</b>搬入口が動くまで <span id="dt">38</span> 秒。動くと全員復活</div><div><b>話せる</b>声は頭の場所から近くに聞こえる。敵にも聞こえる</div></div><button class="ok">閉じる</button></div></section>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js"></script>
-<script src="map.js"></script><script src="art.js"></script><script src="engine.js"></script><script src="sound.js"></script><script src="main.js"></script>
+<script src="map.js"></script><script src="kit.js"></script><script src="layer2.js"></script><script src="layer3.js"></script><script src="art.js"></script><script src="engine.js"></script><script src="sound.js"></script><script src="main.js"></script>
 </body></html>

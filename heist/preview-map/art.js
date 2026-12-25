@@ -19,6 +19,11 @@ const P = { // 暗い → 明るい
   crypt: ['#13141d', '#20222f', '#303345', '#43485d', '#5b6078', '#7b8197'],
   capA: ['#6c1f16', '#a5371c', '#dc5f27', '#f88f3a', '#ffbd63', '#ffe6a6'],
   capB: ['#0a3f4d', '#0f6a76', '#1a9a9d', '#3bc6bb', '#7fe6d2', '#cffaec'],
+  bone: ['#6f6450', '#978a6e', '#bfb292', '#d9cfae', '#ebe3c8', '#faf5e2'],
+  copper: ['#1d3f38', '#2d5f52', '#437f6c', '#649d83', '#c98a5c', '#eab07c'],
+  ame: ['#2b1650', '#4a2a86', '#6d43b8', '#9468dc', '#bd97f2', '#ecdcff'],
+  quartz: ['#8b8290', '#b3abb5', '#cfc9d0', '#e2dde1', '#f0edef', '#ffffff'],
+  dark: ['#150d0a', '#251712', '#38241b', '#4b3225', '#614331', '#7b5840'],
   water: ['#0b3a45', '#115261', '#1b6e7c', '#2f9298', '#66bdb5', '#c4efe0'],
 };
 const rgb = h => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
@@ -84,6 +89,20 @@ const T = {
   vine: t => plant(t, t => { for (const x0 of [2, 6, 11, 14]) { let x = x0; for (let y = 0; y < 16; y++) { t.p(x, y, 'moss', 1.4); if (y % 3 === x0 % 3) { t.r(x - 1, y, 3, 2, 'moss', 3); t.p(x, y, 'moss', 4); } } } }),
   bannerA: t => banner(t, 'red'), bannerB: t => banner(t, 'blue'),
   chain: t => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) t.p(x, y, 'iron', y % 4 === 3 ? 0 : x % 2 ? 3 : 2); },
+  bone: t => { for (let x = 0; x < 16; x++) for (let y = 0; y < 16; y++) t.p(x, y, 'bone', [2.6, 3.4, 4, 3.6][x % 4] + (rnd() < .1 ? -1 : 0)); t.r(0, 0, 16, 1, 'bone', 2); t.r(0, 15, 16, 1, 'bone', 1.6); },
+  boneTop: t => { t.base('bone', 3.2); t.r(5, 5, 6, 6, 'bone', 2); t.r(6, 6, 4, 4, 'bone', 1); },
+  tuff: t => bricks(t, 'rock', 3), slate: t => { t.r(0, 0, 16, 16, 'deep', 0); for (const [x, y, w, h] of [[0, 0, 7, 5], [8, 0, 7, 7], [0, 6, 7, 9], [8, 8, 7, 4], [8, 13, 7, 2]]) t.stone(x, y, w, h, 'deep', 2.4 + rnd()); },
+  copper: t => { t.r(0, 0, 16, 16, 'copper', 0); for (const [x, y] of [[0, 0], [8, 0], [0, 8], [8, 8]]) t.stone(x, y, 7, 7, 'copper', 2.2 + rnd() * .8); for (let i = 0; i < 12; i++) t.p(rnd() * 16 | 0, rnd() * 16 | 0, 'copper', 4); },
+  ore: t => { t.base('deep', 2); for (let i = 0; i < 6; i++) { const x = rnd() * 14 | 0, y = rnd() * 14 | 0; t.r(x, y, 3, 2, 'gold', 3); t.p(x, y, 'gold', 5); t.p(x + 2, y + 1, 'gold', 1); } },
+  dark: t => { for (let j = 0; j < 4; j++) { const m = 2.4 + rnd(); for (let y = 0; y < 4; y++) for (let x = 0; x < 16; x++) t.p(x, j * 4 + y, 'dark', y === 3 ? .5 : y === 0 ? m + .8 : m + (rnd() < .2 ? -.7 : 0)); } },
+  darkLog: t => { for (let x = 0; x < 16; x++) { const m = [1, 2, 3.2, 2.4, 1.4][x % 5]; for (let y = 0; y < 16; y++) t.p(x, y, 'dark', m + (rnd() < .16 ? -1 : 0)); } },
+  track: t => { t.d.fill(0); for (let x = 1; x < 16; x += 4) t.r(x, 2, 2, 12, 'dark', 3); t.r(0, 4, 16, 1, 'iron', 4); t.r(0, 5, 16, 1, 'iron', 1); t.r(0, 11, 16, 1, 'iron', 4); t.r(0, 12, 16, 1, 'iron', 1); },
+  calcite: t => t.base('quartz', 3.2, .8), quartz: t => bricks(t, 'quartz', 3.6, 1),
+  purp: t => { t.r(0, 0, 16, 16, 'ame', 1); for (const [x, y] of [[0, 0], [8, 0], [0, 8], [8, 8]]) t.stone(x, y, 7, 7, 'ame', 2.2 + rnd() * .6); },
+  ame: t => { t.base('ame', 1.7, .9); for (let i = 0; i < 6; i++) { const x = rnd() * 16 | 0, y = rnd() * 16 | 0; for (let k = 0; k < 4; k++) t.p(x + k, y - k, 'ame', 3.6); } },
+  ameGlow: t => { t.base('ame', 3.4, .7); t.r(4, 4, 8, 8, 'ame', 4.4); },
+  cluster: t => plant(t, t => { for (const [x, h, w] of [[7, 13, 3], [3, 8, 2], [11, 9, 2], [1, 4, 2], [13, 5, 2]]) for (let k = 0; k < h; k++) for (let a = 0; a < (k > h - 3 ? 1 : w); a++) t.p(x + a, 15 - k, 'ame', a ? 3 : 4.8); }),
+  glass: t => { t.d.fill(0); t.r(0, 0, 16, 1, 'ame', 4); t.r(0, 15, 16, 1, 'ame', 3); t.r(0, 0, 1, 16, 'ame', 4); t.r(15, 0, 1, 16, 'ame', 3); t.r(7, 0, 1, 16, 'ame', 3); t.r(0, 7, 16, 1, 'ame', 3); for (let k = 0; k < 4; k++) { t.p(3 + k, 5 - k, 'quartz', 5); t.p(10 + k, 13 - k, 'quartz', 4); } },
   water: t => t.base('water', 2), padA: t => pad(t, 'red'), padB: t => pad(t, 'blue'),
 };
 const names = Object.keys(T), layer = {};

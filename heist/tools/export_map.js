@@ -1,12 +1,17 @@
 // preview-map/map.js の手作りマップを、バニラのブロックに置きかえてプラグイン用に書き出す。
 //   node heist/tools/export_map.js         →  heist/src/main/resources/maps/layer1.map
+//   node heist/tools/export_map.js layer2  →  maps/layer2.map （layer3 も同じ）
 //   node heist/tools/export_map.js lobby   →  heist/src/main/resources/maps/lobby.map （ブロックだけ）
 // 書き出す前に、点対称・到達・出発部屋の閉まりを確かめる。だめなら書き出さずに終わる。
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
 const M = require('../preview-map/map.js');
-const LOBBY = process.argv[2] === 'lobby';
-(LOBBY ? require('../preview-map/lobby.js') : M).build();
+const MAP = process.argv[2] || 'layer1', LOBBY = MAP === 'lobby', FIRST = MAP === 'layer1';
+(FIRST ? M : require(`../preview-map/${MAP}.js`)).build();
+// 出発地点と、準備中に閉じる門（赤側。[x0,y0,z0,x1,y1,z1]）
+const START = LOBBY ? [88, 12, 39] : [11, 12, 56];
+const GATES = LOBBY ? [] : FIRST ? [[20, 12, 52, 20, 17, 59], [20, 18, 54, 20, 18, 57], [11, 12, 44, 14, 15, 44], [11, 12, 67, 16, 15, 67], [15, 16, 67, 16, 16, 67]]
+  : [[20, 12, 52, 20, 17, 59], [11, 12, 44, 14, 15, 44], [11, 12, 67, 14, 15, 67]];
 const { W, D, H, B, blocks, get, idx, meta, inside, hash } = M;
 const FACE = ['east', 'south', 'west', 'north'], DX = M.DX, DZ = M.DZ;
 const fail = [];
@@ -21,9 +26,13 @@ const PLAIN = {
   crypt: 'deepslate_bricks', cryptTile: 'deepslate_tiles', fireA: 'shroomlight', fireB: 'sea_lantern',
   stem: 'mushroom_stem', leaf: 'azalea_leaves[persistent=true]', fern: 'fern', flowerA: 'torchflower', flowerB: 'blue_orchid',
   chain: 'iron_chain', water: 'water', limeSlab: 'smooth_sandstone_slab', woodSlab: 'spruce_slab', woodTop: 'spruce_slab[type=top]',
+  bone: 'bone_block', tuff: 'tuff_bricks', slate: 'cobbled_deepslate', copper: 'waxed_weathered_cut_copper', ore: 'deepslate_gold_ore',
+  dark: 'dark_oak_planks', darkLog: 'dark_oak_log', darkSlab: 'dark_oak_slab', calcite: 'calcite', quartz: 'quartz_bricks', quartzSlab: 'quartz_slab',
+  purp: 'purpur_block', ame: 'amethyst_block', ameGlow: 'pearlescent_froglight', cluster: 'amethyst_cluster[facing=up]', glass: 'purple_stained_glass',
   rug: 'red_carpet', rugB: 'blue_carpet', padA: 'gray_concrete', padB: 'gray_concrete',
 };
-const STAIR = { limeStair: 'smooth_sandstone_stairs', tileAStair: 'red_nether_brick_stairs', tileBStair: 'dark_prismarine_stairs', woodStair: 'spruce_stairs', cryptStair: 'deepslate_brick_stairs' };
+const STAIR = { limeStair: 'smooth_sandstone_stairs', tileAStair: 'red_nether_brick_stairs', tileBStair: 'dark_prismarine_stairs', woodStair: 'spruce_stairs', cryptStair: 'deepslate_brick_stairs',
+  tuffStair: 'tuff_brick_stairs', darkStair: 'dark_oak_stairs', quartzStair: 'quartz_stairs' };
 const opaque = (x, y, z) => blocks[get(x, y, z)].opaque;
 const name = (x, y, z) => blocks[get(x, y, z)].name;
 
@@ -43,11 +52,12 @@ function state(x, y, z) {
     }
     case 'vine': return `vine[${f}=true]`;
     case 'bannerA': case 'bannerB': return name(x, y + 1, z) === n ? null : (n === 'bannerA' ? 'red' : 'blue') + `_wall_banner[facing=${f}]`;
-    case 'fence': return 'spruce_fence[' + [0, 1, 2, 3].map(k => `${FACE[k]}=${blocks[get(x + DX[k], y, z + DZ[k])].shape === 'fence' || opaque(x + DX[k], y, z + DZ[k])}`).join() + ']';
-    case 'rail': {
+    case 'fence': case 'darkFence': return (n === 'fence' ? 'spruce' : 'dark_oak') + '_fence[' + [0, 1, 2, 3].map(k => `${FACE[k]}=${blocks[get(x + DX[k], y, z + DZ[k])].shape === 'fence' || opaque(x + DX[k], y, z + DZ[k])}`).join() + ']';
+    case 'track': return `rail[shape=${name(x + 1, y, z) === 'track' || name(x - 1, y, z) === 'track' ? 'east_west' : 'north_south'}]`;
+    case 'rail': case 'quartzWall': {
       const c = [0, 1, 2, 3].map(k => blocks[get(x + DX[k], y, z + DZ[k])].shape === 'post' || opaque(x + DX[k], y, z + DZ[k]));
       const line = (c[0] && c[2] && !c[1] && !c[3]) || (c[1] && c[3] && !c[0] && !c[2]);
-      return `sandstone_wall[${c.map((v, k) => `${FACE[k]}=${v ? 'low' : 'none'}`).join()},up=${!line || get(x, y + 1, z) !== 0}]`;
+      return `${n === 'rail' ? 'sandstone' : 'diorite'}_wall[${c.map((v, k) => `${FACE[k]}=${v ? 'low' : 'none'}`).join()},up=${!line || get(x, y + 1, z) !== 0}]`;
     }
   }
   if (!PLAIN[n]) throw new Error('置きかえ先がない: ' + n);
@@ -64,11 +74,12 @@ for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x
 for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) if (near[idx(x, y, z)]) cell[idx(x, y, z)] = state(x, y, z);
 const both = (x, y, z, s) => { cell[idx(x, y, z)] = s; cell[idx(W - 1 - x, y, D - 1 - z)] = s; };
 const empty = (x, y, z) => get(x, y, z) === 0 && cell[idx(x, y, z)] === null;
-// 滝
-if (!LOBBY) for (let x = 83; x <= 92; x++) for (let y = 9; y <= 33; y++) if (empty(x, y, 6) && empty(W - 1 - x, y, D - 7)) both(x, y, 6, 'water[level=8]');
+// 滝（1層目の水路）
+if (FIRST) for (let x = 83; x <= 92; x++) for (let y = 9; y <= 33; y++) if (empty(x, y, 6) && empty(W - 1 - x, y, D - 7)) both(x, y, 6, 'water[level=8]');
 // 地下墓地の幅1の口: 人は通れて、戦利品は通れない見えない壁
-if (!LOBBY) for (const x of [34, 48, 68]) for (const y of [2, 3]) both(x, y, 69, 'structure_void');
-if (!LOBBY) for (const z of [61, 62]) for (const y of [8, 9, 10]) if (empty(85, y, z)) both(85, y, z, 'structure_void');
+if (FIRST) for (const x of [34, 48, 68]) for (const y of [2, 3]) both(x, y, 69, 'structure_void');
+if (FIRST) for (const z of [61, 62]) for (const y of [8, 9, 10]) if (empty(85, y, z)) both(85, y, z, 'structure_void');
+for (const [x, y, z] of M.voids) if (empty(x, y, z)) both(x, y, z, 'structure_void'); else fail.push(`近道の口がふさがっている: ${x},${y},${z}`);
 
 // ---- 2. 到達の確認（プラグインの当たり判定と同じ考え方）
 const height = (x, y, z) => {
@@ -102,8 +113,6 @@ function reach(sx, sy, sz, big, shut) {
   return seen;
 }
 const touches = (S, p) => { for (let a = -2; a <= 2; a++) for (let c = -2; c <= 2; c++) for (let e = -1; e <= 1; e++) if (S.has(idx(Math.floor(p.x) + a, Math.floor(p.y) + e, Math.floor(p.z) + c))) return true; return false; };
-const START = LOBBY ? [88, 12, 39] : [11, 12, 56];
-const GATES = LOBBY ? [] : [[20, 12, 52, 20, 17, 59], [20, 18, 54, 20, 18, 57], [11, 12, 44, 14, 15, 44], [11, 12, 67, 16, 15, 67], [15, 16, 67, 16, 16, 67]];
 const people = reach(...START, false), carry = reach(...START, true), locked = reach(...START, false, GATES);
 for (const p of LOBBY ? [] : [...M.pads, ...M.loot]) if (!touches(people, p) || !touches(carry, p)) fail.push(`運べない場所: ${p.name || p.zone} ${p.x},${p.y},${p.z}`);
 if (LOBBY) for (const i of people) { // 像の台に登れず、広間の外へ出られず、両チームの床に行ける
@@ -118,7 +127,7 @@ for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x
 if (odd && !LOBBY) fail.push('点対称でない場所: ' + odd);
 
 // ---- 3. 暗すぎる足元に、見えない明かりを足す（バニラの明るさで計算。赤青で同じ場所に置く）
-const EMIT = { lantern: 15, soul_lantern: 10, shroomlight: 15, sea_lantern: 15 };
+const EMIT = { lantern: 15, soul_lantern: 10, shroomlight: 15, sea_lantern: 15, pearlescent_froglight: 15, amethyst_cluster: 5 };
 const light = new Uint8Array(W * D * H);
 const spread = q => {
   for (let i = 0; i < q.length; i++) {
@@ -165,9 +174,9 @@ const red = M.pads.filter(p => p.team === 'red');
 i32(red.length); red.forEach(p => { utf(p.name); f64(p.x); f64(p.y); f64(p.z); });
 // 戦利品: 赤側の半分だけ（青側はプラグインが点対称に置く）。group ごとに出る数の上限がある
 const spots = M.loot.filter((p, i) => p.zone === 'top' || i % 2 === 0);
-const group = p => p.zone === 'own' ? `own${p.x}` : p.zone === 'mid' ? (p.y > 15 ? 'library' : p.z > 70 ? 'market' : 'plaza') : p.zone;
+const group = p => p.group ? p.group : p.zone === 'own' ? `own${p.x}` : p.zone === 'mid' ? (p.y > 15 ? 'library' : p.z > 70 ? 'market' : 'plaza') : p.zone;
 i32(spots.length); spots.forEach(p => { utf(p.zone); utf(group(p)); f64(p.x); f64(p.y); f64(p.z); });
 }
-const file = path.join(__dirname, '../src/main/resources/maps/' + (LOBBY ? 'lobby' : 'layer1') + '.map');
+const file = path.join(__dirname, `../src/main/resources/maps/${MAP}.map`);
 fs.writeFileSync(file, zlib.gzipSync(Buffer.concat(out), { level: 9 }));
 console.log(`${OW}×${OD}×${H} 置くブロック ${cell.filter(Boolean).length} 種類 ${palette.length} 明かり ${added * 2} ${(fs.statSync(file).size / 1024).toFixed(0)}KB`);

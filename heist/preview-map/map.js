@@ -70,12 +70,35 @@ const DEFS = [
   ['rugB', 'carpet', 'clothB', { mc: 'blue_carpet', step: 'cloth' }],
   ['padA', 'cube', ['padA', 'trim', 'trim'], { mc: 'red_glazed_terracotta', step: 'metal' }],
   ['padB', 'cube', ['padB', 'trim', 'trim'], { mc: 'blue_glazed_terracotta', step: 'metal' }],
+  // 2層・3層だけで使う部品
+  ['bone', 'cube', ['boneTop', 'bone', 'boneTop'], { step: 'stone' }],
+  ['tuff', 'cube', 'tuff', { step: 'stone' }],
+  ['tuffStair', 'stair', 'tuff', { step: 'stone' }],
+  ['slate', 'cube', 'slate', { step: 'stone' }],
+  ['copper', 'cube', 'copper', { step: 'metal' }],
+  ['ore', 'cube', 'ore', { step: 'stone' }],
+  ['dark', 'cube', 'dark', { step: 'wood' }],
+  ['darkLog', 'cube', ['darkLog', 'darkLog', 'darkLog'], { step: 'wood' }],
+  ['darkStair', 'stair', 'dark', { step: 'wood' }],
+  ['darkSlab', 'slab', 'dark', { step: 'wood' }],
+  ['darkFence', 'fence', 'darkLog', { step: 'wood' }],
+  ['track', 'carpet', 'track', { step: 'metal' }],
+  ['calcite', 'cube', 'calcite', { step: 'stone' }],
+  ['quartz', 'cube', 'quartz', { step: 'stone' }],
+  ['quartzStair', 'stair', 'quartz', { step: 'stone' }],
+  ['quartzSlab', 'slab', 'quartz', { step: 'stone' }],
+  ['quartzWall', 'post', 'calcite', { step: 'stone' }],
+  ['purp', 'cube', 'purp', { step: 'stone' }],
+  ['ame', 'cube', 'ame', { step: 'stone' }],
+  ['ameGlow', 'cube', 'ameGlow', { light: [1, 13], step: 'stone' }],
+  ['cluster', 'plant', 'cluster', {}],
+  ['glass', 'cube', 'glass', { step: 'stone' }],
 ];
 const B = {}, blocks = DEFS.map((d, i) => {
   B[d[0]] = i;
   const t = d[2], o = d[3] || {};
   return { id: i, name: d[0], shape: d[1] || 'none', tex: Array.isArray(t) ? t : [t, t, t], light: o.light, step: o.step || 'stone', mc: o.mc,
-    opaque: d[1] === 'cube' && d[0] !== 'leaf' };
+    opaque: d[1] === 'cube' && d[0] !== 'leaf' && d[0] !== 'glass' };
 });
 const swap = blocks.map(b => b.id);
 for (const b of blocks) {
@@ -119,6 +142,8 @@ const aged = (x, y, z) => { const r = hash(x, y, z), m = noise(x / 5, y / 5, z /
 const paver = (x, y, z) => { const m = noise(x / 4, 7, z / 4); return m > .66 ? (hash(x, y, z) < .5 ? B.moss : B.paveOld) : hash(x, y, z) > .8 ? B.paveOld : B.pave; };
 
 const loot = [], pads = [], places = [], glows = [], falls = [];
+/** 人は通れて戦利品は通れない見えない壁（赤側だけ。青側は点対称）。 */
+const voids = [];
 
 function build(progress = () => {}) {
   ids.fill(0); meta.fill(0); loot.length = pads.length = places.length = falls.length = 0;
@@ -513,6 +538,6 @@ function shapeBoxes(b, m, x, y, z) {
     default: return [];
   }
 }
-const api = { W, D, H, CX, CZ, WATER, B, blocks, ids, meta, idx, get, inside, build, shapeBoxes, loot, pads, places, falls, shafts: [[87.5, 55.5, 9, 14], [64, 22, 4.4, 18], [111, 89, 4.4, 18], [45, 88, 3.4, 9], [130, 23, 3.4, 9]], hash, noise, DX, DZ, swap, raw, put, box, clear, aged, paver };
+const api = { W, D, H, CX, CZ, WATER, B, blocks, ids, meta, idx, get, inside, build, shapeBoxes, loot, pads, places, falls, voids, shafts: [[87.5, 55.5, 9, 14], [64, 22, 4.4, 18], [111, 89, 4.4, 18], [45, 88, 3.4, 9], [130, 23, 3.4, 9]], hash, noise, DX, DZ, swap, raw, put, box, clear, aged, paver };
 if (typeof module !== 'undefined') module.exports = api; else root.BowMap = api;
 })(typeof window !== 'undefined' ? window : globalThis);

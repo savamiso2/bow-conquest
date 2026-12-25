@@ -3,7 +3,7 @@
 # voicechat-server.properties で spectator_interaction=true と spectator_player_possession=true にする。
 
 world-name: bowheist
-hand-made-map: true   # 1層は手作りマップ「沈んだ宝物都」。false なら自動生成のマップ
+hand-made-map: true   # 3層とも手作りマップ（沈んだ宝物都・廃坑の船着き場・紫水晶の王墓）。false なら自動生成のマップ
 map-seeds: [1001, 2002, 3003]   # 自動生成のマップの形（1層・2層・3層。いつも同じ形）。0 にした層は試合ごとに新しいマップ
 
 timing:
