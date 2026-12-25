@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>沈んだ宝物都</title>
+<meta name="claude:search" content="弓で奪い合うチーム対戦ゲームのマップ試作。洞窟に沈んだ石の都を、ブロックの3D空間で見下ろしたり歩いたりできる。戦利品を持って運び、弓を撃ち、テクスチャ・HUD・効果音の案もまとめて確認できる。砂色の石と青緑の闇、金の光が特徴のボクセルゲームのプロトタイプ。">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Antique&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Saira+Semi+Condensed:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--sand:#f1e2bd;--dim:#b9ab8b;--gold:#f5bd4a;--night:#0a1a1f;--red:#ef6a58;--blue:#6aa6ff;--num:"Saira Semi Condensed","Zen Kaku Gothic New",sans-serif;--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--night);color:var(--sand);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+button{font:500 16px/1.2 inherit;font-family:inherit;color:var(--sand);background:none;border:0;padding:0;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+[hidden]{display:none!important}
+.sh{text-shadow:0 1px 2px #000c,0 0 12px #0008}
+/* 読み込み */
+#load{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:18px;background:radial-gradient(80% 60% at 50% 35%,#24423f,#0a1a1f 75%);z-index:50;transition:opacity .8s;text-align:center;padding:24px}
+#load h1,#home h1{font:400 clamp(38px,8vw,64px)/1.08 "Zen Antique","Zen Kaku Gothic New",serif;margin:0;color:#fbeec9}
+#load i{display:block;width:min(260px,60vw);height:3px;background:#ffffff22}#load i b{display:block;height:100%;width:4%;background:var(--gold);transition:width .25s}
+#load p{margin:0;color:var(--dim);font-size:14px}
+/* 見下ろし画面 */
+#home{position:fixed;inset:0;pointer-events:none;z-index:5}
+#home>*{pointer-events:auto}
+#home header{position:absolute;left:max(20px,var(--sl));top:calc(18px + var(--st));max-width:92vw;pointer-events:none}
+#home header p{margin:8px 0 0;font-size:15px;color:#e5d7b3}
+#go{position:absolute;left:max(20px,var(--sl));right:max(20px,var(--sr));bottom:calc(78px + var(--sb));display:flex;gap:10px;flex-wrap:wrap;pointer-events:none}
+#go button{pointer-events:auto;min-height:50px;padding:0 26px;font-weight:700;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%);background:#12292edd}
+#go button.p{background:var(--gold);color:#2b1a05}
+nav{position:fixed;left:0;right:0;bottom:0;padding:0 max(12px,var(--sl)) var(--sb);background:#081519ee;display:flex;justify-content:center;gap:4px;z-index:20}
+nav button{min-height:56px;padding:0 clamp(12px,3.4vw,24px);color:var(--dim);border-top:3px solid transparent;font-size:15px}
+nav button[aria-selected=true]{color:#fff2cf;border-color:var(--gold)}
+#layers{display:flex;gap:6px;margin-top:10px;pointer-events:auto}#layers button{min-height:44px;min-width:64px;padding:0 16px;font-weight:700;background:#12292edd;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)}#layers button[aria-current]{background:var(--gold);color:#2b1a05}
+.pin{position:fixed;left:0;top:0;z-index:4;font-size:14px;font-weight:700;line-height:1;padding:9px 11px;background:#081519d9;color:var(--sand);white-space:nowrap;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);will-change:transform}
+.pin.red{background:#8d2c2bf0}.pin.blue{background:#2b4e9cf0}.pin.top{background:var(--gold);color:#2b1a05}
+/* 下から出る見本の面 */
+#sheet{position:fixed;left:0;right:0;bottom:calc(56px + var(--sb));max-height:min(62vh,640px);z-index:15;background:#0b1d22f5;overflow-y:auto;overscroll-behavior:contain;padding:20px max(18px,var(--sl)) 26px;user-select:none}
+#sheet>div{max-width:1100px;margin:auto}
+#sheet h2{font:400 26px/1.2 "Zen Antique",serif;margin:0 0 4px;color:#fbeec9}#sheet h3{font-size:16px;margin:22px 0 8px;color:var(--gold)}#sheet p{margin:0 0 12px;color:var(--dim);font-size:15px;max-width:62ch}
+.tex{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:12px 10px}.tex div{font-size:13px;line-height:1.3;color:var(--sand)}
+.tex span{display:block;aspect-ratio:1;margin-bottom:6px;background-size:50% 50%;image-rendering:pixelated}
+.row{display:flex;flex-wrap:wrap;gap:8px}.row button{min-height:44px;padding:0 16px;background:#1a363b;font-size:15px}.row button:active{background:var(--gold);color:#2b1a05}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}.cards button{text-align:left;background:#1a363b;padding:14px 16px;min-height:84px}.cards b{display:block;font-size:17px;margin-bottom:5px}.cards small{font-size:14px;font-weight:400;color:var(--dim);line-height:1.45;display:block}
+label.vol{display:flex;align-items:center;gap:14px;min-height:44px}input[type=range]{accent-color:var(--gold);width:min(240px,50vw);height:30px}
+/* HUD */
+#hud{position:fixed;inset:0;z-index:6;pointer-events:none;font-family:var(--num)}
+#score{position:absolute;top:calc(8px + var(--st));left:50%;transform:translateX(-50%);display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:15px}
+.team{display:flex;align-items:center;gap:8px;height:34px;padding:0 14px;font-weight:300;font-size:25px;line-height:1;font-variant-numeric:tabular-nums;min-width:92px;transform:skewX(-14deg);background:linear-gradient(90deg,#c1403de0,#8d2c2bc8)}
+.team>*{transform:skewX(14deg)}.team small{font:700 13px/1 "Zen Kaku Gothic New"}.team.b{background:linear-gradient(90deg,#2b4e9cc8,#3b6fd6e0);justify-content:flex-end}
+#clock{min-width:84px;text-align:center;line-height:1}#clock b{display:block;font-weight:300;font-size:34px;font-variant-numeric:tabular-nums}#pips{display:flex;gap:5px;justify-content:center;margin-top:5px}#pips i{width:17px;height:4px;transform:skewX(-24deg);background:#fff4}#pips i.on{background:var(--gold)}
+#gatebar{position:absolute;top:calc(62px + var(--st));left:50%;transform:translateX(-50%);font:500 13px/1 "Zen Kaku Gothic New";display:flex;align-items:center;gap:9px;white-space:nowrap}#gatebar i{width:74px;height:5px;background:#0007;transform:skewX(-24deg);overflow:hidden}#gatebar i b{display:block;height:100%;background:var(--sand);transform-origin:left}
+#gatebar em{font:400 16px/1 var(--num);font-variant-numeric:tabular-nums}
+#feed{position:absolute;right:max(14px,var(--sr));top:calc(96px + var(--st));display:grid;gap:4px;justify-items:end;font:500 14px/1 "Zen Kaku Gothic New"}#feed div{background:linear-gradient(90deg,#0000,#071418d0 22%);padding:8px 10px 8px 34px;animation:fin .25s}#feed b{color:var(--gold);font-weight:700}@keyframes fin{from{transform:translateX(24px);opacity:0}}
+#hp{position:absolute;left:max(18px,var(--sl));bottom:calc(20px + var(--sb))}#hp b{font-weight:300;font-size:38px;line-height:1}#hp small{font-size:17px;opacity:.7;margin-left:4px}#bars{display:flex;gap:3px;margin-top:4px;transform:skewX(-18deg)}#bars i{width:15px;height:9px;background:var(--sand)}#bars i.off{background:#fff3}
+#ammo{position:absolute;right:max(18px,var(--sr));bottom:calc(20px + var(--sb));display:flex;align-items:flex-end;gap:14px}
+#shots{text-align:right}#shots b{font-weight:300;font-size:38px;line-height:1}#shots small{font-size:19px;opacity:.7}#ticks{display:flex;gap:4px;justify-content:flex-end;margin-top:4px;transform:skewX(-18deg)}#ticks i{width:5px;height:15px;background:var(--gold)}#ticks i.off{background:#fff3}
+.sp{position:relative;width:46px;height:46px;transform:skewX(-10deg);background:#081519c0;pointer-events:auto;display:grid;place-items:center}.sp img{width:32px;height:32px;image-rendering:pixelated;transform:skewX(10deg)}.sp em{position:absolute;right:5px;bottom:3px;font:600 14px/1 var(--num)}.sp.on{background:#5b3f12;box-shadow:inset 0 -3px var(--gold)}
+#cross{position:absolute;left:50%;top:50%;width:0;height:0}#cross i{position:absolute;background:#fff;box-shadow:0 0 2px #000;transition:transform .08s}#cross i:nth-child(1),#cross i:nth-child(2){width:2px;height:8px;left:-1px}#cross i:nth-child(1){top:-14px}#cross i:nth-child(2){top:6px}#cross i:nth-child(3),#cross i:nth-child(4){width:8px;height:2px;top:-1px}#cross i:nth-child(3){left:-14px}#cross i:nth-child(4){left:6px}#cross u{position:absolute;width:3px;height:3px;left:-1.5px;top:-1.5px;background:#fff}
+#card{position:absolute;left:50%;top:calc(50% + 74px);transform:translateX(-50%);text-align:center;white-space:nowrap}#card b{font:700 17px/1.2 "Zen Kaku Gothic New"}#card strong{display:block;font-weight:300;font-size:30px;line-height:1.1;color:#ffdf8a}#card .hpb{width:150px;height:6px;margin:5px auto;background:#0008;transform:skewX(-24deg)}#card .hpb i{display:block;height:100%;background:var(--gold)}#card small{font:500 13px/1.3 "Zen Kaku Gothic New";color:var(--sand)}
+.pop{position:absolute;left:50%;top:calc(50% + 40px);font-size:27px;font-weight:400;color:#ff9c84;animation:pop 1s forwards;margin-left:62px}@keyframes pop{20%{transform:translateY(-12px) scale(1.1)}100%{transform:translateY(-34px);opacity:0}}
+#mark{position:absolute;left:0;top:0;text-align:center;font:600 15px/1 var(--num);color:#fff}#mark svg{display:block;margin:0 auto 3px;width:26px;height:26px;filter:drop-shadow(0 1px 2px #000)}
+#toast{position:absolute;left:50%;top:24%;transform:translateX(-50%);text-align:center;opacity:0;transition:opacity .4s;width:min(92vw,560px)}#toast b{display:block;font:400 34px/1.15 "Zen Antique",serif}#toast{padding:12px 26px;background:linear-gradient(90deg,#06121600,#061216c0 18%,#061216c0 82%,#06121600)}#toast span{font:500 15px/1.5 "Zen Kaku Gothic New"}
+#top{position:fixed;left:max(10px,var(--sl));top:calc(8px + var(--st));z-index:9;display:flex;gap:8px}#top button{height:44px;padding:0 14px;background:#081519c9;font-size:15px}
+#keys{background:#061216b0;padding:9px 14px;position:absolute;left:max(18px,var(--sl));top:calc(64px + var(--st));font:500 14px/1.75 "Zen Kaku Gothic New";color:var(--sand)}
+/* スマホの操作 */
+#touch{position:fixed;inset:0;z-index:7;pointer-events:none}#stick{position:absolute;width:112px;height:112px;margin:-56px;border-radius:50%;border:2px solid #f1e2bd66;background:#0a1a1f44}#stick i{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border-radius:50%;background:#f1e2bdaa}
+.tb{position:absolute;width:66px;height:66px;border-radius:50%;background:#081519a8;border:2px solid #f1e2bd77;font-size:14px;font-weight:700;pointer-events:auto;display:grid;place-items:center;touch-action:none}.tb:active,.tb.on{background:#f5bd4acc;color:#2b1a05}#bBow{width:78px;height:78px}
+#cap{position:fixed;left:max(22px,var(--sl));right:22px;bottom:calc(84px + var(--sb));z-index:6;pointer-events:none}#cap{background:linear-gradient(90deg,#061216c8 55%,#06121600);padding:12px 18px;left:0!important}#cap b{font:400 34px/1.2 "Zen Antique",serif;display:block}#cap span{font-size:16px;display:block;max-width:34em}
+#fade{position:fixed;inset:0;background:#040b0d;opacity:0;pointer-events:none;z-index:4}
+/* 画面の見本 */
+.scr{position:fixed;inset:0;z-index:30;overflow-y:auto;background:#071418e8;padding:calc(20px + var(--st)) max(20px,var(--sr)) calc(24px + var(--sb)) max(20px,var(--sl))}
+.scr>div{max-width:900px;margin:auto;min-height:100%;display:flex;flex-direction:column;justify-content:center;gap:18px}.scr h2{font:400 clamp(30px,6vw,44px)/1.1 "Zen Antique",serif;margin:0;color:#fbeec9}.scr p{margin:0;color:var(--dim)}
+.scr .ok{align-self:flex-start;min-height:50px;padding:0 28px;font-weight:700;background:var(--gold);color:#2b1a05;clip-path:polygon(10px 0,100% 0,calc(100% - 10px) 100%,0 100%)}.scr .ok:disabled{background:#33484b;color:#8c9a94}
+.arrows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px}.arrows button{display:grid;grid-template-columns:64px 1fr;gap:0 14px;text-align:left;background:#142d32;padding:14px;align-items:center;border-bottom:3px solid transparent}.arrows img{width:64px;height:64px;image-rendering:pixelated;grid-row:span 2}.arrows b{font-size:18px;align-self:end}.arrows small{font-size:14px;line-height:1.45;color:var(--dim);align-self:start}.arrows [aria-pressed=true]{background:#4a3614;border-color:var(--gold)}.arrows [aria-pressed=true] small{color:#ecd9a8}
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:4px}.vs div{padding:18px 20px;background:linear-gradient(100deg,#a93734,#7a2526)}.vs div+div{background:linear-gradient(100deg,#2b4e9c,#3b6fd6);text-align:right}.vs b{display:block;font:300 clamp(44px,12vw,76px)/1 var(--num)}.vs span{font-weight:700}
+.rd{display:grid;gap:9px}.rd div{display:grid;grid-template-columns:62px 1fr 74px 74px;gap:12px;align-items:center}.rd i{display:flex;height:12px;transform:skewX(-20deg);gap:2px}.rd i u{display:block;height:100%;background:var(--red)}.rd i u+u{background:var(--blue)}.rd em{font:400 19px/1 var(--num);text-align:right}
+.best{display:flex;gap:26px;flex-wrap:wrap}.best div{flex:1 1 180px}.best b{display:block;font-size:18px}.best span{color:var(--dim);font-size:15px}
+#pick,#result{background:#071418f7}#dead{background:linear-gradient(#0710142e,#071014d8 78%)}#dead>div{justify-content:flex-end}#dead .hint{display:flex;gap:26px;flex-wrap:wrap;font-size:15px}#dead .hint b{display:block;font-size:17px;color:#fff}
+@media(max-width:640px),(max-height:460px){.team{font-size:20px;height:28px;min-width:70px;padding:0 9px}.team small{display:none}#clock b{font-size:27px}#gatebar{top:calc(52px + var(--st))}#hp b,#shots b{font-size:28px}#bars i{width:10px;height:7px}#hp{bottom:auto;top:calc(62px + var(--st))}#top{top:calc(8px + var(--st))}#keys{display:none}}
+body.touch #ammo{bottom:calc(14px + var(--sb));right:50%;transform:translateX(50%)}body.touch #keys{display:none}body.touch #hp{bottom:auto;top:calc(62px + var(--st))}
+@media(max-width:640px){#score{top:calc(58px + var(--st))}#gatebar{top:calc(104px + var(--st))}#feed{top:calc(130px + var(--st))}#hp,body.touch #hp{top:calc(130px + var(--st))}}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition:none!important}}
+</style></head>
+<body>
+<canvas id="c" aria-label="マップの3D表示"></canvas><div id="fade"></div>
+<div id="load"><h1>沈んだ宝物都</h1><i><b id="bar"></b></i><p id="ltxt">石を積んでいます</p></div>
+<section id="home" hidden>
+  <header class="sh"><h1>沈んだ宝物都</h1><p>地名を押すと、その場所に降りて歩けます。</p><div id="layers"></div></header>
+  <div id="pins"></div>
+  <div id="go"><button class="p" id="bWalk">赤の砦から歩く</button><button id="bTour">案内を見る</button></div>
+</section>
+<section id="hud" hidden class="sh">
+  <div id="score"><div class="team"><small>赤</small><span id="sR">0</span></div><div id="clock"><b id="time">6:00</b><div id="pips"><i class="on"></i><i></i><i></i></div></div><div class="team b"><span id="sB">0</span><small>青</small></div></div>
+  <div id="gatebar"><span>搬入口が動くまで</span><i><b id="gb"></b></i><em id="gt">60</em></div>
+  <div id="feed"></div>
+  <div id="cross"><i></i><i></i><i></i><i></i><u></u></div><div id="card" hidden></div>
+  <div id="mark"><svg viewBox="0 0 26 26"><path d="M13 2 24 13 13 24 2 13Z" fill="#c1403d" stroke="#ffe7b8" stroke-width="2"/><path d="M8 11l5 5 5-5" fill="none" stroke="#fff" stroke-width="2.4"/></svg><span></span></div>
+  <div id="hp"><b>20</b><small>/20</small><div id="bars"></div></div>
+  <div id="ammo"><button class="sp" id="s1"><img alt=""><em>2</em></button><button class="sp" id="s2"><img alt=""><em>2</em></button><div id="shots"><b id="an">6</b><small> ∞</small><div id="ticks"></div></div></div>
+  <div id="keys">WASD 移動　Shift 走る　Space ジャンプ<br>左クリック 掴む／降ろす　右クリック 弓・投げる<br>F リロード　1・2 特殊矢　Esc 視点を離す</div>
+  <div id="toast"><b></b><span></span></div>
+</section>
+<div id="touch" hidden><div id="stick" hidden><i></i></div>
+  <button class="tb" id="bJump" style="right:calc(18px + var(--sr));bottom:calc(26px + var(--sb))">跳ぶ</button>
+  <button class="tb" id="bBow" style="right:calc(94px + var(--sr));bottom:calc(66px + var(--sb))">弓</button>
+  <button class="tb" id="bGrab" style="right:calc(22px + var(--sr));bottom:calc(112px + var(--sb))">掴む</button></div>
+<div id="cap" hidden class="sh"><b></b><span></span></div>
+<div id="top" hidden><button id="bBack">戻る</button><button id="bSnd">音を消す</button><button id="bLoad">矢を選ぶ</button></div>
+<section id="sheet" hidden><div></div></section>
+<nav hidden role="tablist"><button role="tab" data-t="map" aria-selected="true">マップ</button><button role="tab" data-t="tex">テクスチャ</button><button role="tab" data-t="ui">UI</button><button role="tab" data-t="snd">音</button></nav>
+<section class="scr" id="pick" hidden><div><h2>特殊矢を2つ選ぶ</h2><p>ラウンドごとに2本ずつ。普通の矢は無限で、6本ごとにリロードします。</p><div class="arrows"></div><button class="ok">この2つで始める</button></div></section>
+<section class="scr" id="result" hidden><div><h2>赤の勝ち</h2><p>3ラウンドの合計。数字は見本です。</p><div class="vs"><div><span>赤</span><b>3,860</b></div><div><span>青</span><b>3,215</b></div></div><div class="rd"></div><div class="best"><div><b>さばみそに君像を搬入</b><span>この試合で一番高い戦利品（512）</span></div><div><b>無傷で3つ運んだ</b><span>一番ていねいな運び手</span></div><div><b>奪い返し 4回</b><span>一番多く取り返した人</span></div></div><button class="ok">閉じる</button></div></section>
+<section class="scr" id="dead" hidden><div><h2>頭だけになった</h2><div class="hint"><div><b>運んでもらう</b>仲間が頭を搬入口まで運ぶと復活</div><div><b>待つ</b>搬入口が動くまで <span id="dt">38</span> 秒。動くと全員復活</div><div><b>話せる</b>声は頭の場所から近くに聞こえる。敵にも聞こえる</div></div><button class="ok">閉じる</button></div></section>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.min.js"></script>
+<script src="map.js"></script><script src="kit.js"></script><script src="layer2.js"></script><script src="layer3.js"></script><script src="art.js"></script><script src="engine.js"></script><script src="sound.js"></script><script src="main.js"></script>
+</body></html>

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BowHeistの音 試聴</title>
+<meta name="claude:search" content="マイクラの弓ゲーム BowHeist で使う効果音40種類を、ボタンを押して聴き比べるページ。サウンドボード、試聴、効果音一覧。気になる音に印を付けて、一覧をコピーできる。深い青緑と金色の画面。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4ead2,#0c3a3c);--ink:light-dark(#17302f,#f7edd3);--soft:light-dark(#4b605c,#a9c9c0);--card:light-dark(#fffaf0,#124c4d);--wave:light-dark(#0f6a69,#f2b632);--hot:light-dark(#c8371f,#ff7a59);--line:light-dark(#d8c9a3,#246465)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",sans-serif;overflow-x:clip}
+header{background:#0f5c5c url(pile.jpg) center 62%/cover;min-height:min(46vh,400px);display:flex;align-items:end}
+header div{width:100%;background:#083234e6;color:#fbf1d8;padding:18px max(16px,calc(50vw - 604px))}
+h1,h2{font-family:"Dela Gothic One",sans-serif;font-weight:400;line-height:1.15;margin:0}
+h1{font-size:clamp(30px,5vw,46px)}header p{margin:6px 0 0;max-width:44em}
+main{max-width:1240px;margin:auto;padding:8px 16px 120px}
+h2{font-size:24px;margin:34px 0 12px}
+.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:10px}
+.c{background:var(--card);border:1px solid var(--line);border-radius:6px;display:grid;grid-template-columns:1fr 48px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:44px}
+button:focus-visible{outline:3px solid var(--hot);outline-offset:-3px}
+.p{padding:10px 6px 10px 14px;text-align:start;display:flex;flex-direction:column}.w{margin-top:auto}.p b{display:block;font-size:17px;line-height:1.35}.p small{font-size:13px;color:var(--soft)}
+.w{display:flex;align-items:center;gap:2px;height:44px;padding-top:6px}.w i{flex:1;background:var(--wave);min-height:2px;border-radius:1px;opacity:.75}
+.on{border-color:var(--hot)}.on .w i{background:var(--hot);opacity:1}
+.m{align-self:start;font-size:22px;color:var(--soft)}.m[aria-pressed=true]{color:var(--hot)}
+footer{position:fixed;inset:auto 0 0;background:#083234;color:#fbf1d8;padding:8px max(16px,calc(50vw - 604px));display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}
+footer label{display:flex;align-items:center;gap:8px}input{accent-color:#f2b632;width:110px;height:44px}
+#copy{background:#f2b632;color:#17302f;font-weight:700;border-radius:4px;padding:0 16px}#n{flex:1 1 180px;font-size:15px}
+</style></head><body>
+<header><div><h1>BowHeistの音 試聴</h1><p>ゲームに入っている40種類です。押すと鳴ります。同じ音に何通りかあるものは、押すたびに変わります。合わない音は右の旗を押してください。</p></div></header>
+<main id="main"></main>
+<footer><span id="n" role="status">音を読み込んでいます</span><label for="vol">音量<input id="vol" type="range" min="0" max="100" value="70"></label><button id="copy">合わない音をコピー</button></footer>
+<script>{
+const K=[['wood','木の物'],['metal','金属の物'],['stone','石の物'],['pot','焼き物']];
+const S=[
+['搬入する',[['lift','柱に吸い上げられる','戦利品が光の柱を昇る時'],['bank','お金が入る','搬入が終わった時'],['coins','小銭','欠片を拾う、預ける時'],['gate','搬入口が開く','場所が移った時'],['gate_soon','もうすぐ移る','移る少し前']]],
+['運ぶ',[['grab','掴む',''],['release','降ろす',''],['throw','投げる',''],['tug','綱引き','2チームで引っぱり合う間'],['snap','手が外れる','引っぱりすぎた時'],['idol','像のうなり','像を運んでいる時'],['crack','ひびが入る','']]],
+['戦利品に矢が当たる',K.map(k=>['hit_'+k[0],k[1],''])],
+['戦利品が軽くぶつかる',K.map(k=>['bump_'+k[0],k[1],'結果画面で積まれる時も鳴る'])],
+['戦利品が強くぶつかる',K.map(k=>['slam_'+k[0],k[1],''])],
+['戦利品が壊れる',K.map(k=>['break_'+k[0],k[1],''])],
+['撃ち合いと復活',[['headshot','頭に当たる',''],['down','倒れる',''],['revive','復活する',''],['reload','矢をつがえ直す','6本撃った後'],['reload_done','つがえ終わる',''],['bandage','包帯を巻く','']]],
+['試合の合図とロビー',[['round_start','ラウンド開始',''],['round_end','ラウンド終了',''],['count','カウントダウン',''],['join','チームに入る',''],['ui','画面を開く',''],['select','選ぶ','']]]];
+const $=i=>document.getElementById(i),names={};
+let ctx,gain,cur,marks=new Set,peaks={};const buf={},nth={};
+try{marks=new Set(JSON.parse(localStorage.getItem('bh-marks')||'[]'));$('vol').value=localStorage.getItem('bh-vol')??70}catch{}
+const say=t=>$('n').textContent=t;
+const count=()=>say(marks.size?`合わない音 ${marks.size}個`:'合わない音はまだありません');
+let snd;const load=async f=>buf[f]??=await ctx.decodeAudioData(Uint8Array.from(atob((await snd)[f]),c=>c.charCodeAt(0)).buffer);
+async function play(id,card){
+  if(!ctx){ctx=new AudioContext;gain=ctx.createGain();gain.connect(ctx.destination)}
+  ctx.resume();gain.gain.value=$('vol').value/50;
+  const v=nth[id]=((nth[id]??-1)+1)%peaks[id].length;
+  try{const b=await load(id+'_'+v);try{cur?.stop()}catch{}
+    const s=cur=ctx.createBufferSource();s.buffer=b;s.connect(gain);s.start();
+    document.querySelectorAll('.on').forEach(e=>e.classList.remove('on'));card.classList.add('on');
+    s.onended=()=>{if(cur===s)card.classList.remove('on')};
+    say(`${names[id]}（${v+1}/${peaks[id].length}）`)}
+  catch{delete buf[id+'_'+v];say('この音を読み込めませんでした。もう一度押してください')}}
+$('vol').oninput=e=>{if(gain)gain.gain.value=e.target.value/50;try{localStorage.setItem('bh-vol',e.target.value)}catch{}};
+$('copy').onclick=async()=>{if(!marks.size)return say('先に、合わない音の旗を押してください');
+  const t='合わない音: '+[...marks].map(i=>`${names[i]}（${i}）`).join('、');
+  try{await navigator.clipboard.writeText(t);say('コピーしました。スレッドに貼ってください')}catch{say(t)}};
+snd=fetch('snd.json').then(r=>r.json());snd.catch(()=>{});
+fetch('peaks.json').then(r=>r.json()).then(d=>{peaks=d;
+  $('main').innerHTML=S.map(([t,l])=>`<section><h2>${t}</h2><div class="g">${l.map(([id,n,w])=>{names[id]=/_(wood|metal|stone|pot)$/.test(id)?t+' '+n:n;
+    return `<div class="c" data-id="${id}"><button class="p" id="p-${id}"><b>${n}</b><small>${[w,d[id].length>1?d[id].length+'通り':'',d[id][0][0].toFixed(1)+'秒'].filter(Boolean).join('、')}</small><span class="w">${d[id][0][1].map(h=>`<i style="height:${h}%"></i>`).join('')}</span></button><button class="m" id="m-${id}" aria-label="${names[id]}は合わない" aria-pressed="${marks.has(id)}">⚑</button></div>`}).join('')}</div></section>`).join('');
+  $('main').onclick=e=>{const c=e.target.closest('.c'),b=e.target.closest('button');if(!b)return;const id=c.dataset.id;
+    if(b.className==='p')return play(id,c);
+    marks.has(id)?marks.delete(id):marks.add(id);b.setAttribute('aria-pressed',marks.has(id));try{localStorage.setItem('bh-marks',JSON.stringify([...marks]))}catch{}count()};
+  count()}).catch(()=>say('一覧を読み込めませんでした。開き直してください'));
+}</script></body></html>

@@ -1,0 +1,263 @@
+{
+ "bank": {
+  "sounds": [
+   "bowheist:bank_0",
+   "bowheist:bank_1",
+   "bowheist:bank_2"
+  ]
+ },
+ "break_metal": {
+  "sounds": [
+   "bowheist:break_metal_0",
+   "bowheist:break_metal_1",
+   "bowheist:break_metal_2"
+  ]
+ },
+ "break_pot": {
+  "sounds": [
+   "bowheist:break_pot_0",
+   "bowheist:break_pot_1",
+   "bowheist:break_pot_2"
+  ]
+ },
+ "break_stone": {
+  "sounds": [
+   "bowheist:break_stone_0",
+   "bowheist:break_stone_1",
+   "bowheist:break_stone_2"
+  ]
+ },
+ "break_wood": {
+  "sounds": [
+   "bowheist:break_wood_0",
+   "bowheist:break_wood_1",
+   "bowheist:break_wood_2"
+  ]
+ },
+ "bump_metal": {
+  "sounds": [
+   "bowheist:bump_metal_0",
+   "bowheist:bump_metal_1",
+   "bowheist:bump_metal_2"
+  ]
+ },
+ "bump_pot": {
+  "sounds": [
+   "bowheist:bump_pot_0",
+   "bowheist:bump_pot_1",
+   "bowheist:bump_pot_2"
+  ]
+ },
+ "bump_stone": {
+  "sounds": [
+   "bowheist:bump_stone_0",
+   "bowheist:bump_stone_1",
+   "bowheist:bump_stone_2"
+  ]
+ },
+ "bump_wood": {
+  "sounds": [
+   "bowheist:bump_wood_0",
+   "bowheist:bump_wood_1",
+   "bowheist:bump_wood_2"
+  ]
+ },
+ "coins": {
+  "sounds": [
+   "bowheist:coins_0",
+   "bowheist:coins_1",
+   "bowheist:coins_2"
+  ]
+ },
+ "count": {
+  "sounds": [
+   "bowheist:count_0",
+   "bowheist:count_1",
+   "bowheist:count_2"
+  ]
+ },
+ "crack": {
+  "sounds": [
+   "bowheist:crack_0",
+   "bowheist:crack_1",
+   "bowheist:crack_2"
+  ]
+ },
+ "down": {
+  "sounds": [
+   "bowheist:down_0"
+  ]
+ },
+ "gate": {
+  "sounds": [
+   "bowheist:gate_0"
+  ]
+ },
+ "gate_soon": {
+  "sounds": [
+   "bowheist:gate_soon_0"
+  ]
+ },
+ "grab": {
+  "sounds": [
+   "bowheist:grab_0",
+   "bowheist:grab_1",
+   "bowheist:grab_2"
+  ]
+ },
+ "headshot": {
+  "sounds": [
+   "bowheist:headshot_0",
+   "bowheist:headshot_1",
+   "bowheist:headshot_2"
+  ]
+ },
+ "hit_metal": {
+  "sounds": [
+   "bowheist:hit_metal_0",
+   "bowheist:hit_metal_1",
+   "bowheist:hit_metal_2"
+  ]
+ },
+ "hit_pot": {
+  "sounds": [
+   "bowheist:hit_pot_0",
+   "bowheist:hit_pot_1",
+   "bowheist:hit_pot_2"
+  ]
+ },
+ "hit_stone": {
+  "sounds": [
+   "bowheist:hit_stone_0",
+   "bowheist:hit_stone_1",
+   "bowheist:hit_stone_2"
+  ]
+ },
+ "hit_wood": {
+  "sounds": [
+   "bowheist:hit_wood_0",
+   "bowheist:hit_wood_1",
+   "bowheist:hit_wood_2"
+  ]
+ },
+ "idol": {
+  "sounds": [
+   "bowheist:idol_0",
+   "bowheist:idol_1",
+   "bowheist:idol_2"
+  ]
+ },
+ "join": {
+  "sounds": [
+   "bowheist:join_0",
+   "bowheist:join_1",
+   "bowheist:join_2"
+  ]
+ },
+ "lift": {
+  "sounds": [
+   "bowheist:lift_0",
+   "bowheist:lift_1",
+   "bowheist:lift_2"
+  ]
+ },
+ "release": {
+  "sounds": [
+   "bowheist:release_0",
+   "bowheist:release_1",
+   "bowheist:release_2"
+  ]
+ },
+ "reload": {
+  "sounds": [
+   "bowheist:reload_0",
+   "bowheist:reload_1",
+   "bowheist:reload_2"
+  ]
+ },
+ "reload_done": {
+  "sounds": [
+   "bowheist:reload_done_0",
+   "bowheist:reload_done_1",
+   "bowheist:reload_done_2"
+  ]
+ },
+ "revive": {
+  "sounds": [
+   "bowheist:revive_0"
+  ]
+ },
+ "round_end": {
+  "sounds": [
+   "bowheist:round_end_0"
+  ]
+ },
+ "round_start": {
+  "sounds": [
+   "bowheist:round_start_0"
+  ]
+ },
+ "select": {
+  "sounds": [
+   "bowheist:select_0",
+   "bowheist:select_1",
+   "bowheist:select_2"
+  ]
+ },
+ "slam_metal": {
+  "sounds": [
+   "bowheist:slam_metal_0",
+   "bowheist:slam_metal_1",
+   "bowheist:slam_metal_2"
+  ]
+ },
+ "slam_pot": {
+  "sounds": [
+   "bowheist:slam_pot_0",
+   "bowheist:slam_pot_1",
+   "bowheist:slam_pot_2"
+  ]
+ },
+ "slam_stone": {
+  "sounds": [
+   "bowheist:slam_stone_0",
+   "bowheist:slam_stone_1",
+   "bowheist:slam_stone_2"
+  ]
+ },
+ "slam_wood": {
+  "sounds": [
+   "bowheist:slam_wood_0",
+   "bowheist:slam_wood_1",
+   "bowheist:slam_wood_2"
+  ]
+ },
+ "snap": {
+  "sounds": [
+   "bowheist:snap_0",
+   "bowheist:snap_1",
+   "bowheist:snap_2"
+  ]
+ },
+ "throw": {
+  "sounds": [
+   "bowheist:throw_0",
+   "bowheist:throw_1",
+   "bowheist:throw_2"
+  ]
+ },
+ "tug": {
+  "sounds": [
+   "bowheist:tug_0",
+   "bowheist:tug_1",
+   "bowheist:tug_2"
+  ]
+ },
+ "ui": {
+  "sounds": [
+   "bowheist:ui_0",
+   "bowheist:ui_1",
+   "bowheist:ui_2"
+  ]
+ }
+}
