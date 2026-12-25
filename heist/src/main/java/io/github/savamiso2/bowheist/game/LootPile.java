@@ -87,9 +87,18 @@ final class LootPile {
         return out;
     }
 
+    private static int gap(int n) {
+        return Math.max(2, Math.min(8, 140 / Math.max(1, n)));
+    }
+
+    /** n 個を落とし終わるまでの tick。 */
+    static int length(int n) {
+        return 38 + (n - 1) * gap(n);
+    }
+
     /** 落としていく。出した物は out に入れる。landed は積まれた数（1〜）。 */
     static void drop(Plugin plugin, Location base, List<Slot> slots, List<Entity> out, java.util.function.BooleanSupplier alive, IntConsumer landed) {
-        int gap = Math.max(2, Math.min(8, 140 / Math.max(1, slots.size())));
+        int gap = gap(slots.size());
         for (int i = 0; i < slots.size(); i++) {
             Slot s = slots.get(i);
             int n = i + 1;

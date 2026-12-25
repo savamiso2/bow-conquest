@@ -57,7 +57,7 @@
   {
    "type": "bitmap",
    "file": "bowheist:font/hud/lead.png",
-   "height": 5,
+   "height": 6,
    "ascent": 6,
    "chars": [
     "\ue008"
@@ -210,7 +210,7 @@
   {
    "type": "bitmap",
    "file": "bowheist:font/hud/fill4.png",
-   "height": 4,
+   "height": 5,
    "ascent": 5,
    "chars": [
     "\ue06e\ue06f\ue070\ue071\ue072\ue073"

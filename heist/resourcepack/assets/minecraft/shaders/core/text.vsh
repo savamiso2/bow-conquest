@@ -40,6 +40,8 @@ vec3 tint(int i) {
     if (i == 4) return vec3(0.788, 0.776, 0.839);   // 待ち
     if (i == 5) return vec3(0.560, 0.530, 0.500);   // 控えめ
     if (i == 6) return vec3(0.090, 0.063, 0.059);   // 影
+    if (i == 7) return vec3(1.000, 0.600, 0.520);   // 赤チーム
+    if (i == 8) return vec3(0.580, 0.780, 1.000);   // 青チーム
     return vec3(1.0);
 }
 

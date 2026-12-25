@@ -1,7 +1,7 @@
 package io.github.savamiso2.bowheist.game;
 
 import io.github.savamiso2.bowheist.BowHeistPlugin;
-import io.github.savamiso2.bowheist.hud.Glyph;
+import io.github.savamiso2.bowheist.hud.ResultHud;
 import io.github.savamiso2.bowheist.hud.Sfx;
 import io.github.savamiso2.bowheist.loot.BigType;
 import io.github.savamiso2.bowheist.loot.Items;
@@ -53,7 +53,7 @@ public final class Lobby {
     private final List<Entity> props = new ArrayList<>();
     private final List<TextDisplay> boards = new ArrayList<>();
     private int countdown = -1;
-    /** 前の試合の結果（像の前の戦利品の山と、順位の表示）。次の試合が始まるまで残す。 */
+    /** 前の試合の結果（像の前の戦利品の山と、その金額）。次の試合が始まるまで残す。 */
     private final List<Entity> pile = new ArrayList<>();
     private int pileId;
     /** 土台を置く前のブロック。片付ける時に戻す。 */
@@ -185,19 +185,15 @@ public final class Lobby {
     }
 
     /** 像の前に、運び込んだ戦利品を積む。head は勝敗、total は最後に出す金額、lines は順位など。 */
-    void showResult(List<LootPile.Take> takes, Component head, int total, Component left, Component right) {
+    int showResult(List<LootPile.Take> takes, int total) {
         clearResult();
         int id = pileId;
         Location base = new Location(world, 0, Y + 1, -12);
         List<LootPile.Slot> slots = LootPile.pack(takes, System.nanoTime());
-        TextDisplay sum = label(new Location(world, 0, Y + 5.2, -12), head, 1.7f);
+        TextDisplay sum = label(new Location(world, 0, Y + 5.2, -12), ResultHud.pile(slots.isEmpty() ? total : 0), 1.7f);
+        sum.setBackgroundColor(org.bukkit.Color.fromARGB(0));
         pile.add(sum);
-        pile.add(label(new Location(world, -6.2, Y + 2.2, -12.5), left, 0.9f));
-        pile.add(label(new Location(world, 6.2, Y + 2.2, -12.5), right, 0.9f));
-        if (slots.isEmpty()) {
-            sum.text(money(head, total));
-            return;
-        }
+        if (slots.isEmpty()) return ResultHud.REVEAL + 20;
         for (int x = -3; x < 3; x++) {
             for (int z = -2; z < 2; z++) {
                 double h = LootPile.mound(x, z);
@@ -209,19 +205,16 @@ public final class Lobby {
         LootPile.drop(plugin, base, slots, pile, () -> id == pileId, n -> {
             run[0] += slots.get(n - 1).take().value();
             boolean last = n == slots.size(); // 欠片のぶんは最後にまとめて足す
-            sum.text(money(head, last ? total : Math.min(run[0], total)));
+            sum.text(ResultHud.pile(last ? total : Math.min(run[0], total)));
             if (last) Sfx.at(base, "bank", 2, 1);
         });
+        return Math.max(ResultHud.REVEAL, LootPile.length(slots.size())) + 20;
     }
 
     private void mound(int x, int y, int z, Material m) {
         Location l = new Location(world, x, Y + 1 + y, z - 12);
         underPile.put(l, l.getBlock().getBlockData());
         l.getBlock().setType(m, false);
-    }
-
-    private static Component money(Component head, int v) {
-        return head.append(Component.newline()).append(Component.text("$" + Glyph.money(v), Items.GOLD));
     }
 
     public void clearResult() {

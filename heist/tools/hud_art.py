@@ -4,6 +4,7 @@
 全部を1つのフォントに入れる（重ねる順番がテクスチャの切りかえで変わらないように）。送り幅は hud/HudGlyphs.java に書き出す。
 不透明度 254 = 光が走る所、252 = ゲージの縞が流れる所。動かすのは tools/shaders/text.fsh。"""
 import json, os, shutil
+import result_art
 from PIL import Image
 
 NS = "bowheist"
@@ -65,6 +66,18 @@ def chosen(w, h):
     return im
 
 
+def check_fonts(assets):
+    """1つでもおかしいとフォント全体が文字化けするので、書き出した物を確かめる。"""
+    for name in os.listdir(os.path.join(assets, NS, "font")):
+        for p in json.load(open(os.path.join(assets, NS, "font", name)))["providers"]:
+            if p["type"] != "bitmap":
+                continue
+            im, rows = Image.open(os.path.join(assets, NS, "textures", p["file"].split(":")[1])), p["chars"]
+            w, h = im.width / len(rows[0]), im.height / len(rows)
+            if p["ascent"] > p.get("height", 8) or w % 1 or h % 1 or max(w, h) > 256 or len({len(r) for r in rows}) > 1:
+                raise SystemExit(f"フォントの設定がおかしい: {name} {p['file']} ascent {p['ascent']} height {p.get('height', 8)} 1文字 {w}x{h}")
+
+
 def build(root, pack):
     art = os.path.join(root, "hud")
     tex, assets = os.path.join(pack, "assets", NS, "textures"), os.path.join(pack, "assets")
@@ -78,7 +91,7 @@ def build(root, pack):
 
     def sheet(name, images, ascent, fname):
         """images を横に並べた1枚。ascent は置く高さ。"""
-        cw, ch = max(c.width for c in images), max(c.height for c in images)
+        cw, ch = max(c.width for c in images), max(ascent, *(c.height for c in images))     # ascent が高さを超えるとフォントごと読まれない
         im = Image.new("RGBA", (cw * len(images), ch))
         chars = ""
         for i, c in enumerate(images):
@@ -135,6 +148,9 @@ def build(root, pack):
     sheet("NUM_LOW", mid, low(4), "mid")
 
     json.dump({"providers": providers}, open(os.path.join(assets, NS, "font", "ingame.json"), "w"), indent=1)
+
+    result_art.build(root, pack, panel, skull)
+    check_fonts(assets)
 
     # 白いボスバーと経験値の棒は消す（ボスバーは名前だけを使う）
     gui = os.path.join(assets, "minecraft", "textures", "gui", "sprites")

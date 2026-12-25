@@ -5,6 +5,7 @@ import io.github.savamiso2.bowheist.K;
 import io.github.savamiso2.bowheist.Settings;
 import io.github.savamiso2.bowheist.hud.Glyph;
 import io.github.savamiso2.bowheist.hud.Hud;
+import io.github.savamiso2.bowheist.hud.ResultHud;
 import io.github.savamiso2.bowheist.hud.PostFx;
 import io.github.savamiso2.bowheist.hud.Sfx;
 import io.github.savamiso2.bowheist.loot.BigLoot;
@@ -44,6 +45,7 @@ import org.bukkit.util.Vector;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -86,6 +88,11 @@ public final class Match {
     private final PadBeams beams;
     /** この試合で運び込んだ物（結果画面で積む）。 */
     private final Map<Side, List<LootPile.Take>> takes = new java.util.EnumMap<>(Side.class);
+    /** 各ラウンドを多く運んだ側（1 赤 / -1 青 / 0 同じか記録なし）と、今のラウンドが始まった時の金庫。 */
+    private final int[] roundWins = new int[ROUNDS], roundFrom = new int[2];
+    /** 結果画面の順位と、順位の板を出す tick。 */
+    private final List<Raider> ranking = new ArrayList<>();
+    private int boardAt;
     private Phase phase = Phase.IDLE;
     private int tick, phaseStart, phaseEnd, round;
     private int moveAt;
@@ -213,6 +220,8 @@ public final class Match {
             vault.put(s, 0);
             takes.put(s, new ArrayList<>());
         }
+        Arrays.fill(roundWins, 0);
+        Arrays.fill(roundFrom, 0);
         if (plugin.lobby() != null) plugin.lobby().clearResult();
         for (Raider r : raiders.values()) {
             r.banked = 0;
@@ -297,7 +306,10 @@ public final class Match {
         loot.clear();
         smokes.clear();
         for (Floor.Exit e : f.exits) showPad(e, Dungeon.PadState.CLOSED);
-        broadcast(Component.text("ラウンド" + (round + 1) + "終了  赤 " + Glyph.money(vault(Side.RED)) + " / 青 " + Glyph.money(vault(Side.BLUE)), Items.GOLD));
+        roundWins[round] = Integer.compare(vault(Side.RED) - roundFrom[0], vault(Side.BLUE) - roundFrom[1]);
+        roundFrom[0] = vault(Side.RED);
+        roundFrom[1] = vault(Side.BLUE);
+        if (round < ROUNDS - 1) broadcast(Component.text("ラウンド" + (round + 1) + "終了  赤 " + Glyph.money(vault(Side.RED)) + " / 青 " + Glyph.money(vault(Side.BLUE)), Items.GOLD));
         if (round < ROUNDS - 1) loadout(round + 1);
         else result();
     }
@@ -308,11 +320,6 @@ public final class Match {
         phaseEnd = tick + s().resultSeconds * 20;
         int red = vault(Side.RED), blue = vault(Side.BLUE);
         Side win = red == blue ? null : red > blue ? Side.RED : Side.BLUE;
-        Component head = win == null ? Component.text("引き分け", NamedTextColor.WHITE)
-                : Component.text(win.label + "チームの勝ち", win.color);
-        Component sub = Component.text("赤 " + Glyph.money(red), Side.RED.color)
-                .append(Component.text("  -  ", NamedTextColor.GRAY))
-                .append(Component.text("青 " + Glyph.money(blue), Side.BLUE.color));
         Lobby lobby = plugin.lobby();
         int seat = 0;
         for (Player p : Bukkit.getOnlinePlayers()) {
@@ -323,33 +330,32 @@ public final class Match {
                 reset(p);
                 lobby.view(p, seat++);
             } else p.setGameMode(GameMode.SPECTATOR);
-            p.showTitle(Title.title(head, sub));
-            Sfx.to(p, "round_end", 1, 1);
         }
         if (lobby != null) {
             // 勝ったチームが運んだ物を積む。引き分けなら両方
             List<LootPile.Take> show = new ArrayList<>();
             for (Side s : Side.values()) if (win == null || win == s) show.addAll(takes.get(s));
-            lobby.showResult(show, head, win == null ? red + blue : vault(win), ranking(), sub);
-        }
-        broadcast(Component.text("―― 結果 ――", Items.GOLD));
-        broadcast(sub);
-        raiders.values().stream().sorted((a, b) -> b.banked - a.banked).limit(5).forEach(r -> {
-            Player p = r.player();
-            broadcast(Component.text("  " + (p == null ? "?" : p.getName()) + "  運び込み " + Glyph.money(r.banked)
-                    + "  K" + r.kills + " / D" + r.deaths, r.side.color));
-        });
+            boardAt = tick + lobby.showResult(show, win == null ? red + blue : vault(win));
+        } else boardAt = tick + ResultHud.REVEAL + 20;
+        ranking.clear();
+        ranking.addAll(raiders.values().stream().sorted((a, b) -> a.banked != b.banked ? b.banked - a.banked : b.kills - a.kills).toList());
+        hud();
     }
 
-    /** 運び込んだ額の順位（上から5人）。 */
-    private Component ranking() {
-        Component c = Component.text("運び込み", Items.GOLD);
-        for (Raider r : raiders.values().stream().sorted((a, b) -> b.banked - a.banked).limit(5).toList()) {
-            Player p = r.player();
-            c = c.append(Component.newline()).append(Component.text((p == null ? "?" : p.getName()) + "  $" + Glyph.money(r.banked), r.side.color))
-                    .append(Component.text("  倒した " + r.kills + " / 倒れた " + r.deaths, NamedTextColor.GRAY));
-        }
-        return c;
+    /** 結果画面の順位の1行。同じ額と倒した数なら同じ順位。 */
+    private ResultHud.Row row(Raider r, Raider viewer) {
+        int place = 1;
+        for (Raider o : ranking) if (o.banked > r.banked || o.banked == r.banked && o.kills > r.kills) place++;
+        String name = Bukkit.getOfflinePlayer(r.id).getName();
+        return new ResultHud.Row(place, name == null ? "?" : name, r.side == Side.RED, r.banked, r.kills, r.deaths, r == viewer);
+    }
+
+    private Component resultTop(Raider viewer) {
+        List<ResultHud.Row> rows = new ArrayList<>();
+        for (Raider r : ranking.subList(0, Math.min(5, ranking.size()))) rows.add(row(r, viewer));
+        List<Integer> wins = new ArrayList<>();
+        for (int w : roundWins) wins.add(w);
+        return ResultHud.top(new ResultHud.Result(vault(Side.RED), vault(Side.BLUE), wins, tick - phaseStart, tick - boardAt, rows));
     }
 
     public void stop(boolean announce) {
@@ -483,6 +489,10 @@ public final class Match {
             }
             case ROUND -> roundTick();
             case RESULT -> {
+                if (tick == phaseStart + ResultHud.COUNT) for (UUID u : bars.keySet()) {
+                    Player p = Bukkit.getPlayer(u);
+                    if (p != null) Sfx.to(p, "round_end", 1, 1);
+                }
                 if (tick >= phaseEnd) stop(false);
             }
             default -> {}
@@ -1081,7 +1091,7 @@ public final class Match {
     private void hud() {
         for (Map.Entry<UUID, BossBar> e : bars.entrySet()) {
             Player p = Bukkit.getPlayer(e.getKey());
-            if (p != null) e.getValue().name(Hud.top(top(p, raiders.get(e.getKey())))); // 同じ中身なら送られない
+            if (p != null) e.getValue().name(phase == Phase.RESULT ? resultTop(raiders.get(e.getKey())) : Hud.top(top(p, raiders.get(e.getKey())))); // 同じ中身なら送られない
         }
         for (Raider r : raiders.values()) {
             Player p = r.player();
@@ -1134,7 +1144,7 @@ public final class Match {
 
     private Component low(Player p, Raider r) {
         Hud.Notice notice = note(p.getUniqueId());
-        if (phase == Phase.RESULT) return Hud.plain("あなたの運び込み $" + Glyph.money(r.banked), Hud.GOLD);
+        if (phase == Phase.RESULT) return ResultHud.low(row(r, r), tick - phaseStart);
         if (phase == Phase.ROUND && r.state == Raider.State.DOWN) {
             int total = (active.isEmpty() ? s().firstPadSeconds : s().padSeconds) * 20, left = Math.max(0, moveAt - tick);
             return Hud.down(r.head == null ? 0 : BigTypeHp.HEAD - r.head.headHits, BigTypeHp.HEAD, left / (double) Math.max(1, total), (left + 19) / 20, notice, glint(20));
