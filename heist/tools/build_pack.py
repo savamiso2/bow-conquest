@@ -731,11 +731,12 @@ print("pack written to", PACK)
 
 
 # ---------------------------------------------------------------- 手描きのドット絵（tools/pixel_art.py が heist/art/ に描く）で上書き
-ART = os.path.join(ROOT, "art")
-for dirpath, _, files in os.walk(ART):
-    for fn in files:
-        if fn.endswith(".png"):
-            rel = os.path.relpath(os.path.join(dirpath, fn), ART)
-            dst = os.path.join(PACK, "assets", NS, "textures", rel)
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            shutil.copyfile(os.path.join(dirpath, fn), dst)
+# そのあと heist/icons/（2026-12-23 に描き直したアイコン）で上書き
+for src in (os.path.join(ROOT, "art"), os.path.join(ROOT, "icons")):
+    for dirpath, _, files in os.walk(src):
+        for fn in files:
+            if fn.endswith(".png"):
+                rel = os.path.relpath(os.path.join(dirpath, fn), src)
+                dst = os.path.join(PACK, "assets", NS, "textures", rel)
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                shutil.copyfile(os.path.join(dirpath, fn), dst)
