@@ -258,7 +258,7 @@ public final class LootManager {
             e.setCanMobPickup(false);
             e.setPickupDelay(10);
             e.setVelocity(vel);
-            e.customName(Component.text(label + "  $" + value, Items.GOLD));
+            e.customName(Component.text("$" + value, Items.GOLD));
             e.setCustomNameVisible(true);
             e.setPersistent(false);
         });

@@ -523,7 +523,7 @@ public final class Match {
         int elapsed = tick - phaseStart;
 
         // 搬入口の予告と移動（両チーム同時）
-        if (next.isEmpty() && tick >= moveAt - s().padWarning * 20) {
+        if (!lastPads() && next.isEmpty() && tick >= moveAt - s().padWarning * 20) {
             for (Side s : Side.values()) {
                 int n = pick(f, s, active.getOrDefault(s, -1));
                 next.put(s, n);
@@ -535,7 +535,7 @@ public final class Match {
             }
             broadcast(Component.text(s().padWarning + "秒後に搬入口が移る（白い光が次の場所）", NamedTextColor.YELLOW));
         }
-        if (tick >= moveAt) movePads(f);
+        if (!lastPads() && tick >= moveAt) movePads(f);
 
         // 追加の戦利品
         if (reinforced < s().reinforceAt.length && elapsed >= s().reinforceAt[reinforced] * 20) {
@@ -617,6 +617,11 @@ public final class Match {
     private void showPad(Floor.Exit e, Dungeon.PadState state) {
         Dungeon.paintExit(e, state);
         beams.set(e, state);
+    }
+
+    /** 次に移る前にラウンドが終わる（今の搬入口がこのラウンドの最後）。予告も移動もしない。 */
+    private boolean lastPads() {
+        return moveAt >= phaseEnd;
     }
 
     private void movePads(Floor f) {
@@ -753,7 +758,7 @@ public final class Match {
                 : Component.text(p.getName() + " が倒れた", r.side.named);
         broadcast(msg);
         p.showTitle(Title.title(Component.text("倒れた", NamedTextColor.RED),
-                Component.text("頭を味方に搬入口へ運んでもらうか、搬入口が移ると復活", NamedTextColor.WHITE)));
+                Component.text(lastPads() ? "頭を味方に搬入口へ運んでもらうと復活" : "頭を味方に搬入口へ運んでもらうか、搬入口が移ると復活", NamedTextColor.WHITE)));
     }
 
     /** 倒れている間は頭の位置から見る（Simple Voice Chat の声もそこから出る）。頭が壊れたら味方を観戦。 */
@@ -902,7 +907,7 @@ public final class Match {
         r.head = null;
         Player p = r.player();
         if (p != null) {
-            p.showTitle(Title.title(Component.empty(), Component.text("頭が壊された。搬入口が移るまで待機", NamedTextColor.RED)));
+            p.showTitle(Title.title(Component.empty(), Component.text(lastPads() ? "頭が壊された。次のラウンドまで待機" : "頭が壊された。搬入口が移るまで待機", NamedTextColor.RED)));
             broadcast(Component.text(p.getName() + " の頭が壊された", r.side.color));
         }
     }
@@ -1272,13 +1277,13 @@ public final class Match {
         int moveSec = 0;
         boolean soon = false;
         Hud.Pointer pointer = null;
-        if (phase == Phase.ROUND) {
+        if (phase == Phase.ROUND && !lastPads()) {
             int total = (active.isEmpty() ? s().firstPadSeconds : s().padSeconds) * 20;
             move = Math.max(0, moveAt - tick) / (double) Math.max(1, total);
             moveSec = Math.max(0, moveAt - tick + 19) / 20;
             soon = !next.isEmpty();
-            if (r != null) pointer = pointer(p, r);
         }
+        if (phase == Phase.ROUND && r != null) pointer = pointer(p, r);
         return new Hud.Top(vault(Side.RED), vault(Side.BLUE), (left + 19) / 20, round, ROUNDS, move, moveSec, soon, !active.isEmpty(), pointer, glint(0));
     }
 
@@ -1305,7 +1310,7 @@ public final class Match {
         Hud.Notice notice = note(p.getUniqueId());
         if (phase == Phase.RESULT) return ResultHud.low(row(r, r), tick - phaseStart);
         if (phase == Phase.ROUND && r.state == Raider.State.DOWN) {
-            int total = (active.isEmpty() ? s().firstPadSeconds : s().padSeconds) * 20, left = Math.max(0, moveAt - tick);
+            int total = (active.isEmpty() ? s().firstPadSeconds : s().padSeconds) * 20, left = Math.max(0, Math.min(moveAt, phaseEnd) - tick);
             return Hud.down(r.head == null ? 0 : BigTypeHp.HEAD - r.head.headHits, BigTypeHp.HEAD, left / (double) Math.max(1, total), (left + 19) / 20, notice, glint(20));
         }
         if (phase == Phase.ROUND && r.state == Raider.State.HEAD) {
