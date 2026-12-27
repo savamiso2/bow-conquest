@@ -232,9 +232,15 @@ public final class LootManager {
         return b;
     }
 
-    /** 頭になった人が移動キーで転がる。x, z は進みたい向き（長さ1）。掴まれている間や空中では効かない。 */
+    /** 頭になった人が移動キーで転がる（水の中では泳ぐ）。x, z は進みたい向き（長さ1）。掴まれている間や空中では効かない。 */
     public void roll(BigLoot b, double x, double z) {
-        if (b.held() || b.pinned || !b.grounded()) return;
+        if (b.held() || b.pinned) return;
+        if (b.afloat()) { // 水の中: 泳ぐ
+            if (b.vel.x * x + b.vel.z * z < SWIM) b.vel.add(x * 0.04, 0, z * 0.04);
+            b.wake();
+            return;
+        }
+        if (!b.grounded()) return;
         if (b.vel.x * x + b.vel.z * z > ROLL) return;
         // 上の方を押すので、つんのめって転がる
         b.impulse(new org.joml.Vector3d(x, 0.35, z).mul(0.075 * b.mass), new org.joml.Vector3d(0, 0.2, 0));
@@ -242,13 +248,22 @@ public final class LootManager {
 
     /** 頭のまま小さく跳ねる。 */
     public boolean hop(BigLoot b) {
-        if (b.held() || b.pinned || !b.grounded()) return false;
-        b.vel.y = Math.max(b.vel.y, HOP);
+        if (b.held() || b.pinned || !b.grounded() && !b.wet()) return false;
+        b.vel.y = Math.max(b.vel.y, b.wet() ? LEAP : HOP); // 水からは、1段高い岸へ上がれる強さ
         b.wake();
         return true;
     }
 
-    private static final double ROLL = 0.13, HOP = 0.3;
+    /** 頭を別の場所へ動かして止める。 */
+    public void moveHead(BigLoot b, Location to) {
+        b.pos.set(to.getX(), to.getY() + b.half.y + 0.05, to.getZ());
+        b.vel.zero();
+        b.ang.zero();
+        b.dryTicks = 1000;
+        b.wake();
+    }
+
+    private static final double ROLL = 0.13, HOP = 0.3, SWIM = 0.13, LEAP = 0.52;
 
     // ------------------------------------------------------------------ shards
 

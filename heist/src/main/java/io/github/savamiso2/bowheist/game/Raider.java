@@ -48,6 +48,15 @@ public final class Raider {
     public int tuckTick = -100, hopTick = -100;
     /** 頭になっている間の、頭の中心から目までの高さ。 */
     double eyeLift;
+    /** 頭になった場所と、離しても体に戻れなくなった時刻（戻れるなら -1）。 */
+    org.bukkit.Location tuckedAt;
+    int stuckSince = -1;
+    /** 生きている間に最後に立っていた陸と、倒れた頭が水に浮き始めた時刻（浮いていなければ -1）。 */
+    org.bukkit.Location dryAt;
+    int floatSince = -1;
+    /** 最後に走っていた時刻、頭になる前に走っていたか、体に戻ってから走りをつなぐ期限。 */
+    int ranTick = -100, runUntil = -1;
+    boolean ran;
     /** 本人の画面に自分の頭を出しているか。 */
     boolean seesHead;
     /** 前の tick にスニークしていたかと、その時の場所。 */

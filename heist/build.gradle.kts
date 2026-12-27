@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "io.github.savamiso2"
-version = "0.10.5"
+version = "0.10.6"
 
 repositories {
     mavenCentral()

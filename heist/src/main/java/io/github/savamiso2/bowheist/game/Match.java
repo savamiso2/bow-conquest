@@ -840,6 +840,7 @@ public final class Match {
         r.deaths++;
         r.state = Raider.State.DOWN;
         r.downTick = tick;
+        r.floatSince = -1;
         if (r.head == null) r.eyeLift = EYE_START;
         r.head = r.head != null ? loot.deaden(r.head) : loot.spawnHead(p, at, new Vector(p.getVelocity().getX(), 0.15, p.getVelocity().getZ()), false);
         p.closeInventory();
@@ -858,6 +859,7 @@ public final class Match {
     private void followHead(Player p, Raider r) {
         if (r.head != null && loot.bigs.contains(r.head)) {
             if (p.getSpectatorTarget() != null) p.setSpectatorTarget(null);
+            ashore(p, r);
             viewFrom(p, r);
             return;
         }
@@ -911,6 +913,9 @@ public final class Match {
         boolean pressed = p.isSneaking() && !r.sneaking;
         r.sneaking = p.isSneaking();
         r.lastAt = l;
+        keepRunning(p, r);
+        if (p.isSprinting()) r.ranTick = tick;
+        if (((org.bukkit.entity.Entity) p).isOnGround() && !p.isInWater()) r.dryAt = l;
         if (!pressed || r.carrying != null || p.isHandRaised() || tick - r.tuckTick < 4) return;
         // 走る・跳ぶ勢いを頭に引きつぐ
         Vector v = last == null || last.getWorld() != l.getWorld() ? new Vector() : l.toVector().subtract(last.toVector());
@@ -923,6 +928,10 @@ public final class Match {
         if (r.carrying != null) dropCarry(p, r);
         r.state = Raider.State.HEAD;
         r.tuckTick = tick;
+        r.ran = tick - r.ranTick <= 5; // スニークを押すと走りが先に止まるので、少し前まで見る
+        r.runUntil = -1;
+        r.stuckSince = -1;
+        r.tuckedAt = p.getLocation();
         r.head = loot.spawnHead(p, p.getLocation().add(0, 1.15, 0), speed, true); // 頭のあった高さから落ちる
         p.closeInventory();
         p.setGameMode(GameMode.SPECTATOR);
@@ -943,7 +952,16 @@ public final class Match {
         }
         BigLoot h = r.head;
         org.bukkit.Input in = p.getCurrentInput(); // 乗っている間は isSneaking が消えるので、押しているキーを見る
-        if (!in.isSneak() && tick - r.tuckTick >= 2 && untuck(p, r)) return;
+        if (in.isSneak() || h.held()) r.stuckSince = -1;
+        else if (tick - r.tuckTick >= 2) {
+            if (untuck(p, r)) return;
+            if (r.stuckSince < 0) r.stuckSince = tick;
+            else if (tick - r.stuckSince >= UNSTICK && r.tuckedAt != null && r.tuckedAt.getWorld() == h.world) {
+                body(p, r, r.tuckedAt.clone()); // どうしても戻れない所にはまった: 頭になった場所で戻す
+                notice(p, "はまったので、頭になった場所に戻った", Hud.WAIT);
+                return;
+            }
+        }
         double f = (in.isForward() ? 1 : 0) - (in.isBackward() ? 1 : 0), s = (in.isLeft() ? 1 : 0) - (in.isRight() ? 1 : 0);
         if (f != 0 || s != 0) {
             double yaw = Math.toRadians(p.getLocation().getYaw()), n = Math.hypot(f, s);
@@ -953,18 +971,48 @@ public final class Match {
         viewFrom(p, r);
     }
 
+    /** 倒れた人は自分で動けないので、頭が水に浮いたままなら、最後に立っていた陸へ流れ着く。 */
+    private void ashore(Player p, Raider r) {
+        if (r.head.held() || !r.head.afloat()) r.floatSince = -1;
+        else if (r.floatSince < 0) r.floatSince = tick;
+        else if (tick - r.floatSince >= UNSTICK && r.dryAt != null && r.dryAt.getWorld() == r.head.world) {
+            r.floatSince = -1;
+            loot.moveHead(r.head, r.dryAt);
+            notice(p, "岸に流れ着いた。味方を待とう", Hud.WAIT);
+        }
+    }
+
+    /** 離しても体に戻れないまま、これだけたつと（tick）、頭になった場所へ戻す。 */
+    private static final int UNSTICK = 100;
+
     /** 体に戻る。投げられて飛んでいる間と、立てる広さがない所では戻れない。 */
     private boolean untuck(Player p, Raider r) {
         BigLoot h = r.head;
         if (h.held()) r.tuckTick = -100;
-        else if (!h.grounded() && tick - r.tuckTick > 12) return false; // なった直後なら、落ちきる前でも戻れる
+        else if (!h.grounded() && !h.afloat() && tick - r.tuckTick > 12) return false; // なった直後なら、落ちきる前でも戻れる
         Location at = standing(h.location().subtract(0, h.half.y, 0));
         if (at == null) {
             if (tick % 20 == 0) notice(p, "せまくて体に戻れない。広い所へ", Hud.ALERT);
             return false;
         }
+        Vector go = new Vector(h.vel.x, 0, h.vel.z);
         body(p, r, at);
+        // 転がっていた勢いと、走っていた状態を体に引きつぐ
+        if (go.length() > 0.28) go.normalize().multiply(0.28);
+        if (go.length() > 0.03) p.setVelocity(go);
+        if (r.ran || p.getCurrentInput().isSprint()) {
+            r.runUntil = tick + 5;
+            p.setSprinting(false); // 走っている扱いが残っていると、本人の画面に送られない
+            keepRunning(p, r);
+        }
         return true;
+    }
+
+    /** 体に戻った直後、前キーを押したままなら走らせる。画面側が受け取りそこねることがあるので、数tickは見直す。 */
+    private void keepRunning(Player p, Raider r) {
+        if (tick > r.runUntil) return;
+        if (!p.getCurrentInput().isForward() || p.isSneaking() || r.carrying != null) r.runUntil = -1;
+        else if (!p.isSprinting()) p.setSprinting(true);
     }
 
     private void body(Player p, Raider r, Location at) {

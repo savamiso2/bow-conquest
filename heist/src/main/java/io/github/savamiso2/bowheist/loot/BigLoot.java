@@ -148,6 +148,18 @@ public final class BigLoot {
     /** 生きている人がスニークで頭になっている。名札は出さず、矢は本人の体力に効く。 */
     public boolean live;
 
+    /** 最後に水につかってからの tick。 */
+    int dryTicks = 1000;
+
+    boolean wet() {
+        return dryTicks == 0;
+    }
+
+    /** 水に浮いているか。波で上下したり、水から跳ねたりした直後も含む。 */
+    public boolean afloat() {
+        return dryTicks < 12 && !grounded();
+    }
+
     /** 床などに乗っているか。 */
     public boolean grounded() {
         return asleep || lastUp > 0;
@@ -381,6 +393,13 @@ public final class BigLoot {
         return out;
     }
 
+    private static boolean water(Block b) {
+        return switch (b.getType()) {
+            case WATER, SEAGRASS, TALL_SEAGRASS, KELP, KELP_PLANT, BUBBLE_COLUMN -> true;
+            default -> b.getBlockData() instanceof org.bukkit.block.data.Waterlogged w && w.isWaterlogged();
+        };
+    }
+
     /** 1tick進める。戻り値はこのtickで一番強かったぶつかりの速さ。 */
     double step() {
         if (asleep && force.lengthSquared() == 0) return 0;
@@ -392,8 +411,9 @@ public final class BigLoot {
         // 水に落ちた物は沈まずに浮く（拾いに行けるように）
         int wet = 0;
         for (int i = -1; i <= 1; i++) {
-            if (world.getBlockAt((int) Math.floor(pos.x), (int) Math.floor(pos.y + i * half.y), (int) Math.floor(pos.z)).getType() == org.bukkit.Material.WATER) wet++;
+            if (water(world.getBlockAt((int) Math.floor(pos.x), (int) Math.floor(pos.y + i * half.y), (int) Math.floor(pos.z)))) wet++;
         }
+        dryTicks = wet > 0 ? 0 : Math.min(dryTicks + 1, 1000);
         if (wet > 0) {
             force.y += G * mass * 0.6 * wet;
             vel.mul(1 - 0.06 * wet);
