@@ -836,6 +836,7 @@ public final class Match {
         r.deaths++;
         r.state = Raider.State.DOWN;
         r.downTick = tick;
+        if (r.head == null) r.eyeLift = EYE_START;
         r.head = r.head != null ? loot.deaden(r.head) : loot.spawnHead(p, at, new Vector(p.getVelocity().getX(), 0.15, p.getVelocity().getZ()), false);
         p.closeInventory();
         p.getInventory().clear();
@@ -856,7 +857,7 @@ public final class Match {
     private void followHead(Player p, Raider r) {
         if (r.head != null && loot.bigs.contains(r.head)) {
             if (p.getSpectatorTarget() != null) p.setSpectatorTarget(null);
-            viewFrom(p, r.head);
+            viewFrom(p, r);
             return;
         }
         r.head = null;
@@ -871,14 +872,29 @@ public final class Match {
         }
     }
 
-    /** 頭の中心から目までの高さ。 */
-    private static final double EYE = 0.32;
+    /**
+     * 頭の中心から目までの高さ。見下ろすと自分の頭が見え、転がっても画面に刺さらない。床からは0.95なので、1ブロックの遮蔽物ごしにはのぞけない。
+     * 頭になった瞬間は EYE_START（立っていた時の目の高さ）から始めて、なめらかに上げる。
+     */
+    private static final double EYE = 0.7, EYE_START = 0.47, EYE_RISE = 0.04;
+    /** 天井が低くて目がこれより下がる間は、自分の頭が画面に刺さるので本人にだけ隠す。 */
+    private static final double EYE_CLEAR = 0.5;
     private final HeadCam cam = new HeadCam();
 
-    /** p の視点を自分の頭に置く。自分の頭は画面の端に映りこんで邪魔なので、本人にだけ見えなくする。 */
-    private void viewFrom(Player p, BigLoot head) {
-        head.hideFrom(plugin, p);
-        cam.follow(p, head.location().add(0, EYE, 0));
+    /** p の視点を自分の頭の少し上に置く。天井が低い所では、天井の下まで下げる。 */
+    private void viewFrom(Player p, Raider r) {
+        Location at = r.head.location();
+        r.eyeLift = Math.min(Math.min(EYE, r.eyeLift + EYE_RISE), headroom(at));
+        r.seesHead = r.eyeLift >= (r.seesHead ? EYE_CLEAR : EYE_CLEAR + 0.05); // 境目でちらつかせない
+        r.head.showOwner(plugin, p, r.seesHead);
+        cam.follow(p, at.add(0, r.eyeLift, 0));
+    }
+
+    /** 頭の中心から、目を天井に入れずに上げられる高さ。 */
+    private static double headroom(Location at) {
+        double gap = 0.12;
+        org.bukkit.util.RayTraceResult hit = at.getWorld().rayTraceBlocks(at, new Vector(0, 1, 0), EYE + gap, org.bukkit.FluidCollisionMode.NEVER, true);
+        return hit == null ? EYE : Math.max(0.1, hit.getHitPosition().getY() - at.getY() - gap);
     }
 
     /** スニークで頭の視点から降りないようにする。 */
@@ -909,7 +925,8 @@ public final class Match {
         r.head = loot.spawnHead(p, p.getLocation().add(0, 1.15, 0), speed, true); // 頭のあった高さから落ちる
         p.closeInventory();
         p.setGameMode(GameMode.SPECTATOR);
-        viewFrom(p, r.head);
+        r.eyeLift = EYE_START;
+        viewFrom(p, r);
         lowSent.remove(r.id);
         p.getWorld().spawnParticle(Particle.POOF, p.getLocation().add(0, 0.9, 0), 10, 0.2, 0.5, 0.2, 0.02);
         Sfx.at(p.getLocation(), "lift", 0.7, 1.2);
@@ -932,7 +949,7 @@ public final class Match {
             loot.roll(h, (-Math.sin(yaw) * f + Math.cos(yaw) * s) / n, (Math.cos(yaw) * f + Math.sin(yaw) * s) / n);
         }
         if (in.isJump() && tick - r.hopTick > 12 && loot.hop(h)) r.hopTick = tick;
-        viewFrom(p, h);
+        viewFrom(p, r);
     }
 
     /** 体に戻る。投げられて飛んでいる間と、立てる広さがない所では戻れない。 */

@@ -443,9 +443,12 @@ public final class BigLoot {
         refresh();
     }
 
-    /** p の画面にだけ出さない。 */
-    public void hideFrom(org.bukkit.plugin.Plugin plugin, org.bukkit.entity.Player p) {
-        if (display != null && p.canSee(display)) p.hideEntity(plugin, display);
+    /** 頭の持ち主 p の画面に、自分の頭を出すかどうか。頭の上の文字は目の前に来るので、いつも出さない。 */
+    public void showOwner(org.bukkit.plugin.Plugin plugin, org.bukkit.entity.Player p, boolean show) {
+        if (display != null && p.canSee(display) != show) {
+            if (show) p.showEntity(plugin, display);
+            else p.hideEntity(plugin, display);
+        }
         if (label != null && p.canSee(label)) p.hideEntity(plugin, label);
     }
 

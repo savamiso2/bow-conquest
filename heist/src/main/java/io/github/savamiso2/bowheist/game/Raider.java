@@ -46,6 +46,10 @@ public final class Raider {
     public BigLoot head;
     /** 最後に頭になった・戻った tick と、最後に跳ねた tick。 */
     public int tuckTick = -100, hopTick = -100;
+    /** 頭になっている間の、頭の中心から目までの高さ。 */
+    double eyeLift;
+    /** 本人の画面に自分の頭を出しているか。 */
+    boolean seesHead;
     /** 前の tick にスニークしていたかと、その時の場所。 */
     public boolean sneaking;
     public org.bukkit.Location lastAt;
