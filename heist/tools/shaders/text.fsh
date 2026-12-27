@@ -66,16 +66,14 @@ vec4 hudArt(vec4 tex) {
 vec4 titleArt(vec4 tex) {
     int kind = int(floor(bhHud.w + 0.5)) - 10;
     float x = bhHud.x, y = bhHud.y, age = bhHud.z;
-    float land = kind < 2 ? 9.0 : 5.0, life = kind < 2 ? 100.0 : kind == 4 ? 19.0 : 56.0;
+    float life = kind == 0 ? 114.0 : kind == 1 ? 58.0 : 19.0, shine = kind == 0 ? 42.0 : kind == 1 ? 24.0 : 7.0;
     vec3 c = tex.rgb;
-    float hit = age < land - 0.5 ? 0.0 : max(0.0, 1.0 - (age - land + 0.5) / 5.0);
-    c = mix(c, vec3(1.0, 0.98, 0.90), hit * 0.85);
-    if (kind != 1) {
-        float run = (mod(age - land - 6.0, 38.0)) / 14.0;
-        if (age > land + 6.0) c += vec3(0.60, 0.55, 0.40) * smoothstep(0.07, 0.0, abs(x + (0.5 - y) * 0.16 - (run * 1.3 - 0.15)));
-    }
+    float hit = age < 4.5 ? 0.0 : max(0.0, 1.0 - (age - 4.5) / 5.0);
+    c = mix(c, vec3(1.0, 0.98, 0.90), hit * 0.7);
+    float run = (age - shine) / 14.0;
+    if (run > 0.0 && run < 1.0) c += vec3(0.45, 0.42, 0.32) * smoothstep(0.07, 0.0, abs(x + (0.5 - y) * 0.16 - (run * 1.3 - 0.15)));
     float gone = clamp((age - life + 10.0) / 10.0, 0.0, 1.0) * 1.25;
-    if (kind == 4) gone = clamp((age - 14.0) / 5.0, 0.0, 1.0) * 1.25;
+    if (kind == 2) gone = clamp((age - 14.0) / 5.0, 0.0, 1.0) * 1.25;
     if (gone > 0.0) {
         vec2 dot_ = floor(texCoord0 * vec2(textureSize(Sampler0, 0)));
         float left = x * 0.6 + fract(sin(dot(dot_, vec2(12.9898, 78.233))) * 43758.547) * 0.4 - gone + 0.1;

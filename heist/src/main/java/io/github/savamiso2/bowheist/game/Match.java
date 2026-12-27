@@ -335,6 +335,7 @@ public final class Match {
             r.head = null;
             r.shards.clear();
             if (p == null) continue;
+            Titles.clear(p);
             p.teleport(f.spawn.get(r.side));
             p.setGameMode(GameMode.ADVENTURE);
             heal(p);

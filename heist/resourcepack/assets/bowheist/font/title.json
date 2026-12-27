@@ -3,8 +3,8 @@
   {
    "type": "bitmap",
    "file": "bowheist:font/title/count1_0.png",
-   "height": 62,
-   "ascent": 61,
+   "height": 60,
+   "ascent": 60,
    "chars": [
     "\ue000"
    ]
@@ -30,8 +30,8 @@
   {
    "type": "bitmap",
    "file": "bowheist:font/title/count4_0.png",
-   "height": 62,
-   "ascent": 62,
+   "height": 60,
+   "ascent": 60,
    "chars": [
     "\ue003"
    ]
@@ -47,83 +47,416 @@
   },
   {
    "type": "bitmap",
-   "file": "bowheist:font/title/logo_0.png",
-   "height": 70,
-   "ascent": 69,
+   "file": "bowheist:font/title/logo_blink_0.png",
+   "height": 82,
+   "ascent": 72,
    "chars": [
     "\ue005"
    ]
   },
   {
    "type": "bitmap",
-   "file": "bowheist:font/title/logo_1.png",
-   "height": 70,
-   "ascent": 69,
+   "file": "bowheist:font/title/logo_blink_1.png",
+   "height": 82,
+   "ascent": 72,
    "chars": [
     "\ue006"
    ]
   },
   {
    "type": "bitmap",
-   "file": "bowheist:font/title/logo_arrow_0.png",
-   "height": 70,
-   "ascent": 69,
+   "file": "bowheist:font/title/logo_dark_0.png",
+   "height": 82,
+   "ascent": 72,
    "chars": [
     "\ue007"
    ]
   },
   {
    "type": "bitmap",
-   "file": "bowheist:font/title/logo_arrow_1.png",
-   "height": 70,
-   "ascent": 69,
+   "file": "bowheist:font/title/logo_dark_1.png",
+   "height": 82,
+   "ascent": 72,
    "chars": [
     "\ue008"
    ]
   },
   {
    "type": "bitmap",
-   "file": "bowheist:font/title/round1_0.png",
-   "height": 58,
-   "ascent": 58,
+   "file": "bowheist:font/title/logo_gone_0.png",
+   "height": 82,
+   "ascent": 72,
    "chars": [
     "\ue009"
    ]
   },
   {
    "type": "bitmap",
-   "file": "bowheist:font/title/round2_0.png",
-   "height": 58,
-   "ascent": 58,
+   "file": "bowheist:font/title/logo_gone_1.png",
+   "height": 82,
+   "ascent": 72,
    "chars": [
     "\ue00a"
    ]
   },
   {
    "type": "bitmap",
-   "file": "bowheist:font/title/round2_1.png",
-   "height": 58,
-   "ascent": 58,
+   "file": "bowheist:font/title/logo_grin_0.png",
+   "height": 82,
+   "ascent": 72,
    "chars": [
     "\ue00b"
    ]
   },
   {
    "type": "bitmap",
-   "file": "bowheist:font/title/round3_0.png",
-   "height": 58,
-   "ascent": 58,
+   "file": "bowheist:font/title/logo_grin_1.png",
+   "height": 82,
+   "ascent": 72,
    "chars": [
     "\ue00c"
    ]
   },
   {
    "type": "bitmap",
-   "file": "bowheist:font/title/round3_1.png",
-   "height": 58,
-   "ascent": 58,
+   "file": "bowheist:font/title/logo_left_0.png",
+   "height": 82,
+   "ascent": 72,
    "chars": [
     "\ue00d"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/logo_left_1.png",
+   "height": 82,
+   "ascent": 72,
+   "chars": [
+    "\ue00e"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/logo_main_0.png",
+   "height": 82,
+   "ascent": 72,
+   "chars": [
+    "\ue00f"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/logo_main_1.png",
+   "height": 82,
+   "ascent": 72,
+   "chars": [
+    "\ue010"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/logo_peek_0.png",
+   "height": 82,
+   "ascent": 72,
+   "chars": [
+    "\ue011"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/logo_peek_1.png",
+   "height": 82,
+   "ascent": 72,
+   "chars": [
+    "\ue012"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/logo_steal1_0.png",
+   "height": 82,
+   "ascent": 72,
+   "chars": [
+    "\ue013"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/logo_steal1_1.png",
+   "height": 82,
+   "ascent": 72,
+   "chars": [
+    "\ue014"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/logo_steal2_0.png",
+   "height": 82,
+   "ascent": 72,
+   "chars": [
+    "\ue015"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/logo_steal2_1.png",
+   "height": 82,
+   "ascent": 72,
+   "chars": [
+    "\ue016"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/logo_steal3_0.png",
+   "height": 82,
+   "ascent": 72,
+   "chars": [
+    "\ue017"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/logo_steal3_1.png",
+   "height": 82,
+   "ascent": 72,
+   "chars": [
+    "\ue018"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/logo_steal4_0.png",
+   "height": 82,
+   "ascent": 72,
+   "chars": [
+    "\ue019"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/logo_steal4_1.png",
+   "height": 82,
+   "ascent": 72,
+   "chars": [
+    "\ue01a"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/round1_blink_0.png",
+   "height": 68,
+   "ascent": 65,
+   "chars": [
+    "\ue01b"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/round1_blink_1.png",
+   "height": 68,
+   "ascent": 65,
+   "chars": [
+    "\ue01c"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/round1_dark_0.png",
+   "height": 68,
+   "ascent": 65,
+   "chars": [
+    "\ue01d"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/round1_dark_1.png",
+   "height": 68,
+   "ascent": 65,
+   "chars": [
+    "\ue01e"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/round1_left_0.png",
+   "height": 68,
+   "ascent": 65,
+   "chars": [
+    "\ue01f"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/round1_left_1.png",
+   "height": 68,
+   "ascent": 65,
+   "chars": [
+    "\ue020"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/round1_main_0.png",
+   "height": 68,
+   "ascent": 65,
+   "chars": [
+    "\ue021"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/round1_main_1.png",
+   "height": 68,
+   "ascent": 65,
+   "chars": [
+    "\ue022"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/round2_blink_0.png",
+   "height": 68,
+   "ascent": 65,
+   "chars": [
+    "\ue023"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/round2_blink_1.png",
+   "height": 68,
+   "ascent": 65,
+   "chars": [
+    "\ue024"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/round2_dark_0.png",
+   "height": 68,
+   "ascent": 65,
+   "chars": [
+    "\ue025"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/round2_dark_1.png",
+   "height": 68,
+   "ascent": 65,
+   "chars": [
+    "\ue026"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/round2_left_0.png",
+   "height": 68,
+   "ascent": 65,
+   "chars": [
+    "\ue027"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/round2_left_1.png",
+   "height": 68,
+   "ascent": 65,
+   "chars": [
+    "\ue028"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/round2_main_0.png",
+   "height": 68,
+   "ascent": 65,
+   "chars": [
+    "\ue029"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/round2_main_1.png",
+   "height": 68,
+   "ascent": 65,
+   "chars": [
+    "\ue02a"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/round3_blink_0.png",
+   "height": 68,
+   "ascent": 65,
+   "chars": [
+    "\ue02b"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/round3_blink_1.png",
+   "height": 68,
+   "ascent": 65,
+   "chars": [
+    "\ue02c"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/round3_dark_0.png",
+   "height": 68,
+   "ascent": 65,
+   "chars": [
+    "\ue02d"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/round3_dark_1.png",
+   "height": 68,
+   "ascent": 65,
+   "chars": [
+    "\ue02e"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/round3_left_0.png",
+   "height": 68,
+   "ascent": 65,
+   "chars": [
+    "\ue02f"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/round3_left_1.png",
+   "height": 68,
+   "ascent": 65,
+   "chars": [
+    "\ue030"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/round3_main_0.png",
+   "height": 68,
+   "ascent": 65,
+   "chars": [
+    "\ue031"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/title/round3_main_1.png",
+   "height": 68,
+   "ascent": 65,
+   "chars": [
+    "\ue032"
    ]
   }
  ]

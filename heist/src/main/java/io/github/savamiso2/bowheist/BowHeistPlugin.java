@@ -12,12 +12,18 @@ public final class BowHeistPlugin extends JavaPlugin {
     private Match match;
     private PackServer pack;
     private Lobby lobby;
+    private org.bukkit.util.CachedServerIcon icon;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
         updateConfig();
         settings = new Settings(getConfig());
+        try (var in = getResource("server-icon.png")) {
+            if (in != null) icon = getServer().loadServerIcon(javax.imageio.ImageIO.read(in));
+        } catch (Exception ex) {
+            getLogger().warning("サーバー一覧のアイコンを読めません: " + ex.getMessage());
+        }
         pack = new PackServer(this);
         pack.start();
         match = new Match(this);
@@ -65,6 +71,7 @@ public final class BowHeistPlugin extends JavaPlugin {
         if (lobby != null) lobby.load();
     }
 
+    public org.bukkit.util.CachedServerIcon icon() { return icon; }
     public Settings settings() { return settings; }
     public Match match() { return match; }
     public Lobby lobby() { return lobby; }

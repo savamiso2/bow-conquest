@@ -102,7 +102,7 @@ def beam_font(tex, assets):
 
 
 def title_font(root, tex, assets):
-    """画面の真ん中に出す見出し（ロゴ・ラウンド・ダウンなど）。絵は tools/title_art.py が heist/hud/title/ に書き出す。
+    """画面の真ん中に出す見出し（ロゴ・ラウンド・カウントダウン）。絵は heist/hud/title/（描いたスクリプトは tools/title/）。
     サブタイトルとして出すと2倍になるので、半分の大きさで登録する（絵の1点 = 画面の1px）。
     四隅の点は text.vsh が読む: R = 1枚の幅、G = 絵の高さ、B = マスの高さ（4の倍数）+ 角の番号。"""
     src = os.path.join(root, "hud", "title")
@@ -112,7 +112,7 @@ def title_font(root, tex, assets):
         im = Image.open(os.path.join(src, name)).convert("RGBA")
         parts = 1 if im.width <= 250 else 2
         w, h = -(-im.width // (2 * parts)) * 2, im.height
-        ascent = 35 + h // 4                                        # 絵の真ん中が、画面の真ん中から46px上に来る
+        ascent = 32 + h // 4                                        # 絵の真ん中が、画面の真ん中から40px上に来る
         cell = -(-max(h + 2, ascent * 2) // 4) * 4
         for i in range(parts):
             c = Image.new("RGBA", (w, cell))

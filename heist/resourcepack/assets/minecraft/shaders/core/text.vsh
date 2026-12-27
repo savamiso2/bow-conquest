@@ -79,13 +79,9 @@ vec3 beamDir(int hi, int lo) {
 #ifdef IS_GUI
 // 見出しの動き。at = 絵の真ん中からの位置、戻り値 = ずらすpx
 vec2 titleMove(int kind, float age, vec2 at) {
-    float in_ = clamp(age / 5.0, 0.0, 1.0), rest = 1.0 - in_;
-    if (kind == 1) {                                    // 矢: 左の外から飛んできて字を射抜く
-        float go = clamp((age - 4.0) / 5.0, 0.0, 1.0), a = max(0.0, age - 9.0);
-        return vec2(-460.0 * (1.0 - go), 0.0) + vec2(4.0, 0.0) * sin(a * 2.6) * exp(-a * 0.35) * step(9.0, age);
-    }
-    vec2 off = at * (kind == 4 ? 0.7 : 0.9) * rest * rest * rest;      // 大きく出て、縮んで止まる
-    if (kind == 0 && age > 9.0) off += vec2(3.0, 1.5) * sin((age - 9.0) * 2.6) * exp(-(age - 9.0) * 0.45);
+    float rest = 1.0 - clamp(age / 5.0, 0.0, 1.0);
+    vec2 off = at * (kind == 2 ? 0.7 : 0.5) * rest * rest * rest;       // 大きく出て、縮んで止まる
+    off.y += 4.0 * sin(age * 1.1) * exp(-age * 0.28) * step(4.0, age);
     return off;
 }
 #endif

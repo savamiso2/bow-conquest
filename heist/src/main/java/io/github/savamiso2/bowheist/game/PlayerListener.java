@@ -73,6 +73,12 @@ public final class PlayerListener implements Listener {
         if (plugin.lobby() != null) plugin.lobby().welcome(e.getPlayer());
     }
 
+    /** サーバー一覧のアイコン。サーバーに自分のアイコンがあれば、そちらのまま。 */
+    @EventHandler
+    public void onPing(org.bukkit.event.server.ServerListPingEvent e) {
+        if (plugin.icon() != null && (plugin.getServer().getServerIcon() == null || plugin.getServer().getServerIcon().getData() == null)) e.setServerIcon(plugin.icon());
+    }
+
     @EventHandler
     public void onQuit(PlayerQuitEvent e) {
         if (plugin.lobby() != null) plugin.lobby().leave(e.getPlayer());
