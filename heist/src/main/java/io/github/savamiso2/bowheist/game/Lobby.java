@@ -176,7 +176,7 @@ public final class Lobby {
         p.setFireTicks(0);
         p.setInvulnerable(false);
         p.teleport(spawn());
-        if (match.running()) return;
+        if (match.running() || !plugin.isEnabled()) return; // サーバーを止める時は練習場を開かない
         practice();
         Raider r = match.raider(p);
         practice.enter(p, r == null ? Side.RED : r.side);
