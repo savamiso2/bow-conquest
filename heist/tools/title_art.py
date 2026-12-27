@@ -148,7 +148,7 @@ def logo():
     return Image.fromarray(letters), Image.fromarray(shot)
 
 
-# ---------------------------------------------------------------- ほかの見出し（ラウンド1〜3・ダウン・コナゴナ・数字）。同じ手描きの画で組む
+# ---------------------------------------------------------------- ほかの見出し（ラウンド1〜3・数字）。同じ手描きの画で組む
 def sweep(a, b, c, d, e, f):
     """右上から左下へ払う画。a→b→c が外側、d→e→f が戻る内側。"""
     return curve(a, b, c) + curve(d, e, f)
@@ -212,8 +212,6 @@ def all_art():
     out = {"logo": letters, "logo_arrow": shot}
     for n in "123":
         out["round" + n] = word("ラウンド " + n, GOLD, 0.72)
-    out["down"] = word("ダウン", WINE, 0.85)
-    out["broken"] = word("コナゴナ", STEEL, 0.72, True)
     for n in "12345":
         out["count" + n] = word(n, GOLD, 0.95)
     return out

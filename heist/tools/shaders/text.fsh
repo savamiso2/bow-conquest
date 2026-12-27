@@ -69,8 +69,8 @@ vec4 titleArt(vec4 tex) {
     float land = kind < 2 ? 9.0 : 5.0, life = kind < 2 ? 100.0 : kind == 4 ? 19.0 : 56.0;
     vec3 c = tex.rgb;
     float hit = age < land - 0.5 ? 0.0 : max(0.0, 1.0 - (age - land + 0.5) / 5.0);
-    c = mix(c, vec3(1.0, 0.98, 0.90), hit * (kind == 3 ? 0.55 : 0.85));
-    if (kind != 1 && kind != 3) {
+    c = mix(c, vec3(1.0, 0.98, 0.90), hit * 0.85);
+    if (kind != 1) {
         float run = (mod(age - land - 6.0, 38.0)) / 14.0;
         if (age > land + 6.0) c += vec3(0.60, 0.55, 0.40) * smoothstep(0.07, 0.0, abs(x + (0.5 - y) * 0.16 - (run * 1.3 - 0.15)));
     }

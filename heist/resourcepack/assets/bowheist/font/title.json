@@ -2,20 +2,11 @@
  "providers": [
   {
    "type": "bitmap",
-   "file": "bowheist:font/title/broken_0.png",
-   "height": 60,
-   "ascent": 59,
-   "chars": [
-    "\ue000"
-   ]
-  },
-  {
-   "type": "bitmap",
    "file": "bowheist:font/title/count1_0.png",
    "height": 62,
    "ascent": 61,
    "chars": [
-    "\ue001"
+    "\ue000"
    ]
   },
   {
@@ -24,7 +15,7 @@
    "height": 60,
    "ascent": 60,
    "chars": [
-    "\ue002"
+    "\ue001"
    ]
   },
   {
@@ -33,7 +24,7 @@
    "height": 60,
    "ascent": 60,
    "chars": [
-    "\ue003"
+    "\ue002"
    ]
   },
   {
@@ -42,7 +33,7 @@
    "height": 62,
    "ascent": 62,
    "chars": [
-    "\ue004"
+    "\ue003"
    ]
   },
   {
@@ -51,16 +42,7 @@
    "height": 60,
    "ascent": 60,
    "chars": [
-    "\ue005"
-   ]
-  },
-  {
-   "type": "bitmap",
-   "file": "bowheist:font/title/down_0.png",
-   "height": 62,
-   "ascent": 62,
-   "chars": [
-    "\ue006"
+    "\ue004"
    ]
   },
   {
@@ -69,7 +51,7 @@
    "height": 70,
    "ascent": 69,
    "chars": [
-    "\ue007"
+    "\ue005"
    ]
   },
   {
@@ -78,7 +60,7 @@
    "height": 70,
    "ascent": 69,
    "chars": [
-    "\ue008"
+    "\ue006"
    ]
   },
   {
@@ -87,7 +69,7 @@
    "height": 70,
    "ascent": 69,
    "chars": [
-    "\ue009"
+    "\ue007"
    ]
   },
   {
@@ -96,7 +78,7 @@
    "height": 70,
    "ascent": 69,
    "chars": [
-    "\ue00a"
+    "\ue008"
    ]
   },
   {
@@ -105,7 +87,7 @@
    "height": 58,
    "ascent": 58,
    "chars": [
-    "\ue00b"
+    "\ue009"
    ]
   },
   {
@@ -114,7 +96,7 @@
    "height": 58,
    "ascent": 58,
    "chars": [
-    "\ue00c"
+    "\ue00a"
    ]
   },
   {
@@ -123,7 +105,7 @@
    "height": 58,
    "ascent": 58,
    "chars": [
-    "\ue00d"
+    "\ue00b"
    ]
   },
   {
@@ -132,7 +114,7 @@
    "height": 58,
    "ascent": 58,
    "chars": [
-    "\ue00e"
+    "\ue00c"
    ]
   },
   {
@@ -141,7 +123,7 @@
    "height": 58,
    "ascent": 58,
    "chars": [
-    "\ue00f"
+    "\ue00d"
    ]
   }
  ]

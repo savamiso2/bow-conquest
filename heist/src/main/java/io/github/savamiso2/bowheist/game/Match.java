@@ -849,7 +849,6 @@ public final class Match {
                 .append(Component.text(" → ", NamedTextColor.GRAY)).append(Component.text(p.getName(), r.side.named))
                 : Component.text(p.getName() + " が倒れた", r.side.named);
         broadcast(msg);
-        Titles.down(p); // どうすれば戻れるかは、下のHUDに出ている
     }
 
     /** 倒れている間は頭の位置から見る（Simple Voice Chat の声もそこから出る）。頭が壊れたら味方を観戦。 */
@@ -998,7 +997,6 @@ public final class Match {
         r.head = null;
         Player p = r.player();
         if (p != null) {
-            Titles.broken(p);
             broadcast(Component.text(p.getName() + " の頭が壊された", r.side.color));
         }
     }

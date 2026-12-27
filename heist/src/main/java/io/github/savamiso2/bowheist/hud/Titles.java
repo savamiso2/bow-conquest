@@ -19,7 +19,7 @@ public final class Titles {
 
     private static final Key FONT = Key.key("bowheist", "title");
     /** 動きの種類。text.vsh の titleMove と同じ番号。 */
-    private static final int LETTERS = 0, SHOT = 1, BANNER = 2, FALL = 3, COUNT = 4, BROKEN = 5;
+    private static final int LETTERS = 0, SHOT = 1, BANNER = 2, COUNT = 4;
 
     /** ロゴ。矢が字を射抜く。 */
     public static void logo(Player p) {
@@ -36,16 +36,6 @@ public final class Titles {
     /** ラウンドの始まり（0〜2）。 */
     public static void round(Player p, int round) {
         one(p, TitleGlyph.valueOf("ROUND" + (round + 1)), BANNER, 56);
-    }
-
-    /** 倒れた。 */
-    public static void down(Player p) {
-        one(p, TitleGlyph.DOWN, FALL, 56);
-    }
-
-    /** 頭を壊された。 */
-    public static void broken(Player p) {
-        one(p, TitleGlyph.BROKEN, BROKEN, 56);
     }
 
     /** 始まるまでの 5〜1。 */

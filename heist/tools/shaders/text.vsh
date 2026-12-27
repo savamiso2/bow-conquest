@@ -84,13 +84,8 @@ vec2 titleMove(int kind, float age, vec2 at) {
         float go = clamp((age - 4.0) / 5.0, 0.0, 1.0), a = max(0.0, age - 9.0);
         return vec2(-460.0 * (1.0 - go), 0.0) + vec2(4.0, 0.0) * sin(a * 2.6) * exp(-a * 0.35) * step(9.0, age);
     }
-    if (kind == 3) {                                    // ダウン: 上から落ちて弾む
-        float a = max(0.0, age - 5.0);
-        return vec2(0.0, -70.0 * (1.0 - in_ * in_) - 9.0 * abs(sin(a * 0.75)) * exp(-a * 0.32) * step(5.0, age));
-    }
     vec2 off = at * (kind == 4 ? 0.7 : 0.9) * rest * rest * rest;      // 大きく出て、縮んで止まる
     if (kind == 0 && age > 9.0) off += vec2(3.0, 1.5) * sin((age - 9.0) * 2.6) * exp(-(age - 9.0) * 0.45);
-    if (kind == 5 && age > 5.0) off += vec2(4.0, 2.0) * sin((age - 5.0) * vec2(3.1, 2.3)) * exp(-(age - 5.0) * 0.25);
     return off;
 }
 #endif
