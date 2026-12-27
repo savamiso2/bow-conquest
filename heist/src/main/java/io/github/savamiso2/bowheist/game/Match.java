@@ -8,6 +8,7 @@ import io.github.savamiso2.bowheist.hud.Hud;
 import io.github.savamiso2.bowheist.hud.ResultHud;
 import io.github.savamiso2.bowheist.hud.PostFx;
 import io.github.savamiso2.bowheist.hud.Sfx;
+import io.github.savamiso2.bowheist.hud.Titles;
 import io.github.savamiso2.bowheist.loot.BigLoot;
 import io.github.savamiso2.bowheist.loot.Items;
 import io.github.savamiso2.bowheist.loot.LootManager;
@@ -20,7 +21,6 @@ import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.GameRules;
@@ -43,7 +43,6 @@ import org.bukkit.scoreboard.Scoreboard;
 import org.bukkit.scoreboard.Team;
 import org.bukkit.util.Vector;
 
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -100,9 +99,91 @@ public final class Match {
     private Floor[] floors;
     private World world;
 
+    /** ロビーの練習場（game/Practice.java）。得点も倒れることもない、終わらないラウンドとして動かす。 */
+    final boolean practice;
+
     public Match(BowHeistPlugin plugin) {
+        this(plugin, false);
+    }
+
+    Match(BowHeistPlugin plugin, boolean practice) {
         this.plugin = plugin;
+        this.practice = practice;
         this.beams = new PadBeams(plugin);
+    }
+
+    // ------------------------------------------------------------------ 練習場
+
+    /** 練習場を開く。搬入口は f の先頭の1つで、いつも開いている。 */
+    void openPractice(Floor f) {
+        world = f.world;
+        floors = new Floor[]{f};
+        round = 0;
+        phase = Phase.ROUND;
+        phaseEnd = moveAt = Integer.MAX_VALUE;
+        for (Side s : Side.values()) active.put(s, 0);
+        showPad(f.exits.getFirst(), Dungeon.PadState.OPEN);
+    }
+
+    /** 練習場を閉じる。中の人は体に戻し、持っている物を離させる。 */
+    void closePractice() {
+        if (phase == Phase.IDLE) return;
+        for (UUID id : new ArrayList<>(raiders.keySet())) exitPractice(id);
+        loot.clear();
+        smokes.clear();
+        beams.clear();
+        phase = Phase.IDLE;
+    }
+
+    void enterPractice(Player p, Side side) {
+        Raider r = new Raider(p.getUniqueId(), side);
+        r.state = Raider.State.ALIVE;
+        r.refill(true);
+        r.sneaking = true; // しゃがんだまま入った人が、すぐ頭にならないように
+        r.lastHealth = p.getHealth();
+        raiders.put(r.id, r);
+        kit(p, r);
+    }
+
+    void exitPractice(UUID id) {
+        Raider r = raiders.remove(id);
+        if (r == null) return;
+        Player p = r.player();
+        if (r.carrying != null) dropCarry(p, r);
+        BigLoot h = r.head;
+        if (h != null) loot.remove(h);
+        cam.free(id);
+        notes.remove(id);
+        lowSent.remove(id);
+        if (p == null) return;
+        if (h != null) {
+            p.teleport(floor().spawn.get(r.side));
+            p.setGameMode(GameMode.ADVENTURE);
+        }
+        fx.clear(p);
+        carrySlow(p, null);
+        p.getInventory().clear();
+    }
+
+    private void practiceTick() {
+        Floor f = floor();
+        playersTick(f);
+        smokeTick(f);
+        loot.tick(tick);
+        loot.mark(raiders.values(), this::aiming, tick);
+        padDeposits(f);
+    }
+
+    /** 練習中に出しておく操作の案内。していることに合わせて変わる。 */
+    private Hud.Notice practiceHint(Player p, Raider r) {
+        if (r.carrying != null) return new Hud.Notice(tick / 60 % 2 == 0 ? "光の柱へ運んで、上に置くと納品" : "ホイールで距離  右クリックで投げる  シフト+左で降ろす", Hud.GOLD);
+        if (aiming(p, r) != null) return new Hud.Notice("左クリックで持つ", Hud.GOLD);
+        return new Hud.Notice(switch (tick / 80 % 4) {
+            case 0 -> "練習中  戦利品に近づいて左クリックで持つ";
+            case 1 -> "スニークを押している間、頭だけになる";
+            case 2 -> "ホイールで矢を選ぶ  Fでリロード";
+            default -> "赤か青の床に立つと参加";
+        }, Hud.WHITE);
     }
 
     // ------------------------------------------------------------------ accessors
@@ -155,7 +236,7 @@ public final class Match {
             if (r.carrying != null) loot.release(r.carrying, p.getUniqueId());
             if (r.head != null) loot.remove(r.head);
             for (Side s : Side.values()) team(s).removeEntry(p.getName());
-            reset(p);
+            if (plugin.lobby() == null || !plugin.lobby().in(p)) reset(p);
         }
     }
 
@@ -205,6 +286,7 @@ public final class Match {
         world.setGameRule(GameRules.LOCATOR_BAR, false);
         world.setGameRule(GameRules.RANDOM_TICK_SPEED, 0); // つたや花が育って形が変わらないように
         world.setTime(6000); // 天井の穴から昼の光が落ちる。穴のない層には影響しない
+        if (plugin.lobby() != null) plugin.lobby().closePractice();
         // 1層・2層・3層はそれぞれ決まったマップ（シード固定）。戦利品の場所と種類は毎回ランダム
         floors = new Floor[ROUNDS];
         for (int i = 0; i < ROUNDS; i++) {
@@ -233,7 +315,7 @@ public final class Match {
         }
         for (Player p : Bukkit.getOnlinePlayers()) showBar(p);
         loadout(0);
-        broadcast(Component.text("持ち帰り戦を始めます。戦利品を自分のチームの搬入口へ運び、3ラウンドの合計で勝負です。", Items.GOLD));
+        broadcast(Component.text("ヨコドリを始めます。戦利品を自分のチームの搬入口へ運び、3ラウンドの合計で勝負です。", Items.GOLD));
         return null;
     }
 
@@ -286,9 +368,8 @@ public final class Match {
             r.state = Raider.State.ALIVE;
             r.refill(true);
             kit(p, r);
-            p.showTitle(Title.title(Component.text("ラウンド " + (round + 1), Items.GOLD),
-                    Component.text("白い床が次の搬入口。" + s().firstPadSeconds + "秒後に開く", NamedTextColor.WHITE),
-                    Title.Times.times(Duration.ofMillis(200), Duration.ofSeconds(2), Duration.ofMillis(500))));
+            Titles.round(p, round);
+            notice(p, "白い光が次の搬入口。" + s().firstPadSeconds + "秒後に開く", Hud.GOLD, 120);
             Sfx.to(p, "round_start", 1, 1);
         }
     }
@@ -381,7 +462,7 @@ public final class Match {
             if (plugin.lobby() != null) plugin.lobby().send(p);
             else p.teleport(main.getSpawnLocation());
         }
-        if (announce) broadcast(Component.text("持ち帰り戦を終了しました", NamedTextColor.GRAY));
+        if (announce) broadcast(Component.text("ヨコドリを終了しました", NamedTextColor.GRAY));
     }
 
     // ------------------------------------------------------------------ test hooks（/heist test）
@@ -491,7 +572,10 @@ public final class Match {
             case LOADOUT -> {
                 if (tick >= phaseEnd) beginRound();
             }
-            case ROUND -> roundTick();
+            case ROUND -> {
+                if (practice) practiceTick();
+                else roundTick();
+            }
             case RESULT -> {
                 if (tick == phaseStart + ResultHud.COUNT) for (UUID u : bars.keySet()) {
                     Player p = Bukkit.getPlayer(u);
@@ -549,6 +633,17 @@ public final class Match {
             }
         }
 
+        playersTick(f);
+        smokeTick(f);
+
+        loot.tick(tick);
+        loot.mark(raiders.values(), this::aiming, tick);
+        padDeposits(f);
+
+        if (tick >= phaseEnd) endRound();
+    }
+
+    private void playersTick(Floor f) {
         for (Raider r : raiders.values()) {
             Player p = r.player();
             if (p == null) continue;
@@ -573,8 +668,9 @@ public final class Match {
                 followHead(p, r);
             }
         }
+    }
 
-        // 煙
+    private void smokeTick(Floor f) {
         Iterator<double[]> it = smokes.iterator();
         while (it.hasNext()) {
             double[] sm = it.next();
@@ -592,12 +688,6 @@ public final class Match {
                 else if (away < 4.5) fx.pulse(p, PostFx.SMOKE_EDGE, tick + 3);
             }
         }
-
-        loot.tick(tick);
-        loot.mark(raiders.values(), this::aiming, tick);
-        padDeposits(f);
-
-        if (tick >= phaseEnd) endRound();
     }
 
     /** そのチームの候補から、今の場所以外を選ぶ。 */
@@ -670,7 +760,7 @@ public final class Match {
             for (Side s : Side.values()) {
                 Floor.Exit e = pad(s);
                 if (e != null && e.pad().clone().expand(0, 0.5, 0).contains(c)) {
-                    owner = s;
+                    owner = practice && b.lastSide != null ? b.lastSide : s; // 練習場の搬入口は両チームの物
                     in = e;
                 }
             }
@@ -700,8 +790,10 @@ public final class Match {
                 continue;
             }
             int v = b.value();
-            credit(owner, v, b.lastToucher);
-            takes.get(owner).add(new LootPile.Take(b.type, b.crackStage(), v));
+            if (!practice) {
+                credit(owner, v, b.lastToucher);
+                takes.get(owner).add(new LootPile.Take(b.type, b.crackStage(), v));
+            }
             Floor.Exit pad = in;
             loot.ascend(b, pad.center(), beams.height(pad), v, owner.color, () -> {
                 beams.pulse(pad);
@@ -757,8 +849,7 @@ public final class Match {
                 .append(Component.text(" → ", NamedTextColor.GRAY)).append(Component.text(p.getName(), r.side.named))
                 : Component.text(p.getName() + " が倒れた", r.side.named);
         broadcast(msg);
-        p.showTitle(Title.title(Component.text("倒れた", NamedTextColor.RED),
-                Component.text(lastPads() ? "頭を味方に搬入口へ運んでもらうと復活" : "頭を味方に搬入口へ運んでもらうか、搬入口が移ると復活", NamedTextColor.WHITE)));
+        Titles.down(p); // どうすれば戻れるかは、下のHUDに出ている
     }
 
     /** 倒れている間は頭の位置から見る（Simple Voice Chat の声もそこから出る）。頭が壊れたら味方を観戦。 */
@@ -891,7 +982,7 @@ public final class Match {
     public void hurtHead(UUID owner, Player shooter, double dmg) {
         Raider r = raiders.get(owner), s = raider(shooter);
         Player p = r == null ? null : r.player();
-        if (p == null || r.state != Raider.State.HEAD || s != null && s.side == r.side || god(p)) return;
+        if (p == null || r.state != Raider.State.HEAD || s != null && s.side == r.side || practice || god(p)) return;
         if (p.getHealth() - dmg <= 0) {
             die(p, r, shooter);
             return;
@@ -907,7 +998,7 @@ public final class Match {
         r.head = null;
         Player p = r.player();
         if (p != null) {
-            p.showTitle(Title.title(Component.empty(), Component.text(lastPads() ? "頭が壊された。次のラウンドまで待機" : "頭が壊された。搬入口が移るまで待機", NamedTextColor.RED)));
+            Titles.broken(p);
             broadcast(Component.text(p.getName() + " の頭が壊された", r.side.color));
         }
     }
@@ -1051,7 +1142,7 @@ public final class Match {
         if (phase != Phase.ROUND || !r.alive() || r.carrying != null) return false;
         Arrow t = r.arrow;
         if (r.count(t) <= 0 || (t == Arrow.NORMAL && r.reloadUntil > 0)) return false;
-        r.take(t);
+        if (!practice || t == Arrow.NORMAL) r.take(t);
         if (t == Arrow.NORMAL && r.normal == 0) reload(p, r);
         arrow.getPersistentDataContainer().set(K.ARROW, PersistentDataType.STRING, t.id);
         arrow.getPersistentDataContainer().set(K.FORCE, PersistentDataType.FLOAT, force);
@@ -1205,7 +1296,7 @@ public final class Match {
         if (r == null || !r.alive() || phase != Phase.ROUND) return;
         p.setVelocity(p.getVelocity().add(knock));
         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_HURT, 1f, 0.8f);
-        if (dmg <= 0.5) return;
+        if (dmg <= 0.5 || practice) return;
         if (p.getHealth() - dmg <= 0) die(p, r, source != null && !source.equals(p) ? source : null);
         else p.damage(dmg);
     }
@@ -1213,6 +1304,7 @@ public final class Match {
     // ------------------------------------------------------------------ hud（Simple Voice Chat 前提なので味方の位置などは出さない）
 
     public void broadcast(Component c) {
+        if (practice) return;
         for (Player p : Bukkit.getOnlinePlayers()) if (raiders.containsKey(p.getUniqueId()) || p.isOp()) p.sendMessage(c);
     }
 
@@ -1239,7 +1331,11 @@ public final class Match {
 
     /** 画面の真ん中の下に2秒出す。color は Hud の色の番号。 */
     public void notice(Player p, String text, int color) {
-        notes.put(p.getUniqueId(), new Note(new Hud.Notice(text, color), tick + 40));
+        notice(p, text, color, 40);
+    }
+
+    private void notice(Player p, String text, int color, int ticks) {
+        notes.put(p.getUniqueId(), new Note(new Hud.Notice(text, color), tick + ticks));
         Raider r = raider(p);
         if (r != null && running()) sendLow(p, r);
     }
@@ -1324,9 +1420,10 @@ public final class Match {
             BigLoot b = r.carrying;
             int need = b.isHead() ? 1 : (int) Math.ceil(b.mass * BigLoot.G / LootManager.STRENGTH);
             carry = new Hud.Carry(b.live ? name(b.owner) + "（頭だけ）" : b.isHead() ? "味方か敵の頭" : b.type.name, b.isHead() ? -1 : b.value(), b.condition(), b.grabbers.size(), need);
-            if (notice == null && tick - r.carryTick < 60) notice = new Hud.Notice(b.grabbers.size() < need ? "重い。もう1人いると持ち上がる" : "ホイールで距離  右クリックで投げる  シフト+左で降ろす", Hud.WAIT);
+            if (notice == null && (!practice || b.grabbers.size() < need) && tick - r.carryTick < 60) notice = new Hud.Notice(b.grabbers.size() < need ? "重い。もう1人いると持ち上がる" : "ホイールで距離  右クリックで投げる  シフト+左で降ろす", Hud.WAIT);
         }
         if (notice == null && phase == Phase.LOADOUT) notice = new Hud.Notice("Fで特殊矢を選び直す", Hud.GOLD);
+        if (notice == null && practice) notice = practiceHint(p, r);
         List<Hud.Ammo> special = new ArrayList<>();
         for (Arrow a : r.loadout) special.add(new Hud.Ammo(a, phase == Phase.LOADOUT ? 2 : r.count(a), a == r.arrow));
         double reload = r.reloadUntil > 0 ? Math.max(0, Math.min(1, 1 - (r.reloadUntil - tick) / (double) RELOAD_TICKS)) : -1;

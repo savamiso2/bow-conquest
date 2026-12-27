@@ -49,7 +49,7 @@ vec4 calculateFinalColor(vec4 color) {
 // HUDの絵。テクスチャの不透明度が目印（254 = 縁の光が走る、252 = ゲージの縞が流れる）
 vec4 hudArt(vec4 tex) {
     int mark = int(floor(tex.a * 255.0 + 0.5));
-    if (bhHud.w < 0.5 || mark < 252) return tex;
+    if (bhHud.w < 0.5 || bhHud.w > 1.5 || mark < 252) return tex;
     vec3 c = tex.rgb;
     if (mark == 254 && bhHud.z > 0.0) {
         float d = abs(bhHud.x + (0.5 - bhHud.y) * 0.08 - (bhHud.z * 1.3 - 0.15));
@@ -60,6 +60,31 @@ vec4 hudArt(vec4 tex) {
     }
     return vec4(c, 1.0);
 }
+
+#ifdef IS_GUI
+// 見出し（ロゴなど）。止まった瞬間に白く光り、光の筋が走り、最後は左から金の粉になって消える。text.vsh の titleMove と合わせる
+vec4 titleArt(vec4 tex) {
+    int kind = int(floor(bhHud.w + 0.5)) - 10;
+    float x = bhHud.x, y = bhHud.y, age = bhHud.z;
+    float land = kind < 2 ? 9.0 : 5.0, life = kind < 2 ? 100.0 : kind == 4 ? 19.0 : 56.0;
+    vec3 c = tex.rgb;
+    float hit = age < land - 0.5 ? 0.0 : max(0.0, 1.0 - (age - land + 0.5) / 5.0);
+    c = mix(c, vec3(1.0, 0.98, 0.90), hit * (kind == 3 ? 0.55 : 0.85));
+    if (kind != 1 && kind != 3) {
+        float run = (mod(age - land - 6.0, 38.0)) / 14.0;
+        if (age > land + 6.0) c += vec3(0.60, 0.55, 0.40) * smoothstep(0.07, 0.0, abs(x + (0.5 - y) * 0.16 - (run * 1.3 - 0.15)));
+    }
+    float gone = clamp((age - life + 10.0) / 10.0, 0.0, 1.0) * 1.25;
+    if (kind == 4) gone = clamp((age - 14.0) / 5.0, 0.0, 1.0) * 1.25;
+    if (gone > 0.0) {
+        vec2 dot_ = floor(texCoord0 * vec2(textureSize(Sampler0, 0)));
+        float left = x * 0.6 + fract(sin(dot(dot_, vec2(12.9898, 78.233))) * 43758.547) * 0.4 - gone + 0.1;
+        if (left < 0.0) tex.a = 0.0;
+        c = mix(c, vec3(1.0, 0.86, 0.45), smoothstep(0.16, 0.0, left));
+    }
+    return vec4(c, tex.a * clamp(age / 2.0, 0.0, 1.0));
+}
+#endif
 
 #if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)
 layout(location = 5) in vec3 bhA;
@@ -175,6 +200,10 @@ void main() {
 
     #if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)
     if (bhHud.w > 1.5) texColor = bhHud.w > 5.5 ? grabMark(bhHud) : grabBeam(bhHud);
+    #endif
+
+    #if defined(IS_GUI) && !defined(IS_GRAYSCALE)
+    if (bhHud.w > 9.5) texColor = titleArt(texture(Sampler0, texCoord0));
     #endif
 
     vec4 color = texColor * vertexColor * ColorModulator;

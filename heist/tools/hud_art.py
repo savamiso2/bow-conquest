@@ -101,6 +101,38 @@ def beam_font(tex, assets):
               open(os.path.join(assets, NS, "font", "beam.json"), "w"), indent=1)
 
 
+def title_font(root, tex, assets):
+    """画面の真ん中に出す見出し（ロゴ・ラウンド・ダウンなど）。絵は tools/title_art.py が heist/hud/title/ に書き出す。
+    サブタイトルとして出すと2倍になるので、半分の大きさで登録する（絵の1点 = 画面の1px）。
+    四隅の点は text.vsh が読む: R = 1枚の幅、G = 絵の高さ、B = マスの高さ（4の倍数）+ 角の番号。"""
+    src = os.path.join(root, "hud", "title")
+    providers, consts, code = [], [], 0xE000
+    os.makedirs(os.path.join(tex, "font", "title"), exist_ok=True)
+    for name in sorted(os.listdir(src)):
+        im = Image.open(os.path.join(src, name)).convert("RGBA")
+        parts = 1 if im.width <= 250 else 2
+        w, h = -(-im.width // (2 * parts)) * 2, im.height
+        ascent = 35 + h // 4                                        # 絵の真ん中が、画面の真ん中から46px上に来る
+        cell = -(-max(h + 2, ascent * 2) // 4) * 4
+        for i in range(parts):
+            c = Image.new("RGBA", (w, cell))
+            c.paste(im.crop((i * w, 0, i * w + w, h)), (0, 0))
+            for k, (x, y) in enumerate(CORNERS):
+                at = (x * (w - 1), y * (cell - 1))
+                if c.getpixel(at)[3]:
+                    raise SystemExit(f"見出しの角に絵がかかっている: {name}")
+                c.putpixel(at, (w, h, cell + k, 1))
+            fname = f"title/{name[:-4]}_{i}"
+            c.save(os.path.join(tex, "font", fname + ".png"))
+            providers.append({"type": "bitmap", "file": f"{NS}:font/{fname}.png", "height": cell // 2, "ascent": ascent, "chars": [chr(code + i)]})
+        consts.append(f"    {name[:-4].upper()}('\\u{code:04X}', {parts}, {w // 2})")
+        code += parts
+    json.dump({"providers": providers}, open(os.path.join(assets, NS, "font", "title.json"), "w"), indent=1)
+    out = ["package io.github.savamiso2.bowheist.hud;", "", "/** 見出しの絵（文字、枚数、1枚の幅）。tools/hud_art.py が書き出す。手で直さない。 */", "enum TitleGlyph {", ",\n".join(consts) + ";", "",
+           "    final char first;", "    final int parts, width;", "", "    TitleGlyph(char first, int parts, int width) {", "        this.first = first;", "        this.parts = parts;", "        this.width = width;", "    }", "}", ""]
+    open(os.path.join(root, "src", "main", "java", "io", "github", "savamiso2", "bowheist", "hud", "TitleGlyph.java"), "w", encoding="utf8").write("\n".join(out))
+
+
 def mark_corners(assets):
     """HUD の絵の1文字ごとに、四隅の青の下2桁へ角の番号を入れる（text.vsh が読む。見た目には分からない）。"""
     done = set()
@@ -193,6 +225,7 @@ def build(root, pack):
 
     result_art.build(root, pack, panel, skull)
     beam_font(tex, assets)
+    title_font(root, tex, assets)
     mark_corners(assets)
     check_fonts(assets)
 

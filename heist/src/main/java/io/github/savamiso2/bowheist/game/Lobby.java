@@ -3,13 +3,13 @@ package io.github.savamiso2.bowheist.game;
 import io.github.savamiso2.bowheist.BowHeistPlugin;
 import io.github.savamiso2.bowheist.hud.ResultHud;
 import io.github.savamiso2.bowheist.hud.Sfx;
+import io.github.savamiso2.bowheist.hud.Titles;
 import io.github.savamiso2.bowheist.loot.BigType;
 import io.github.savamiso2.bowheist.loot.Items;
 import io.github.savamiso2.bowheist.world.HandMap;
 import io.github.savamiso2.bowheist.world.VoidGenerator;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.title.Title;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.GameRules;
@@ -29,7 +29,6 @@ import org.bukkit.util.Transformation;
 import org.joml.AxisAngle4f;
 import org.joml.Vector3f;
 
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -53,6 +52,7 @@ public final class Lobby {
     private final List<Entity> props = new ArrayList<>();
     private final List<TextDisplay> boards = new ArrayList<>();
     private int countdown = -1;
+    private Practice practice;
     /** 前の試合の結果（像の前の戦利品の山と、その金額）。次の試合が始まるまで残す。 */
     private final List<Entity> pile = new ArrayList<>();
     private int pileId;
@@ -98,6 +98,7 @@ public final class Lobby {
     }
 
     private void build() {
+        closePractice();
         clearResult();
         for (Entity e : props) e.remove();
         props.clear();
@@ -125,6 +126,9 @@ public final class Lobby {
             showcase(at, types.get(i), (float) Math.atan2(-Math.cos(a), -Math.sin(a)));
         }
         for (int z : new int[]{-21, 21}) label(new Location(world, 0, Y + 6.5, z), Component.text("戦利品の見本", Items.GOLD), 1.6f);
+        label(new Location(world, -11.5, Y + 4, -8), Component.text("練習場", Items.GOLD).append(Component.newline())
+                .append(Component.text("左クリックで持てる", NamedTextColor.GRAY)), 1.2f);
+        label(new Location(world, Practice.PAD_X, Y + 4, Practice.PAD_Z), Component.text("ここへ運ぶと納品", Items.GOLD), 1.2f);
     }
 
     /** モデルを1つ飾る。yaw 0 で南向き。 */
@@ -172,9 +176,35 @@ public final class Lobby {
         p.setFireTicks(0);
         p.setInvulnerable(false);
         p.teleport(spawn());
-        p.showTitle(Title.title(Component.text("弓の持ち帰り戦", Items.GOLD),
-                Component.text("赤か青の床に立ってチームを選ぶ", NamedTextColor.GRAY),
-                Title.Times.times(Duration.ofMillis(300), Duration.ofSeconds(3), Duration.ofMillis(600))));
+        if (match.running()) return;
+        practice();
+        Raider r = match.raider(p);
+        practice.enter(p, r == null ? Side.RED : r.side);
+    }
+
+    /** サーバーに入って、画面にロビーが見えた時。 */
+    public void welcome(Player p) {
+        if (in(p) && !match.running()) Titles.logo(p);
+    }
+
+    private Practice practice() {
+        if (practice == null) practice = new Practice(plugin, world, Y + 1, spawn());
+        return practice;
+    }
+
+    /** 練習場の Match。閉じている間は null。 */
+    public Match training() {
+        return practice == null ? null : practice.game();
+    }
+
+    /** 試合が始まる時: 練習を片付け、頭の人を体に戻す。 */
+    public void closePractice() {
+        if (practice != null) practice.close();
+        practice = null;
+    }
+
+    public void leave(Player p) {
+        if (practice != null) practice.exit(p);
     }
 
     /** 結果画面: 像の前、戦利品の山を見る場所へ。 */
@@ -232,14 +262,16 @@ public final class Lobby {
             countdown = -1;
             return;
         }
+        practice().tick();
         if (now % 2 != 0) return;
         for (Player p : world.getPlayers()) {
+            if (p.getGameMode() == GameMode.SPECTATOR) continue; // 頭になっている人も
             if (p.getLocation().getY() < Y - 10) p.teleport(spawn());
-            if (p.getGameMode() == GameMode.SPECTATOR) continue;
             Side on = padUnder(p.getLocation());
             Raider r = match.raider(p);
             if (on != null && (r == null || r.side != on)) {
                 match.join(p, on);
+                practice().enter(p, on);
                 Sfx.at(p.getLocation(), "join", 0.9, 1);
             }
             p.setFoodLevel(20);
@@ -264,7 +296,10 @@ public final class Lobby {
         else status = status.append(Component.text("両チームに1人以上・合計" + min + "人で開始", NamedTextColor.GRAY));
         for (TextDisplay b : boards) if (b.isValid()) b.text(status);
         if (countdown > 0 && countdown <= 5)
-            for (Player p : world.getPlayers()) Sfx.to(p, "count", 1, 1);
+            for (Player p : world.getPlayers()) {
+                Sfx.to(p, "count", 1, 1);
+                Titles.count(p, countdown);
+            }
         if (countdown == 0) {
             countdown = -1;
             String err = match.start();
@@ -280,6 +315,7 @@ public final class Lobby {
     }
 
     public void unload() {
+        closePractice();
         clearResult();
         for (Entity e : props) e.remove();
         props.clear();

@@ -4,6 +4,7 @@
 // BowHeist: バニラ 26.3 の core/text.vsh に、HUD用の合図の色を足したもの（GUIの文字だけ）。
 //   rgb (254, G, B)  文字: G / 4 - 40 = 下へずらすpx、B = 色の番号（tint）
 //   rgb (253, G, B)  絵: G = 光が走る位置（0〜255、0 は光らない）、B = 色の番号
+//   rgb (252, G, B)  見出し（hud/Titles.java）: G = 出た時刻（tick の下8bit）、B = 種類 + 何枚目 * 16 + 2枚組なら 32
 // 番号は hud/Hud.java と合わせる。
 // 世界の中の文字では、フォント bowheist:beam だけを掴む線（loot/GrabBeams.java）として描く。それ以外はバニラと同じ。
 //   不透明度 250 = このフォントの目印。何を描くかは絵の点の色（tools/hud_art.py の beam_font）で決まる。
@@ -13,8 +14,11 @@
 
 #if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)
 #include <minecraft:fog.glsl>
-#include <minecraft:globals.glsl>
 #include <minecraft:sample_lightmap.glsl>
+#endif
+
+#ifndef IS_SEE_THROUGH
+#include <minecraft:globals.glsl>
 #endif
 
 #include <minecraft:dynamictransforms.glsl>
@@ -72,6 +76,25 @@ vec3 beamDir(int hi, int lo) {
 }
 #endif
 
+#ifdef IS_GUI
+// 見出しの動き。at = 絵の真ん中からの位置、戻り値 = ずらすpx
+vec2 titleMove(int kind, float age, vec2 at) {
+    float in_ = clamp(age / 5.0, 0.0, 1.0), rest = 1.0 - in_;
+    if (kind == 1) {                                    // 矢: 左の外から飛んできて字を射抜く
+        float go = clamp((age - 4.0) / 5.0, 0.0, 1.0), a = max(0.0, age - 9.0);
+        return vec2(-460.0 * (1.0 - go), 0.0) + vec2(4.0, 0.0) * sin(a * 2.6) * exp(-a * 0.35) * step(9.0, age);
+    }
+    if (kind == 3) {                                    // ダウン: 上から落ちて弾む
+        float a = max(0.0, age - 5.0);
+        return vec2(0.0, -70.0 * (1.0 - in_ * in_) - 9.0 * abs(sin(a * 0.75)) * exp(-a * 0.32) * step(5.0, age));
+    }
+    vec2 off = at * (kind == 4 ? 0.7 : 0.9) * rest * rest * rest;      // 大きく出て、縮んで止まる
+    if (kind == 0 && age > 9.0) off += vec2(3.0, 1.5) * sin((age - 9.0) * 2.6) * exp(-(age - 9.0) * 0.45);
+    if (kind == 5 && age > 5.0) off += vec2(4.0, 2.0) * sin((age - 5.0) * vec2(3.1, 2.3)) * exp(-(age - 5.0) * 0.25);
+    return off;
+}
+#endif
+
 void main() {
     vec3 pos = Position;
     vec4 col = Color;
@@ -87,6 +110,14 @@ void main() {
     } else if (c.r == 253) {
         bhHud.zw = vec2(float(c.g) / 255.0, 1.0);
         col.rgb = tint(c.b);
+    } else if (c.r == 252 && px.a == 1) {
+        int kind = c.b & 15;
+        float parts = float(1 + (c.b >> 5 & 1)), age = mod(GameTime * 24000.0 - float(c.g), 256.0);
+        if (age > 200.0) age = 0.0;                     // サーバーの時計がわずかに進んでいるとき
+        vec2 full = vec2((float(c.b >> 4 & 1) + corner.x) / parts, corner.y * float(px.b & 252) / float(px.g));
+        pos.xy += titleMove(kind, age, (full - 0.5) * vec2(float(px.r) * parts, float(px.g)));
+        bhHud = vec4(full, age, 10.0 + float(kind));
+        col.rgb = vec3(1.0);
     }
 #endif
 

@@ -50,8 +50,15 @@ public final class PlayerListener implements Listener {
         this.match = match;
     }
 
+    /** その人が今いる試合。ロビーの練習場にいれば、そちらの Match。 */
+    private Match of(Player p) {
+        Match t = plugin.lobby() == null ? null : plugin.lobby().training();
+        return t != null && t.raider(p) != null ? t : match;
+    }
+
     private Raider active(Player p) {
-        return match.running() ? match.raider(p) : null;
+        Match m = of(p);
+        return m.running() ? m.raider(p) : null;
     }
 
     // ------------------------------------------------------------------ join / quit
@@ -62,7 +69,13 @@ public final class PlayerListener implements Listener {
     }
 
     @EventHandler
+    public void onLoaded(io.papermc.paper.event.player.PlayerClientLoadedWorldEvent e) {
+        if (plugin.lobby() != null) plugin.lobby().welcome(e.getPlayer());
+    }
+
+    @EventHandler
     public void onQuit(PlayerQuitEvent e) {
+        if (plugin.lobby() != null) plugin.lobby().leave(e.getPlayer());
         match.quit(e.getPlayer());
     }
 
@@ -115,7 +128,7 @@ public final class PlayerListener implements Listener {
         boolean head = arrow.getLocation().getY() >= victim.getEyeLocation().getY() - 0.3;
         double dmg = (head ? 10 : 7) * force;
         if (type != Arrow.NORMAL) dmg *= 0.5; // 特殊矢は人には半分
-        if (type == Arrow.CUT) match.cut(victim, vr);
+        if (type == Arrow.CUT) of(victim).cut(victim, vr);
         e.setDamage(Math.max(1, dmg));
         if (head) Sfx.to(shooter, "headshot", 1, 1);
     }
@@ -125,7 +138,7 @@ public final class PlayerListener implements Listener {
         if (!(e.getEntity() instanceof Player p)) return;
         Raider r = active(p);
         if (r == null) return;
-        if (match.phase() != Match.Phase.ROUND || !r.alive()) {
+        if (of(p).phase() != Match.Phase.ROUND || !r.alive()) {
             e.setCancelled(true);
             return;
         }
@@ -137,7 +150,7 @@ public final class PlayerListener implements Listener {
                 if (d instanceof Player dp) killer = dp;
                 else if (d instanceof AbstractArrow a && a.getShooter() instanceof Player sp) killer = sp;
             }
-            match.die(p, r, killer);
+            of(p).die(p, r, killer);
         }
     }
 
@@ -146,17 +159,19 @@ public final class PlayerListener implements Listener {
         if (!(e.getEntity() instanceof Player p)) return;
         Raider r = active(p);
         if (r == null || !(e.getProjectile() instanceof AbstractArrow a)) return;
-        if (!match.shoot(p, r, a, e.getForce())) {
+        if (!of(p).shoot(p, r, a, e.getForce())) {
             e.setCancelled(true);
-            match.syncArrows(p, r);
+            of(p).syncArrows(p, r);
         }
     }
 
     @EventHandler
     public void onProjectileHit(ProjectileHitEvent e) {
-        if (!match.running() || !(e.getEntity() instanceof AbstractArrow a)) return;
+        if (!(e.getEntity() instanceof AbstractArrow a)) return;
+        Match m = a.getShooter() instanceof Player sp ? of(sp) : match;
+        if (!m.running() || m.gameWorld() != a.getWorld()) return;
         Location at = e.getHitBlock() != null ? a.getLocation() : e.getHitEntity() != null ? e.getHitEntity().getLocation() : a.getLocation();
-        match.arrowLanded(a, at);
+        m.arrowLanded(a, at);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -172,15 +187,15 @@ public final class PlayerListener implements Listener {
         Raider r = active(p);
         if (r == null) return;
         e.setCancelled(true);
-        if (match.phase() != Match.Phase.ROUND || !r.alive()) return;
+        if (of(p).phase() != Match.Phase.ROUND || !r.alive()) return;
         Item item = e.getItem();
         if (Items.shardValue(item.getItemStack()) < 0) return;
-        if (match.loot().pickup(r, item)) {
+        if (of(p).loot().pickup(r, item)) {
             item.remove();
             Sfx.to(p, "coins", 0.7, 1);
-        } else if (match.tick() - r.lastFullMsg > 40) {
-            r.lastFullMsg = match.tick();
-            match.notice(p, "欠片は" + Raider.MAX_SHARDS + "個まで。自分の搬入口に入ると預けられる", io.github.savamiso2.bowheist.hud.Hud.ALERT);
+        } else if (of(p).tick() - r.lastFullMsg > 40) {
+            r.lastFullMsg = of(p).tick();
+            of(p).notice(p, "欠片は" + Raider.MAX_SHARDS + "個まで。自分の搬入口に入ると預けられる", io.github.savamiso2.bowheist.hud.Hud.ALERT);
         }
     }
 
@@ -198,7 +213,7 @@ public final class PlayerListener implements Listener {
         Raider r = active(p);
         if (r == null || e.getHand() != org.bukkit.inventory.EquipmentSlot.HAND) return;
         if (p.getInventory().getItemInMainHand().getType() != org.bukkit.Material.BOW) return;
-        match.swing(p, r);
+        of(p).swing(p, r);
     }
 
     // ------------------------------------------------------------------ keys
@@ -217,13 +232,13 @@ public final class PlayerListener implements Listener {
         Raider r = active(e.getPlayer());
         if (r == null) return;
         int down = Math.floorMod(e.getNewSlot() - e.getPreviousSlot() + 4, 9) - 4;
-        if (down != 0) match.wheel(e.getPlayer(), r, down);
+        if (down != 0) of(e.getPlayer()).wheel(e.getPlayer(), r, down);
     }
 
     /** 頭になっている間は見えない席に乗せて視点を動かしている。スニークで降りないようにする。 */
     @EventHandler(ignoreCancelled = true)
     public void onDismount(org.bukkit.event.entity.EntityDismountEvent e) {
-        if (e.isCancellable() && e.getEntity() instanceof Player p && match.headSeat(p.getUniqueId(), e.getDismounted())) e.setCancelled(true);
+        if (e.isCancellable() && e.getEntity() instanceof Player p && of(p).headSeat(p.getUniqueId(), e.getDismounted())) e.setCancelled(true);
     }
 
     @EventHandler(ignoreCancelled = true)
@@ -232,7 +247,7 @@ public final class PlayerListener implements Listener {
         Raider r = active(p);
         if (r == null) return;
         e.setCancelled(true);
-        match.pressF(p, r);
+        of(p).pressF(p, r);
     }
 
     @EventHandler
@@ -241,16 +256,16 @@ public final class PlayerListener implements Listener {
         Raider r = active(p);
         if (r == null) return;
         if (e.getAction() == Action.RIGHT_CLICK_AIR || e.getAction() == Action.RIGHT_CLICK_BLOCK) {
-            r.lastUse = match.tick();
+            r.lastUse = of(p).tick();
             boolean bow = e.getItem() != null && e.getItem().getType() == org.bukkit.Material.BOW;
             if (bow && r.carrying != null) {
                 // 持っている間は弓を引けない。右クリックで投げる
                 e.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
                 e.setUseInteractedBlock(org.bukkit.event.Event.Result.DENY);
-                match.shove(p, r);
+                of(p).shove(p, r);
                 return;
             }
-            if (bow && match.tick() - r.throwTick < 10) e.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
+            if (bow && of(p).tick() - r.throwTick < 10) e.setUseItemInHand(org.bukkit.event.Event.Result.DENY);
         }
         if (e.getClickedBlock() != null && e.getAction() == Action.RIGHT_CLICK_BLOCK) {
             // 樽などを開けないように
@@ -266,7 +281,7 @@ public final class PlayerListener implements Listener {
         LoadoutMenu lm = LoadoutMenu.of(e.getView().getTopInventory());
         if (lm != null) {
             e.setCancelled(true);
-            if (e.getClickedInventory() == e.getView().getTopInventory() && match.phase() == Match.Phase.LOADOUT) {
+            if (e.getClickedInventory() == e.getView().getTopInventory() && of(p).phase() == Match.Phase.LOADOUT) {
                 lm.click(p, e.getRawSlot());
             }
             return;
