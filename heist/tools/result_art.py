@@ -171,11 +171,11 @@ def pages(providers, tex):
     out = []
     for p in providers:
         im = Image.open(os.path.join(tex, os.path.basename(p["file"])))
-        w = im.width // len(p["chars"][0])
-        for _ in p["chars"][0]:
-            if not any(put(g, w, im.height) for g in out):
+        w, h = im.width // len(p["chars"][0]), im.height // len(p["chars"])
+        for _ in range(sum(c != "\0" for r in p["chars"] for c in r)):
+            if not any(put(g, w, h) for g in out):
                 out.append({"w": 256, "h": 256})
-                put(out[-1], w, im.height)
+                put(out[-1], w, h)
     return len(out)
 
 

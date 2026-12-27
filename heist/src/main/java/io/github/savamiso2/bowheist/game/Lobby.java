@@ -1,6 +1,7 @@
 package io.github.savamiso2.bowheist.game;
 
 import io.github.savamiso2.bowheist.BowHeistPlugin;
+import io.github.savamiso2.bowheist.hud.Hud;
 import io.github.savamiso2.bowheist.hud.ResultHud;
 import io.github.savamiso2.bowheist.hud.Sfx;
 import io.github.savamiso2.bowheist.hud.Titles;
@@ -272,6 +273,7 @@ public final class Lobby {
             if (on != null && (r == null || r.side != on)) {
                 match.join(p, on);
                 practice().enter(p, on);
+                training().notice(p, on.label + "チームに入った", Hud.GOLD);
                 Sfx.at(p.getLocation(), "join", 0.9, 1);
             }
             p.setFoodLevel(20);

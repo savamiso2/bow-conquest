@@ -5,10 +5,12 @@
 //   rgb (254, G, B)  文字: G / 4 - 40 = 下へずらすpx、B = 色の番号（tint）
 //   rgb (253, G, B)  絵: G = 光が走る位置（0〜255、0 は光らない）、B = 色の番号
 //   rgb (252, G, B)  見出し（hud/Titles.java）: G = 出た時刻（tick の下8bit）、B = 種類 + 何枚目 * 16 + 2枚組なら 32
+//   rgb (251, G, B)  右上のお知らせ（hud/Feed.java）: G = 出た時刻、B = 色の番号 + 行 * 16
 // 番号は hud/Hud.java と合わせる。
 // 世界の中の文字では、フォント bowheist:beam だけを掴む線（loot/GrabBeams.java）として描く。それ以外はバニラと同じ。
 //   不透明度 250 = このフォントの目印。何を描くかは絵の点の色（tools/hud_art.py の beam_font）で決まる。
 //   線の1区切り: rgb = 両端の線の向き（6bit × 4）。板の左端と右端が区切りの両端にある。
+//   煙（game/Smoke.java）: rgb = 半径（1/32 ブロック）、形の種、出た時刻。
 //   狙いの枠（loot/GrabMarks.java）: rgb = 枠の半分の幅と高さ（1/64 ブロック）、出た時刻（tick の下8bit）。
 // 角の番号は絵の角の色から読む（26.3 は頂点の番号が4の倍数から始まるとは限らない）。
 
@@ -44,6 +46,7 @@ layout(location = 3) out vec2 texCoord0;
 layout(location = 4) out vec4 bhHud;     // xy = 絵の中の位置 0〜1、z = 光の位置、w = 1 ならHUDの絵
                                          // 線のとき x = 何番目の区切りか、y = 使わない、z = 力、w = 2〜5（2 + 青 1 + 綱引き 2）
                                          // 枠のとき xy = 枠の中心からの位置（ブロック）、z = 出てからの tick、w = 6〜13（6 + 種類 + 掴んだ 4）
+                                         // 煙のとき xy = 中心からの位置（半径 = 1）、z = 出てからの tick + 種 * 256、w = 20
 
 const vec2 CORNERS[4] = vec2[4](vec2(0.0, 0.0), vec2(0.0, 1.0), vec2(1.0, 1.0), vec2(1.0, 0.0));
 
@@ -101,6 +104,14 @@ void main() {
     } else if (c.r == 253) {
         bhHud.zw = vec2(float(c.g) / 255.0, 1.0);
         col.rgb = tint(c.b);
+    } else if (c.r == 251) {
+        float age = mod(GameTime * 24000.0 - float(c.g), 256.0);
+        if (age > 200.0) age = 0.0;
+        float come = 1.0 - clamp(age / 6.0, 0.0, 1.0), go = clamp((age - 94.0) / 6.0, 0.0, 1.0);   // 100 = Feed.LIFE
+        pos.x += floor(1.0 / ProjMat[0][0]) + 170.0 * (come * come * come + go * go);               // 真ん中から右端へ
+        pos.y += 15.0 * float(c.b >> 4);
+        bhHud.zw = vec2(age < 6.0 || age > 22.0 ? 0.0 : (age - 6.0) / 16.0, 1.0);
+        col.rgb = tint(c.b & 15);
     } else if (c.r == 252 && px.a == 1) {
         int kind = c.b & 15;
         float parts = float(1 + (c.b >> 5 & 1)), age = mod(GameTime * 24000.0 - float(c.g), 256.0);
@@ -113,7 +124,7 @@ void main() {
 #endif
 
 #if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)
-    bool beam = (px.r == 251 || px.r == 250) && px.a == 255 && int(round(Color.a * 255.0)) == 250;
+    bool beam = px.r >= 249 && px.r <= 251 && px.g < 160 && px.a == 255 && int(round(Color.a * 255.0)) == 250;
     bhA = vec3(0.0);
     bhB = vec3(0.0);
     bhPart = vec4(Position * corner.x, corner.x);
@@ -129,6 +140,15 @@ void main() {
             float wide = 1.25 * ((px.b & 8) != 0 ? 0.24 : 0.12 + 0.07 * force) * mix(0.35, 1.0, smoothstep(0.0, 0.35, along));
             pos += side / max(length(side), 1e-4) * wide * (1.0 - 2.0 * corner.y);
             bhHud = vec4(float(px.g >> 4), corner.y, force, 2.0 + float((px.b >> 2) & 3));
+        } else if (px.r == 249) {
+            float age = mod(GameTime * 24000.0 - float(c.b), 256.0);
+            if (age > 200.0) age = 0.0;
+            float grow = 1.0 - pow(1.0 - clamp((age + 1.0) / 7.0, 0.0, 1.0), 3.0), fade = clamp((160.0 - age) / 16.0, 0.0, 1.0);  // 160 = Smoke.LIFE
+            float radius = float(c.r) / 32.0 * grow * (0.35 + 0.65 * fade);
+            bhHud = vec4((corner * 2.0 - 1.0) * vec2(1.0, -1.0), age + 256.0 * float(c.g), 20.0);
+            float away = length(Position);
+            pos -= Position / max(away, 1e-3) * min(radius * 0.8, away * 0.8);     // 板を球の手前の面まで寄せ、中の人が板の前に出ないようにする
+            pos += radius * (vec3(ModelViewMat[0][0], ModelViewMat[1][0], ModelViewMat[2][0]) * bhHud.x + vec3(ModelViewMat[0][1], ModelViewMat[1][1], ModelViewMat[2][1]) * bhHud.y);
         } else {
             vec2 size = vec2(c.rg) / 64.0;
             bhA = vec3(size, length(Position));
@@ -148,7 +168,7 @@ void main() {
 #if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)
     sphericalVertexDistance = fog_spherical_distance(Position);
     cylindricalVertexDistance = fog_cylindrical_distance(Position);
-    vertexColor = beam ? vec4(1.0) : col * sample_lightmap(Sampler2, UV2);
+    vertexColor = (beam ? vec4(1.0) : col) * (beam && px.r != 249 ? vec4(1.0) : sample_lightmap(Sampler2, UV2));
 #else
     vertexColor = col;
 #endif

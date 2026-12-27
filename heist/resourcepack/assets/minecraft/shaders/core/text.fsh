@@ -187,6 +187,25 @@ vec4 grabMark(vec4 b) {
     float show = taken ? 1.0 - out_ : in_;
     return vec4(rgb, max(max(line, edge * 0.65), glow * (0.40 + 0.35 * shine)) * show);
 }
+
+float puffNoise(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    vec4 h = fract(sin(vec4(0.0, 1.0, 57.0, 58.0) + dot(i, vec2(1.0, 57.0))) * 43758.547);
+    return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
+}
+
+// 煙のかたまり1つ。中は完全に不透明で、向こうの人が透けない。ドットの粗さと4段の濃淡で、ゲームの絵にそろえる
+vec4 smokePuff(vec4 b) {
+    float seed = floor(b.z / 256.0), age = b.z - 256.0 * seed, t = age * 0.05;
+    vec2 p = (floor(b.xy * 16.0) + 0.5) / 16.0, q = p * 2.2 + seed * 7.31;
+    float n = 0.6 * puffNoise(q + vec2(0.0, -t * 0.5)) + 0.4 * puffNoise(q * 2.3 + vec2(t * 0.6, -t * 0.9));
+    float d = length(p) + (n - 0.5) * 0.42;
+    if (d > 0.80) return vec4(0.0);
+    float light = 0.50 + 0.30 * p.y + 0.75 * (n - 0.5) - 0.25 * smoothstep(0.45, 0.80, d);
+    float step_ = clamp(floor(light * 4.0 + 0.5) / 4.0, 0.0, 1.0);
+    return vec4(mix(vec3(0.33, 0.32, 0.36), vec3(0.80, 0.79, 0.82), step_), 1.0);
+}
 #endif
 
 void main() {
@@ -197,7 +216,7 @@ void main() {
     #endif
 
     #if !defined(IS_GUI) && !defined(IS_SEE_THROUGH)
-    if (bhHud.w > 1.5) texColor = bhHud.w > 5.5 ? grabMark(bhHud) : grabBeam(bhHud);
+    if (bhHud.w > 1.5) texColor = bhHud.w > 19.5 ? smokePuff(bhHud) : bhHud.w > 5.5 ? grabMark(bhHud) : grabBeam(bhHud);
     #endif
 
     #if defined(IS_GUI) && !defined(IS_GRAYSCALE)
