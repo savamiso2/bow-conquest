@@ -295,7 +295,24 @@ public final class LootManager {
 
     /** 1人が出せる力の上限。重さ×G がこれを超える物は1人だと持ち上がらず引きずる。 */
     public static final double STRENGTH = 0.15;
-    private static final double SPRING = 0.32, DAMP = 0.6, BREAK = 4.5;
+    private static final double SPRING = 0.32, DAMP = 0.6;
+    /** 目から掴んだ点までが TETHER を超えて TETHER_TICKS 続くか、SNAP を超えたら手が離れる。間に壁があるときは WALL_TICKS で離れる。視線をどれだけ速く振っても離れない。 */
+    private static final double TETHER = 7, SNAP = 12;
+    private static final int TETHER_TICKS = 40, WALL_TICKS = 20;
+    /** 引っぱる先は、掴んだ点の今の向きから視線へ、1度にこれだけ（20度）先まで。急に振り向いても、物は体を突き抜けずに周りを回ってくる。 */
+    private static final double SWING = Math.toRadians(20);
+
+    /** 今の向き from から look へ、最大 SWING だけ回した向き。 */
+    static org.joml.Vector3d swing(org.joml.Vector3d from, org.joml.Vector3d look) {
+        double len = from.length();
+        if (len < 0.3) return new org.joml.Vector3d(look);
+        org.joml.Vector3d u = new org.joml.Vector3d(from).div(len);
+        double angle = u.angle(look);
+        if (angle <= SWING) return new org.joml.Vector3d(look);
+        org.joml.Vector3d axis = new org.joml.Vector3d(u).cross(look);
+        if (axis.lengthSquared() < 0.01) axis.set(0, 1, 0); // ほぼ真後ろ: 横に回す
+        return u.rotateAxis(SWING, axis.normalize().x, axis.y, axis.z);
+    }
 
     /** 持つ距離の範囲と、ホイール1目盛りで動く長さ。 */
     public static final double NEAR = 1.3, FAR = 4.2, STEP = 0.3;
@@ -449,6 +466,7 @@ public final class LootManager {
                     if (!bigs.contains(b)) continue;
                 }
             } else b.tugSince = -1;
+            b.grip = 1;
             // 掴んでいる人ごとに、掴んだ点を目線の先へ引っぱる力
             b.force.zero();
             b.torque.zero();
@@ -462,12 +480,19 @@ public final class LootManager {
                 }
                 Location eye = p.getEyeLocation();
                 Vector look = eye.getDirection();
-                org.joml.Vector3d target = new org.joml.Vector3d(eye.getX() + look.getX() * g.dist,
-                        eye.getY() + look.getY() * g.dist, eye.getZ() + look.getZ() * g.dist);
                 org.joml.Vector3d r = b.rot.transform(new org.joml.Vector3d(g.local));
                 org.joml.Vector3d gp = new org.joml.Vector3d(r).add(b.pos);
+                org.joml.Vector3d arm = new org.joml.Vector3d(gp).sub(eye.getX(), eye.getY(), eye.getZ());
+                org.joml.Vector3d target = swing(arm, new org.joml.Vector3d(look.getX(), look.getY(), look.getZ())).mul(g.dist)
+                        .add(eye.getX(), eye.getY(), eye.getZ());
                 org.joml.Vector3d err = new org.joml.Vector3d(target).sub(gp);
-                if (err.length() > BREAK) {
+                double away = arm.length();
+                if (away > g.dist + 1.2) b.grip = 0.3;
+                if (away <= TETHER) g.far = 0;
+                else if (++g.far == 1) match.notice(p, "離れすぎ。戻らないと手が離れる", io.github.savamiso2.bowheist.hud.Hud.ALERT);
+                boolean blocked = g.far >= WALL_TICKS && away <= SNAP && b.world.rayTraceBlocks(eye,
+                        new Vector(arm.x, arm.y, arm.z), Math.max(0.1, away - b.radius()), org.bukkit.FluidCollisionMode.NEVER, true) != null;
+                if (away > SNAP || g.far >= TETHER_TICKS || blocked) {
                     release(b, en.getKey());
                     match.onCarryLost(en.getKey());
                     Sfx.to(p, "snap", 0.9, 1);
@@ -483,9 +508,10 @@ public final class LootManager {
                 b.torque.add(new org.joml.Vector3d(r).cross(f));
                 b.wake();
                 Raider holder = match.raider(p);
-                grabBeams.show(p, holder == null ? Side.RED : holder.side, target, gp, Math.min(1, f.length() / STRENGTH), b.tugSince >= 0, now);
+                grabBeams.show(p, holder == null ? Side.RED : holder.side, target, gp, Math.min(1, f.length() / STRENGTH), b.tugSince >= 0 || g.far > 0 && now % 6 < 3, now);
             }
 
+            b.climb = b.held() ? Math.clamp(STRENGTH * b.grabbers.size() / (b.mass * BigLoot.G), 0.4, 1) * 0.18 : 0;
             double impact = b.step();
             double hurt = impact * b.type.fragile;
             if (now < b.graceUntil) {

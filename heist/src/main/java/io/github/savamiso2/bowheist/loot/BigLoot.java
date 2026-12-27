@@ -68,6 +68,12 @@ public final class BigLoot {
     private int lastUp;
     /** このtickに外から加える力（掴み）。 */
     final Vector3d force = new Vector3d(), torque = new Vector3d();
+    /** 引っぱられて段差に当たったとき、段を上がる速さ（0なら上がらない）。 */
+    double climb;
+    /** 床とのこすれやすさの倍率。ぴんと引っぱられている間は小さくして、引っかかったままにしない。 */
+    double grip = 1;
+    /** 上がれる段差の高さ。 */
+    private static final double LEDGE = 1.05;
 
     ItemDisplay display;
     TextDisplay label;
@@ -77,6 +83,8 @@ public final class BigLoot {
         public final Vector3d local;
         public double dist;
         public int since;
+        /** 離れすぎている時間（tick）。 */
+        int far;
 
         Grab(Vector3d local, double dist, int since) {
             this.local = local;
@@ -259,12 +267,64 @@ public final class BigLoot {
         return lootWall(b) ? BoundingBox.of(b) : b.getBoundingBox();
     }
 
+    /** (x,y,z) をふくむ当たり判定の箱。階段だけは段の形どおりに見る。なければ null。 */
+    private static BoundingBox boxAt(Block b, double x, double y, double z) {
+        if (!org.bukkit.Tag.STAIRS.isTagged(b.getType())) {
+            BoundingBox bb = box(b);
+            return bb.contains(x, y, z) ? bb : null;
+        }
+        for (BoundingBox part : b.getCollisionShape().getBoundingBoxes()) {
+            BoundingBox bb = part.shift(b.getX(), b.getY(), b.getZ());
+            if (bb.contains(x, y, z)) return bb;
+        }
+        return null;
+    }
+
+    private boolean filled(double x, double y, double z) {
+        Block b = world.getBlockAt((int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z));
+        return solid(b) && boxAt(b, x, y, z) != null;
+    }
+
+    /** 真上へ出るまでの高さ。上に階段などが重なっていれば、その上に出るまで数える。 */
+    private double rise(Vector3d w, double up) {
+        for (int i = 0; i < 3 && up < LEDGE; i++) {
+            double y = w.y + up + 0.03;
+            Block b = world.getBlockAt((int) Math.floor(w.x), (int) Math.floor(y), (int) Math.floor(w.z));
+            BoundingBox bb = solid(b) && !lootWall(b) ? boxAt(b, w.x, y, w.z) : null;
+            if (bb == null) break;
+            up = bb.getMaxY() - w.y;
+        }
+        return up;
+    }
+
+    /** 一番低い所の高さ。 */
+    private double bottom() {
+        if (type.sphere) return pos.y - half.x;
+        double low = Double.MAX_VALUE;
+        for (Vector3d c : samples) low = Math.min(low, rot.transform(new Vector3d(c)).y);
+        return pos.y + low;
+    }
+
+    /**
+     * 横から当たっている所が、上がれる高さの段差か（見えない壁や、上がふさがった所は上がれない）。
+     * 物の底から LEDGE まで。傾いて何段かにまたがっている時のために、当たった点から0.6までも上がれる。
+     */
+    private boolean ledge(double[] ct, double bottom) {
+        double x = ct[0] - ct[3] * 0.06, z = ct[2] - ct[5] * 0.06;
+        if (lootWall(world.getBlockAt((int) Math.floor(x), (int) Math.floor(ct[1]), (int) Math.floor(z)))) return false;
+        double top = Math.max(bottom + LEDGE, ct[1] + 0.6);
+        for (double y = ct[1]; y <= top + 0.05; y += 0.1) {
+            if (!filled(x, y, z)) return !filled(x, y + 0.4, z);
+        }
+        return false;
+    }
+
     /** ブロックにめり込んでいたら深さを返し、normal に押し出す向きを入れる。 */
     private double penetration(Vector3d w, Vector3d normal) {
         Block b = world.getBlockAt((int) Math.floor(w.x), (int) Math.floor(w.y), (int) Math.floor(w.z));
         if (!solid(b)) return -1;
-        BoundingBox bb = box(b);
-        if (!bb.contains(w.x, w.y, w.z)) return -1;
+        BoundingBox bb = boxAt(b, w.x, w.y, w.z);
+        if (bb == null) return -1;
         double[][] faces = {
                 {w.x - bb.getMinX(), -1, 0, 0}, {bb.getMaxX() - w.x, 1, 0, 0},
                 {w.y - bb.getMinY(), 0, -1, 0}, {bb.getMaxY() - w.y, 0, 1, 0},
@@ -272,10 +332,10 @@ public final class BigLoot {
         double best = Double.MAX_VALUE;
         double[] pick = null;
         for (double[] f : faces) {
+            if (f == faces[3]) f[0] = rise(w, f[0]);
             // 押し出した先も固いブロックなら、その面からは出られない
             double ex = w.x + f[1] * (f[0] + 0.03), ey = w.y + f[2] * (f[0] + 0.03), ez = w.z + f[3] * (f[0] + 0.03);
-            Block nb = world.getBlockAt((int) Math.floor(ex), (int) Math.floor(ey), (int) Math.floor(ez));
-            boolean blocked = solid(nb) && box(nb).contains(ex, ey, ez);
+            boolean blocked = filled(ex, ey, ez);
             double score = f[0] + (blocked ? 10 : 0);
             if (score < best) {
                 best = score;
@@ -359,6 +419,16 @@ public final class BigLoot {
             int up = 0;
             if (contacts > 0) {
                 Vector3d[] R = new Vector3d[contacts], N = new Vector3d[contacts];
+                boolean[] smooth = new boolean[contacts]; // 上がっている段の側面はこすれない
+                if (climb > 0) {
+                    double low = bottom();
+                    for (int c = 0; c < contacts; c++) {
+                        double[] ct = cts.get(c);
+                        if (Math.abs(ct[4]) > 0.8 || type.sphere && ct[4] < 0 || ct[3] * force.x + ct[5] * force.z > -1e-4) continue;
+                        if (ledge(ct, low)) smooth[c] = true;
+                    }
+                    for (boolean on : smooth) if (on) vel.y = Math.max(vel.y, climb);
+                }
                 double[] K = new double[contacts], target = new double[contacts], jn = new double[contacts];
                 for (int c = 0; c < contacts; c++) {
                     double[] ct = cts.get(c);
@@ -368,7 +438,7 @@ public final class BigLoot {
                     Vector3d rn = new Vector3d(R[c]).cross(N[c]);
                     K[c] = invMass + N[c].dot(applyInvInertia(rn).cross(R[c]));
                     double vn = pointVelocity(R[c]).dot(N[c]);
-                    if (vn < 0) impact = Math.max(impact, -vn);
+                    if (vn < 0) impact = Math.max(impact, smooth[c] ? -vn * 0.5 : -vn); // 段を上がる時の当たりは軽くすむ
                     target[c] = -vn > 0.12 ? -vn * RESTITUTION : 0;
                 }
                 for (int it = 0; it < 8; it++) {
@@ -382,11 +452,11 @@ public final class BigLoot {
                         // 摩擦（今の法線の力に比例した上限）
                         Vector3d vt = new Vector3d(vp).fma(-vn, N[c]);
                         double vtl = vt.length();
-                        if (vtl > 1e-6) {
+                        if (vtl > 1e-6 && !smooth[c]) {
                             Vector3d t = vt.div(vtl);
                             Vector3d rt = new Vector3d(R[c]).cross(t);
                             double kt = invMass + t.dot(applyInvInertia(rt).cross(R[c]));
-                            double jt = Math.min(vtl / kt, FRICTION * jn[c] / 8);
+                            double jt = Math.min(vtl / kt, FRICTION * grip * jn[c] / 8);
                             jv.fma(-jt, t);
                         }
                         vel.fma(invMass, jv);
