@@ -1344,10 +1344,41 @@ public final class Match {
         AttributeInstance jump = p.getAttribute(Attribute.JUMP_STRENGTH);
         if (speed != null) speed.removeModifier(CARRY_SPEED);
         if (jump != null) jump.removeModifier(CARRY_JUMP);
+        if (jump != null) jump.removeModifier(LEASH_JUMP);
+        if (p.getWalkSpeed() != WALK) p.setWalkSpeed(WALK);
         if (b == null) return;
         double share = b.mass / Math.max(1, b.grabbers.size());
         if (speed != null) speed.addModifier(new AttributeModifier(CARRY_SPEED, -Math.min(0.45, 0.07 * share), AttributeModifier.Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.ANY));
         if (jump != null) jump.addModifier(new AttributeModifier(CARRY_JUMP, -Math.min(0.35, 0.06 * share), AttributeModifier.Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.ANY));
+    }
+
+    private static final float WALK = 0.2f;
+    private static final NamespacedKey LEASH_JUMP = new NamespacedKey("bowheist", "leash_jump");
+
+    /**
+     * 物が遅れて線が張ると、離れる向きには進みにくくなる（物の重さが足に返ってくる）。物の方へ戻る時は軽い。
+     * lag は持つ距離より余計に離れている長さ、(x, z) は持つ人から物への向き。
+     * 速さの補正（AttributeModifier）だと視野がせばまるので、視野が変わらない歩く速さのほうを変える。
+     */
+    public void leash(Player p, double lag, double x, double z) {
+        double pull = Math.clamp((lag - 0.7) / 1.3, 0, 1);
+        if (pull > 0) {
+            org.bukkit.Input in = p.getCurrentInput();
+            double f = (in.isForward() ? 1 : 0) - (in.isBackward() ? 1 : 0), s = (in.isLeft() ? 1 : 0) - (in.isRight() ? 1 : 0);
+            double yaw = Math.toRadians(p.getLocation().getYaw());
+            double mx = -Math.sin(yaw) * f + Math.cos(yaw) * s, mz = Math.cos(yaw) * f + Math.sin(yaw) * s;
+            double n = Math.hypot(mx, mz) * Math.hypot(x, z);
+            if (n > 1e-6 && (mx * x + mz * z) / n > 0.3) pull = 0;
+        }
+        float speed = WALK * (float) Math.max(0.05, 1 - Math.round(pull * 10) / 10.0);
+        if (Math.abs(p.getWalkSpeed() - speed) > 1e-4) p.setWalkSpeed(speed);
+        // 空中では歩く速さが効かないので、張りきっている間は跳んで抜けられないようにする
+        AttributeInstance jump = p.getAttribute(Attribute.JUMP_STRENGTH);
+        if (jump == null) return;
+        boolean taut = pull > 0.6;
+        if (taut == (jump.getModifier(LEASH_JUMP) != null)) return;
+        if (taut) jump.addTransientModifier(new AttributeModifier(LEASH_JUMP, -0.8, AttributeModifier.Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.ANY));
+        else jump.removeModifier(LEASH_JUMP);
     }
 
     /** 飛んできた戦利品が当たった。 */

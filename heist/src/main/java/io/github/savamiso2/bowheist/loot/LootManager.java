@@ -317,6 +317,14 @@ public final class LootManager {
     /** 引っぱる先は、掴んだ点の今の向きから視線へ、1度にこれだけ（20度）先まで。急に振り向いても、物は体を突き抜けずに周りを回ってくる。 */
     private static final double SWING = Math.toRadians(20);
 
+    /** 段を上げられるのは、重さのこの割合より強い力で掴んでいる時だけ。 */
+    private static final double LIFTS = 0.7;
+
+    /** 掴んでいる全員の力が、重さの何倍か。 */
+    private static double able(BigLoot b) {
+        return STRENGTH * b.grabbers.size() / (b.mass * BigLoot.G);
+    }
+
     /** 今の向き from から look へ、最大 SWING だけ回した向き。 */
     static org.joml.Vector3d swing(org.joml.Vector3d from, org.joml.Vector3d look) {
         double len = from.length();
@@ -502,7 +510,8 @@ public final class LootManager {
                         .add(eye.getX(), eye.getY(), eye.getZ());
                 org.joml.Vector3d err = new org.joml.Vector3d(target).sub(gp);
                 double away = arm.length();
-                if (away > g.dist + 1.2) b.grip = 0.3;
+                if (away > g.dist + 1.2 && able(b) >= LIFTS) b.grip = 0.5; // 引っかかった物が抜けやすいように
+                match.leash(p, away - g.dist, arm.x, arm.z);
                 if (away <= TETHER) g.far = 0;
                 else if (++g.far == 1) match.notice(p, "離れすぎ。戻らないと手が離れる", io.github.savamiso2.bowheist.hud.Hud.ALERT);
                 boolean blocked = g.far >= WALL_TICKS && away <= SNAP && b.world.rayTraceBlocks(eye,
@@ -526,7 +535,8 @@ public final class LootManager {
                 grabBeams.show(p, holder == null ? Side.RED : holder.side, target, gp, Math.min(1, f.length() / STRENGTH), b.tugSince >= 0 || g.far > 0 && now % 6 < 3, now);
             }
 
-            b.climb = b.held() ? Math.clamp(STRENGTH * b.grabbers.size() / (b.mass * BigLoot.G), 0.4, 1) * 0.18 : 0;
+            b.climb = b.held() && able(b) >= LIFTS ? Math.min(able(b), 1) * 0.18 : 0; // 重すぎる物は、人数が足りないと段を上がれない
+            b.dragCap = b.held() && able(b) < 1 ? 0.16 * able(b) : 0;
             double impact = b.step();
             double hurt = impact * b.type.fragile;
             if (now < b.graceUntil) {

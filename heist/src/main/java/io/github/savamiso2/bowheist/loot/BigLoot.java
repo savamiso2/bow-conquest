@@ -70,6 +70,8 @@ public final class BigLoot {
     final Vector3d force = new Vector3d(), torque = new Vector3d();
     /** 引っぱられて段差に当たったとき、段を上がる速さ（0なら上がらない）。 */
     double climb;
+    /** 持ち上がらない物を引きずる速さの上限（ブロック/tick）。0なら上限なし。 */
+    double dragCap;
     /** 床とのこすれやすさの倍率。ぴんと引っぱられている間は小さくして、引っかかったままにしない。 */
     double grip = 1;
     /** 上がれる段差の高さ。 */
@@ -324,7 +326,7 @@ public final class BigLoot {
     private boolean ledge(double[] ct, double bottom) {
         double x = ct[0] - ct[3] * 0.06, z = ct[2] - ct[5] * 0.06;
         if (lootWall(world.getBlockAt((int) Math.floor(x), (int) Math.floor(ct[1]), (int) Math.floor(z)))) return false;
-        double top = Math.max(bottom + LEDGE, ct[1] + 0.6);
+        double top = Math.min(Math.max(bottom + LEDGE, ct[1] + 0.6), bottom + 1.6); // 2ブロックの壁は上がれない
         for (double y = ct[1]; y <= top + 0.05; y += 0.1) {
             if (!filled(x, y, z)) return !filled(x, y + 0.4, z);
         }
@@ -420,6 +422,11 @@ public final class BigLoot {
             ang.mul(1 - 0.06 * wet);
         }
         double dt = 1.0 / SUB, impact = 0;
+        double flat = Math.hypot(vel.x, vel.z);
+        if (dragCap > 0 && lastUp > 0 && flat > dragCap) {
+            vel.x *= dragCap / flat;
+            vel.z *= dragCap / flat;
+        }
         int contactsTotal = 0;
         Vector3d n = new Vector3d();
         for (int s = 0; s < SUB; s++) {

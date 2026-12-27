@@ -176,6 +176,7 @@ public final class Lobby {
         p.setFoodLevel(20);
         p.setFireTicks(0);
         p.setInvulnerable(false);
+        p.setWalkSpeed(0.2f); // 物を引っぱったまま抜けた時のために
         p.teleport(spawn());
         if (match.running() || !plugin.isEnabled()) return; // サーバーを止める時は練習場を開かない
         practice();
