@@ -66,14 +66,14 @@ vec4 hudArt(vec4 tex) {
 vec4 titleArt(vec4 tex) {
     int kind = int(floor(bhHud.w + 0.5)) - 10;
     float x = bhHud.x, y = bhHud.y, age = bhHud.z;
-    float life = kind == 0 ? 50.0 : kind == 1 ? 58.0 : 19.0, shine = kind == 0 ? 13.0 : kind == 1 ? 24.0 : 7.0;
+    float life = kind == 0 ? 50.0 : kind == 1 ? 58.0 : kind == 4 ? 44.0 : 19.0, shine = kind == 0 ? 13.0 : kind == 1 ? 24.0 : kind == 4 ? 12.0 : 7.0;
     vec3 c = tex.rgb;
     float hit = age < 4.5 ? 0.0 : max(0.0, 1.0 - (age - 4.5) / 5.0);
     c = mix(c, vec3(1.0, 0.98, 0.90), hit * 0.7);
     float run = (age - shine) / 14.0;
     if (run > 0.0 && run < 1.0) c += vec3(0.45, 0.42, 0.32) * smoothstep(0.07, 0.0, abs(x + (0.5 - y) * 0.16 - (run * 1.3 - 0.15)));
     float gone = clamp((age - life + 10.0) / 10.0, 0.0, 1.0) * 1.25;
-    if (kind >= 2) gone = clamp((age - 14.0) / 5.0, 0.0, 1.0) * 1.25;
+    if (kind == 2 || kind == 3) gone = clamp((age - 14.0) / 5.0, 0.0, 1.0) * 1.25;
     if (gone > 0.0) {
         vec2 dot_ = floor(texCoord0 * vec2(textureSize(Sampler0, 0)));
         float left = x * 0.6 + fract(sin(dot(dot_, vec2(12.9898, 78.233))) * 43758.547) * 0.4 - gone + 0.1;

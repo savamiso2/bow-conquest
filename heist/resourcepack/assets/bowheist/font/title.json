@@ -48,8 +48,8 @@
   {
    "type": "bitmap",
    "file": "bowheist:font/title/event_blackout_0.png",
-   "height": 62,
-   "ascent": 61,
+   "height": 72,
+   "ascent": 67,
    "chars": [
     "\ue005"
    ]
@@ -57,8 +57,8 @@
   {
    "type": "bitmap",
    "file": "bowheist:font/title/event_blackout_1.png",
-   "height": 62,
-   "ascent": 61,
+   "height": 72,
+   "ascent": 67,
    "chars": [
     "\ue006"
    ]
@@ -66,8 +66,8 @@
   {
    "type": "bitmap",
    "file": "bowheist:font/title/event_gravity_0.png",
-   "height": 62,
-   "ascent": 62,
+   "height": 78,
+   "ascent": 70,
    "chars": [
     "\ue007"
    ]
@@ -75,8 +75,8 @@
   {
    "type": "bitmap",
    "file": "bowheist:font/title/event_gravity_1.png",
-   "height": 62,
-   "ascent": 62,
+   "height": 78,
+   "ascent": 70,
    "chars": [
     "\ue008"
    ]
@@ -84,8 +84,8 @@
   {
    "type": "bitmap",
    "file": "bowheist:font/title/event_rain_0.png",
-   "height": 62,
-   "ascent": 61,
+   "height": 74,
+   "ascent": 68,
    "chars": [
     "\ue009"
    ]
@@ -93,8 +93,8 @@
   {
    "type": "bitmap",
    "file": "bowheist:font/title/event_rain_1.png",
-   "height": 62,
-   "ascent": 61,
+   "height": 74,
+   "ascent": 68,
    "chars": [
     "\ue00a"
    ]
@@ -102,8 +102,8 @@
   {
    "type": "bitmap",
    "file": "bowheist:font/title/event_wanted_0.png",
-   "height": 62,
-   "ascent": 62,
+   "height": 66,
+   "ascent": 64,
    "chars": [
     "\ue00b"
    ]
@@ -111,8 +111,8 @@
   {
    "type": "bitmap",
    "file": "bowheist:font/title/event_wanted_1.png",
-   "height": 62,
-   "ascent": 62,
+   "height": 66,
+   "ascent": 64,
    "chars": [
     "\ue00c"
    ]

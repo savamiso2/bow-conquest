@@ -24,7 +24,7 @@ public final class Titles {
 
     private static final Key FONT = Key.key("bowheist", "title");
     /** 動きの種類。text.vsh の titleMove、text.fsh の titleArt と同じ番号。 */
-    private static final int LOGO = 0, ROUND = 1, COUNT = 2, LAST_COUNT = 3;
+    private static final int LOGO = 0, ROUND = 1, COUNT = 2, LAST_COUNT = 3, EVENT = 4;
     /** その人に最後に出した見出しの番号。次の見出しが出たら、前のコマ送りはやめる。 */
     private static final Map<UUID, Integer> LAST = new HashMap<>();
     private static int serial;
@@ -52,7 +52,7 @@ public final class Titles {
 
     /** 特殊イベントの始まり。 */
     public static void event(Player p, io.github.savamiso2.bowheist.game.GameEvent e) {
-        play(p, ROUND, 58, new Frame(0, TitleGlyph.valueOf("EVENT_" + e.name())));
+        play(p, EVENT, 44, new Frame(0, TitleGlyph.valueOf("EVENT_" + e.name())));
     }
 
     /** 始まるまでの 5〜1。 */
