@@ -101,14 +101,17 @@ public final class Raider {
         return v;
     }
 
-    /** ラウンド開始・復活時の持ち物。特殊矢はラウンド開始時だけ戻す。 */
+    /** 特殊矢を全部戻す（ラウンド開始時と、敵を倒した時）。 */
+    public void refillSpecials() {
+        special.clear();
+        for (Arrow a : loadout) special.put(a, 2);
+    }
+
+    /** ラウンド開始・復活時の持ち物。特殊矢は、復活では戻さない。 */
     public void refill(boolean specials) {
         normal = MAG;
         reloadUntil = -1;
-        if (specials) {
-            special.clear();
-            for (Arrow a : loadout) special.put(a, 2);
-        }
+        if (specials) refillSpecials();
         if (count(arrow) == 0) arrow = Arrow.NORMAL;
     }
 }

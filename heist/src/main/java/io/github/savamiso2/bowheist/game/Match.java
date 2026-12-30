@@ -841,7 +841,12 @@ public final class Match {
         heal(p);
         Sfx.at(at, "down", 1, 1);
         Raider kr = raider(killer);
-        if (kr != null) kr.kills++;
+        if (kr != null && kr.side != r.side) {
+            kr.kills++;
+            kr.refillSpecials();
+            if (kr.alive()) syncArrows(killer, kr);
+            Sfx.to(killer, "kill", 1, 1);
+        }
         if (kr != null) feed.kill(tick, kr.id, killer.getName(), kr.side, r.id, p.getName(), r.side);
         else feed.down(tick, r.id, p.getName(), r.side);
     }

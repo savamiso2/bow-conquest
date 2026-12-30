@@ -154,6 +154,13 @@
    "bowheist:join_2"
   ]
  },
+ "kill": {
+  "sounds": [
+   "bowheist:kill_0",
+   "bowheist:kill_1",
+   "bowheist:kill_2"
+  ]
+ },
  "lift": {
   "sounds": [
    "bowheist:lift_0",
