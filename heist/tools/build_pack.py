@@ -556,11 +556,20 @@ def pouch_bg(rows):
 
 
 def shop_bg():
-    im = pouch_bg(0); d = ImageDraw.Draw(im)
-    d.rectangle((5, 15, 170, 126), fill=LEATHER)
-    for row in range(3):
-        for col in range(9):
-            slot(d, 7 + 18 * col - 1, 17 + 18 * row - 1, rgb("#2e2018"))
+    """特殊矢を選ぶ画面。HUD と同じ黒い板。使わない枠は描かず、選べる枠だけ明るくする。"""
+    im = Image.new("RGBA", (176, 222), (18, 13, 18, 255)); d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, 175, 2), fill=(255, 206, 66, 255))
+
+    def box(col, row, y0, edge, fill):
+        x, y = 7 + 18 * col, y0 + 18 * row
+        d.rectangle((x, y, x + 17, y + 17), fill=edge); d.rectangle((x + 1, y + 1, x + 16, y + 16), fill=fill)
+    for col in range(2, 7):
+        box(col, 1, 17, (150, 140, 146, 255), (58, 48, 56, 255))
+    box(4, 3, 17, (84, 74, 82, 255), (40, 32, 40, 255))
+    for col in range(9):
+        for row in range(3):
+            box(col, row, 139, (44, 36, 44, 255), (28, 22, 28, 255))
+        box(col, 0, 197, (44, 36, 44, 255), (28, 22, 28, 255))
     return im
 
 

@@ -66,8 +66,8 @@ public final class ResultHud {
             int x = right + 1;
             for (int i = text.length() - 1; i >= 0; i--) {
                 int g = HudGlyphs.ORDER.indexOf(text.charAt(i));
-                x -= width(set, g) - 1;
-                glyph(x - 1, set, g, tint);
+                x -= width(set, g) + 1;
+                glyph(x, set, g, tint);
             }
         }
 
@@ -112,16 +112,16 @@ public final class ResultHud {
 
     private static void score(Line l, Result r, double ease) {
         int x = -107, red = (int) Math.round(r.red * ease), blue = (int) Math.round(r.blue * ease);
-        l.glyph(x, ResultGlyphs.SCORE, 0, WHITE, light(r.age, REVEAL + 10));
-        l.glyph(x + 8, ResultGlyphs.COIN, 0, WHITE);
-        l.glyph(x + 195, ResultGlyphs.COIN, 0, WHITE);
-        l.digits(x + 86, ResultGlyphs.NUM, Glyph.money(red), WHITE);
-        l.digits(x + 192, ResultGlyphs.NUM, Glyph.money(blue), WHITE);
+        l.glyph(x, ResultGlyphs.SCORE, 0, WHITE);
+        l.glyph(x + 14, ResultGlyphs.COIN, 0, WHITE);
+        l.glyph(x + 192, ResultGlyphs.COIN, 0, WHITE);
+        l.digits(x + 92, ResultGlyphs.NUM, Glyph.money(red), WHITE);
+        l.digits(x + 186, ResultGlyphs.NUM, Glyph.money(blue), WHITE);
         int n = r.rounds.size();
         for (int i = 0; i < n; i++) {
             if (r.age < 10 + i * 12) continue;
             int w = r.rounds.get(i);
-            l.glyph(-(n * 10 - 3) / 2 + i * 10, ResultGlyphs.GEM, w > 0 ? 0 : w < 0 ? 1 : 2, WHITE);
+            l.glyph(-(n * 6 - 2) / 2 + i * 6, ResultGlyphs.GEM, w > 0 ? 0 : w < 0 ? 1 : 2, WHITE);
         }
         // 取り分の棒。両端から伸びて、取り分の所で出会う
         int all = 200, sum = r.red + r.blue;
@@ -198,10 +198,10 @@ public final class ResultHud {
     }
 
     /** 下の帯: 自分の順位・運び込んだ額・倒した数と倒れた数。 */
-    public static Component low(Row own, int age) {
+    public static Component low(Row own) {
         Line l = new Line(LOW);
         int x = -91;
-        l.glyph(x, ResultGlyphs.BAND, 0, WHITE, light(age, REVEAL + 20));
+        l.glyph(x, ResultGlyphs.BAND, 0, WHITE);
         l.digits(x + 25, ResultGlyphs.LOW_NUM, String.valueOf(own.place), own.place == 1 ? GOLD : WHITE);
         l.glyph(x + 28, ResultGlyphs.PLACE, 0, own.place == 1 ? GOLD : WHITE);
         l.glyph(x + 48, ResultGlyphs.LOW_COIN, 0, WHITE);
@@ -217,7 +217,7 @@ public final class ResultHud {
     public static Component pile(int value) {
         TextComponent.Builder b = Component.text().append(world(ResultGlyphs.PILE_COIN.charAt(0), NamedTextColor.WHITE)).append(Glyph.shift(2));
         for (char c : Glyph.money(value).toCharArray())
-            b.append(world(ResultGlyphs.PILE_NUM.charAt(HudGlyphs.ORDER.indexOf(c)), TextColor.color(0xFFD75E))).append(Glyph.shift(-1));
+            b.append(world(ResultGlyphs.PILE_NUM.charAt(HudGlyphs.ORDER.indexOf(c)), NamedTextColor.WHITE)).append(Glyph.shift(-2));
         return b.build();
     }
 

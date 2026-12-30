@@ -19,7 +19,7 @@ import java.util.UUID;
 public final class Feed {
     /** 1つを出しておく長さ（tick）。text.vsh の 100 と同じ。 */
     public static final int LIFE = 100;
-    private static final int ROWS = 5, NAME = 12, EDGE = 4;
+    private static final int ROWS = 5, NAME = 12, EDGE = 3;
     private static final Key FONT = Key.key("bowheist", "feed");
     private static final int WHITE = 0, GOLD = 1, ALERT = 2, OPEN = 3, RED = 7, BLUE = 8;
     private static final int BOW = 0, SKULL = 1, HEART = 2, COIN = 3, GATE = 4;
@@ -27,8 +27,14 @@ public final class Feed {
     /** 部品: 字（icon が負）か絵。 */
     private record Part(String text, int icon, int tint) {}
 
-    /** own は関わった人（その人の画面では板が明るくなる）。 */
-    private record Entry(int tick, List<Part> parts, List<UUID> own) {}
+    /** own は関わった人（その人の画面では板に金の線が付く）。 */
+    private record Entry(int tick, List<Part> parts, List<UUID> own) {
+        /** 左の縁の色: 最初に名前が出るチーム。いなければ金。 */
+        int edge() {
+            for (Part p : parts) if (p.tint == RED || p.tint == BLUE) return p.tint + 4;
+            return GOLD;
+        }
+    }
 
     private final List<Entry> entries = new ArrayList<>();
 
@@ -124,15 +130,16 @@ public final class Feed {
         void row(Entry e, boolean own, int birth, int row) {
             this.birth = birth;
             this.row = row;
-            int inner = -4;
+            int inner = 0;
             for (Part p : e.parts) inner += width(p) + 4;
             String plate = own ? FeedGlyphs.OWN : FeedGlyphs.PLATE;
-            int x = RIGHT - EDGE * 2 - inner - 4;
+            int x = RIGHT - EDGE * 2 - inner - 6;
             glyph(x, plate.charAt(0), WHITE);
-            int at = x + EDGE, left = inner + 4;
-            for (int bit = 6; bit >= 0; bit--) for (; left >= 1 << bit; left -= 1 << bit, at += 1 << bit) glyph(at, plate.charAt(2 + bit), WHITE);
+            int at = x + EDGE, left = inner + 6;
+            for (int bit = 5; bit >= 0; bit--) for (; left >= 1 << bit; left -= 1 << bit, at += 1 << bit) glyph(at, plate.charAt(2 + bit), WHITE);
             glyph(at, plate.charAt(1), WHITE);
-            at = x + EDGE + 2;
+            glyph(x, FeedGlyphs.EDGE.charAt(0), e.edge());
+            at = x + EDGE + 6;
             for (Part p : e.parts) {
                 if (p.icon >= 0) glyph(at, FeedGlyphs.ICON.charAt(p.icon), WHITE);
                 else {
@@ -166,7 +173,7 @@ public final class Feed {
     }
 
     private static int width(Part p) {
-        if (p.icon >= 0) return FeedGlyphs.ADV[FeedGlyphs.ICON.charAt(p.icon) - 0xE000] - 1;
+        if (p.icon >= 0) return 16;
         int w = 0;
         for (char c : p.text.toCharArray()) w += adv(c);
         return w;

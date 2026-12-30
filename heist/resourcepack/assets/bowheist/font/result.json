@@ -30,17 +30,17 @@
   {
    "type": "bitmap",
    "file": "bowheist:font/hud/r_score.png",
-   "height": 29,
-   "ascent": -27,
+   "height": 27,
+   "ascent": -28,
    "chars": [
     "\ue016"
    ]
   },
   {
    "type": "bitmap",
-   "file": "bowheist:font/hud/coin.png",
-   "height": 11,
-   "ascent": -32,
+   "file": "bowheist:font/hud/r_coin.png",
+   "height": 10,
+   "ascent": -33,
    "chars": [
     "\ue017"
    ]
@@ -48,8 +48,8 @@
   {
    "type": "bitmap",
    "file": "bowheist:font/hud/r_gem.png",
-   "height": 7,
-   "ascent": -34,
+   "height": 11,
+   "ascent": -32,
    "chars": [
     "\ue018\ue019\ue01a"
    ]
@@ -58,7 +58,7 @@
    "type": "bitmap",
    "file": "bowheist:font/hud/r_share.png",
    "height": 5,
-   "ascent": -47,
+   "ascent": -49,
    "chars": [
     "\ue01b\ue01c\ue01d\ue01e\ue01f\ue020\ue021\ue022\ue023\ue024\ue025\ue026"
    ]
@@ -66,10 +66,10 @@
   {
    "type": "bitmap",
    "file": "bowheist:font/hud/r_mid.png",
-   "height": 9,
-   "ascent": -33,
+   "height": 13,
+   "ascent": -32,
    "chars": [
-    "\ue027\ue028\ue029\ue02a\ue02b\ue02c\ue02d\ue02e\ue02f\ue030\ue031\ue032\ue033\ue034\ue035"
+    "\ue027\ue028\ue029\ue02a\ue02b\ue02c\ue02d\ue02e\ue02f\ue030\ue031\ue032"
    ]
   },
   {
@@ -78,7 +78,7 @@
    "height": 74,
    "ascent": -58,
    "chars": [
-    "\ue036\ue037\ue038"
+    "\ue033\ue034\ue035"
    ]
   },
   {
@@ -87,7 +87,7 @@
    "height": 11,
    "ascent": -96,
    "chars": [
-    "\ue039\ue03a"
+    "\ue036\ue037"
    ]
   },
   {
@@ -96,7 +96,7 @@
    "height": 7,
    "ascent": -98,
    "chars": [
-    "\ue03b\ue03c\ue03d"
+    "\ue038\ue039\ue03a"
    ]
   },
   {
@@ -105,7 +105,7 @@
    "height": 8,
    "ascent": -98,
    "chars": [
-    "\ue03e\ue03f\ue040\ue041\ue042\ue043\ue044\ue045\ue046\ue047\ue048\ue049\ue04a\ue04b\ue04c\ue04d\ue04e\ue04f\ue050\ue051\ue052\ue053\ue054\ue055\ue056\ue057\ue058\ue059\ue05a\ue05b\ue05c\ue05d\ue05e\ue05f\ue060\ue061\ue062\ue063\ue064\ue065\ue066\ue067\ue068\ue069\ue06a\ue06b\ue06c\ue06d\ue06e\ue06f\ue070\ue071\ue072\ue073\ue074\ue075\ue076\ue077\ue078\ue079\ue07a\ue07b\ue07c\ue07d\ue07e\ue07f\ue080\ue081\ue082"
+    "\ue03b\ue03c\ue03d\ue03e\ue03f\ue040\ue041\ue042\ue043\ue044\ue045\ue046\ue047\ue048\ue049\ue04a\ue04b\ue04c\ue04d\ue04e\ue04f\ue050\ue051\ue052\ue053\ue054\ue055\ue056\ue057\ue058\ue059\ue05a\ue05b\ue05c\ue05d\ue05e\ue05f\ue060\ue061\ue062\ue063\ue064\ue065\ue066\ue067\ue068\ue069\ue06a\ue06b\ue06c\ue06d\ue06e\ue06f\ue070\ue071\ue072\ue073\ue074\ue075\ue076\ue077\ue078\ue079\ue07a\ue07b\ue07c\ue07d\ue07e\ue07f"
    ]
   },
   {
@@ -114,7 +114,7 @@
    "height": 9,
    "ascent": -63,
    "chars": [
-    "\ue083\ue084\ue085"
+    "\ue080\ue081\ue082"
    ]
   }
  ]

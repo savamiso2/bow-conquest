@@ -2,6 +2,7 @@
 重ねる順番が変わらないよう、重なる物は同じフォントに入れ、1枚 256x256 に収める。上の画面が result、下の帯と山の金額が result_low。
 送り幅と並びは hud/ResultGlyphs.java に書き出す。"""
 import json, os
+import plate_art
 from PIL import Image, ImageDraw, ImageFont
 
 NS = "bowheist"
@@ -30,56 +31,17 @@ FONT = {
 }
 
 
-def depth(inside, x, y, most):
-    for d in range(1, most + 1):
-        for j in range(-d, d + 1):
-            for i in range(-(d - abs(j)), d - abs(j) + 1):
-                if not inside(x + i, y + j):
-                    return d - 1
-    return most
-
-
-def ribbon(ramp, mid):
-    """横に伸ばせる布。左の端・まん中・右の端。"""
+def ribbon(color, mid):
+    """勝った側の色の傾いた板。横に伸ばせる。左の端・まん中・右の端。"""
     h, tail = 27, 26
     w = tail * 2 + mid
-
-    def inside(x, y):
-        x = min(x, w - 1 - x)
-        return 0 <= y < h and x >= (y if y <= h // 2 else h - 1 - y) * 0.7
-
-    im = Image.new("RGBA", (w, h))
+    im, slope = Image.new("RGBA", (w, h)), lambda y: (h - 1 - y) // 2
     for y in range(h):
-        for x in range(w):
-            if not inside(x, y):
-                continue
-            d = depth(inside, x, y, 4)
-            if d == 0:
-                c = INK + (255,)
-            elif d == 1:
-                c = GOLD[4 if y < 3 else 3 if y < 14 else 1] + (254,)
-            elif d == 2:
-                c = GOLD[2 if y < 14 else 0] + (254,)
-            elif d == 3:
-                c = (ramp[0] if y < 14 else INK) + (255,)
-            else:
-                t = 2 if y < 10 else 1 if y < 20 else 0
-                if (min(x, w - 1 - x) + y) % 8 == 0 and y > 8:
-                    t = max(0, t - 1)
-                c = ramp[3 if y == 4 else t] + (255,)
-            im.putpixel((x, y), c)
+        for x in range(slope(y), w - 13 + slope(y)):
+            rim = y < 2 or y > h - 3 or x < slope(y) + 3 or x >= w - 16 + slope(y)
+            c = plate_art.BLACK if rim else color if y < h * .6 else tuple(int(v * .82) for v in color)
+            im.putpixel((x, y), c + ((255,) if rim else (254,)))
     return [im.crop((0, 0, tail, h)), im.crop((tail, 0, tail + mid, h)), im.crop((tail + mid, 0, w, h))]
-
-
-def plate(panel, w, h, wells):
-    """金の縁と革の板に、色つきのくぼみ (x0, y0, x1, y1, 段) を開ける。"""
-    im = panel(w, h, [])
-    for x0, y0, x1, y1, ramp in wells:
-        for y in range(y0, y1 + 1):
-            for x in range(x0, x1 + 1):
-                c = INK if y == y0 or x == x0 else ramp[2] if y == y1 or x == x1 else tuple(int(v * 0.62) for v in ramp[0])
-                im.putpixel((x, y), c + (255,))
-    return im
 
 
 def outline(mask, paint, corners=True):
@@ -137,6 +99,16 @@ def letter5x7(c):
     return im
 
 
+def mask5x7(c):
+    cols = bytes.fromhex(FONT[c])
+    dots = [(x, y) for x in range(5) for y in range(7) if cols[x] >> y & 1]
+    left = min(x for x, _ in dots)
+    m = Image.new("L", (max(x for x, _ in dots) - left + 1, 7))
+    for x, y in dots:
+        m.putpixel((x - left, y), 255)
+    return m
+
+
 def pic(rows, key):
     im = Image.new("RGBA", (len(rows[0]), len(rows)))
     for y, r in enumerate(rows):
@@ -182,9 +154,8 @@ def pages(providers, tex):
 CROWN = ["k...k...k", "kk.kdk.kk", "kdkkdkkck", "kddcdccbk", "kdccccbbk", "kbbaaabbk", "kkkkkkkkk"]
 
 
-def build(root, pack, panel, skull):
+def build(root, pack, skull):
     tex = os.path.join(pack, "assets", NS, "textures", "font", "hud")
-    art = lambda n: Image.open(os.path.join(root, "hud", n + ".png")).convert("RGBA")
     fonts, adv, names, code = {"result": [], "result_low": []}, [], {}, [0xE000]
     providers = fonts["result"]
 
@@ -203,44 +174,39 @@ def build(root, pack, panel, skull):
 
     y = lambda v: 10 - v            # ボスバーの行: 画面の上からのpx
     low = lambda v: -45 - v         # アクションバーの行: 下の帯の中のpx
-    cut = lambda im, n: [im.crop((i * im.width // n, 0, (i + 1) * im.width // n, im.height)) for i in range(n)]
+    nugget = plate_art.gold_bar()
+    nugget = nugget.crop(nugget.getbbox())
 
     # 勝った側の布と見出し
-    cloth = [p for r in (RED, BLUE, IRON) for p in ribbon(r, 32)]
+    cloth = [p for c in (plate_art.ALARM, (38, 92, 190), (74, 68, 80)) for p in ribbon(c, 32)]
     sheet("RIBBON", cloth, y(9), "r_ribbon")
     sheet("CROWN", [pic(CROWN, {"k": INK, "a": GOLD[0], "b": GOLD[1], "c": GOLD[3], "d": GOLD[4]})], y(3), "r_crown")
     sheet("TITLE", letters("赤青チームの勝ち引き分け", 17), y(13), "r_title")
 
     # 合計の板: 左が赤、右が青、下に取り分の棒
-    score = plate(panel, 214, 29, [(6, 4, 88, 16, RED), (125, 4, 207, 16, BLUE), (6, 19, 207, 25, IRON)])
-    sheet("SCORE", [score], y(37), "r_score")
-    sheet("COIN", [art("coin")], y(42), "coin")
-    sheet("GEM", [gem(RED), gem(BLUE), pic(["...k...", "..kbk..", ".kbabk.", "kbaaabk", ".kbabk.", "..kbk..", "...k..."], {"k": INK, "a": IRON[1], "b": IRON[3]})], y(44), "r_gem")
-    bar = []
-    for r in (RED, BLUE):
-        for n in (1, 2, 4, 8, 16, 32):
-            b = Image.new("RGBA", (n, 5))
-            for j in range(5):
-                for i in range(n):
-                    b.putpixel((i, j), r[(4, 3, 2, 2, 1)[j]] + (252,))
-            bar.append(b)
-    sheet("SHARE", bar, y(57), "r_share")
-    mid = cut(art("mid"), 15)
-    sheet("NUM", mid, y(43), "r_mid")
+    score = Image.new("RGBA", (214, 27))
+    score.paste(plate_art.plate(98, 19, edge=plate_art.RED), (0, 0))
+    right = plate_art.plate(98, 19, edge=plate_art.BLUE, side="r")
+    score.paste(right, (214 - right.width, 0))
+    score.paste(plate_art.BLACK + (255,), (6, 20, 208, 27))
+    score.paste(plate_art.BLACK + (255,), (95, 0, 119, 21))          # まん中: ラウンドの印の下地
+    sheet("SCORE", [score], y(38), "r_score")
+    sheet("COIN", [nugget], y(43), "r_coin")
+    sheet("GEM", [Image.new("RGBA", (4, 11), c + (255,)) for c in (plate_art.RED, plate_art.BLUE, (90, 82, 92))], y(42), "r_gem")
+    sheet("SHARE", [i for n in ("red_progress", "blue_progress") for i in plate_art.bossbar(n)[:6]], y(59), "r_share")
+    mid = plate_art.digits(16)
+    sheet("NUM", mid, y(42), "r_mid")
 
     # 順位の板
-    board = panel(230, 74, [])
-    for v in range(15, 71):
-        for u in range(5, 225):
-            edge = v == 15 or u == 5
-            lit = v == 70 or u == 224
-            row = (v - 16) // 11
-            board.putpixel((u, v), (INK if edge else (125, 84, 51) if lit else ((34, 22, 17) if row % 2 else (27, 17, 13))) + (255,))
+    board = Image.new("RGBA", (230, 74), plate_art.BLACK + (255,))
+    for v in range(16, 71):
+        if (v - 16) // 11 % 2 == 0:
+            for u in range(5, 225):
+                board.putpixel((u, v), (34, 27, 36, 255))
     sheet("BOARD", [board.crop((0, 0, 19, 74)), board.crop((19, 0, 51, 74)), board.crop((211, 0, 230, 74))], y(68), "r_board")
-    own = Image.new("RGBA", (32, 11), rgb("#4a3010") + (255,))
+    own = Image.new("RGBA", (32, 11), rgb("#5a3f12") + (255,))
     for u in range(32):
-        own.putpixel((u, 0), GOLD[1] + (255,))
-        own.putpixel((u, 10), GOLD[2] + (255,))
+        own.putpixel((u, 10), (255, 206, 66, 255))
     rows = y(84 + 22)               # 3行目。前後の行は色の合図で上下にずらす
     sheet("OWN", [own, own.crop((0, 0, 27, 11))], rows, "r_own")
     silver = [rgb(c) for c in ("#4d5463", "#8791a3", "#c9ced8", "#ffffff")]
@@ -252,16 +218,16 @@ def build(root, pack, panel, skull):
 
     providers = fonts["result_low"]
     # 下の帯: 自分の順位・運び込み・倒した / 倒れた
-    sheet("BAND", [panel(182, 17, [(5, 41), (46, 111), (116, 176)])], low(0), "r_band")
-    sheet("LOW_COIN", [art("coin")], low(3), "coin")
-    sheet("LOW_NUM", mid, low(4), "r_mid")
-    sheet("ARROW", [cut(art("arrows"), 7)[0]], low(3), "r_arrow")
+    sheet("BAND", [plate_art.plate(182, 17)], low(0), "r_band")
+    sheet("LOW_COIN", [nugget], low(4), "r_coin")
+    sheet("LOW_NUM", mid, low(3), "r_mid")
+    sheet("ARROW", [Image.open(os.path.join(root, "hud", "arrows.png")).convert("RGBA").crop((0, 0, 5, 11))], low(3), "r_arrow")
     sheet("SKULL", [skull], low(4), "skull")
     sheet("PLACE", [word("位")], low(4), "r_place", True)
 
     # 山の上に浮かべる金額（ディスプレイの字）
-    sheet("PILE_COIN", [art("coin")], 9, "coin")
-    sheet("PILE_NUM", mid, 8, "r_mid")
+    sheet("PILE_COIN", [nugget], 9, "r_coin")
+    sheet("PILE_NUM", plate_art.gold(16), 10, "r_pile")
 
     for n, p in fonts.items():
         if pages(p, tex) > 1:

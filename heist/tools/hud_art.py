@@ -1,71 +1,18 @@
 """HUD の文字（フォント）を作る。build_pack.py から呼ばれる。
-絵の元は heist/hud/（ご主人が選んだ飾り枠のHUD）。下の帯と、上の枠の下に下げる小さな札は、同じ描き方でここで描く。
+見た目は 0.11.0 から「バニラの部品 + 傾いた黒い板 + 太い数字」（部品は plate_art.py）。
 高さの決まり: ボスバーの行は画面の上から3px、アクションバーの行は画面の下から72px に文字の上端が来る（26.3）。
-全部を1つのフォントに入れる（重ねる順番がテクスチャの切りかえで変わらないように）。送り幅は hud/HudGlyphs.java に書き出す。
-不透明度 254 = 光が走る所、252 = ゲージの縞が流れる所。動かすのは tools/shaders/text.fsh。"""
-import json, os, shutil
-import feed_art, result_art
+重なる物は1つのフォント（1枚 256x256）に入れる（重ねる順番がテクスチャの切りかえで変わらないように）。板つきの短い文は別のフォント note。送り幅は hud/HudGlyphs.java に書き出す。
+不透明度 254 = 光が走る所。動かすのは tools/shaders/text.fsh。"""
+import json, os, re, shutil
+import feed_art, plate_art, result_art
 from PIL import Image
 
 NS = "bowheist"
 rgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
 INK = rgb("#17100f")
-GOLD = [rgb(c) for c in ("#5a3413", "#9a5f1c", "#d99a2b", "#ffd75e", "#fff3b0")]
-LEATHER = [rgb(c) for c in ("#2a1912", "#3f271a", "#5b3a24", "#7d5433")]
-WELL = rgb("#1b110d")
 BEAM_PARTS = 10                                   # text.vsh と loot/GrabBeams.java も同じ数
 CORNERS = [(0, 0), (0, 1), (1, 1), (1, 0)]        # 文字の板の頂点の順
 SKULL = [".kkkkkkk.", "kwwwwwwhk", "kwwwwwwhk", "kwkkwkkhk", "kwkkwkkhk", "khwwkwwhk", ".khhhhhk.", ".kwkwkhk.", "..kkkkk.."]
-
-
-def panel(w, h, sections):
-    """金の縁と革の帯。sections は (左, 右) のくぼみ。"""
-    ext = [(max(0, 3 - min(y, h - 1 - y)), w - 1 - max(0, 3 - min(y, h - 1 - y))) for y in range(h)]
-    inside = lambda x, y: 0 <= y < h and ext[y][0] <= x <= ext[y][1]
-
-    def depth(x, y):
-        for d in range(1, 4):
-            for j in range(-d, d + 1):
-                for i in range(-d, d + 1):
-                    if abs(i) + abs(j) <= d and not inside(x + i, y + j):
-                        return d - 1
-        return 3
-
-    im = Image.new("RGBA", (w, h))
-    for y in range(h):
-        for x in range(w):
-            if not inside(x, y):
-                continue
-            d = depth(x, y)
-            if d == 0:
-                c = INK + (255,)
-            elif d == 1:
-                c = GOLD[2 if y < 8 else 1] + (254,)
-            elif d == 2:
-                c = GOLD[0] + (255,)
-            else:
-                c = LEATHER[2 if y < 5 else 1 if y < 12 else 0]
-                if (x * 7 + y * 11) % 23 == 0:
-                    c = LEATHER[3 if y < 5 else 2]
-                c += (255,)
-            im.putpixel((x, y), c)
-    for a, b in sections:
-        for y in range(3, h - 3):
-            for x in range(a, b + 1):
-                im.putpixel((x, y), (INK if y == 3 or x == a else LEATHER[3] if y == h - 4 or x == b else WELL) + (255,))
-    for x in (3, w - 4):
-        for y, c in ((7, 4), (8, 3), (9, 1)):
-            im.putpixel((x, y), GOLD[c] + (254,))
-    return im
-
-
-def chosen(w, h):
-    """選んでいる矢の下敷き。"""
-    im = Image.new("RGBA", (w, h), rgb("#4a3010") + (255,))
-    for x in range(w):
-        im.putpixel((x, 0), GOLD[1] + (255,))
-        im.putpixel((x, h - 1), GOLD[3] + (255,))
-    return im
 
 
 def check_fonts(assets):
@@ -141,7 +88,7 @@ def title_font(root, tex, assets):
 def mark_corners(assets):
     """HUD の絵の1文字ごとに、四隅の青の下2桁へ角の番号を入れる（text.vsh が読む。見た目には分からない）。"""
     done = set()
-    for name in ("ingame", "result", "result_low", "feed"):
+    for name in ("ingame", "note", "result", "result_low", "feed"):
         for p in json.load(open(os.path.join(assets, NS, "font", name + ".json")))["providers"]:
             if p["type"] != "bitmap" or p["file"] in done:
                 continue
@@ -158,18 +105,82 @@ def mark_corners(assets):
             im.save(path)
 
 
-def build(root, pack):
-    art = os.path.join(root, "hud")
-    tex, assets = os.path.join(pack, "assets", NS, "textures"), os.path.join(pack, "assets")
-    os.makedirs(os.path.join(tex, "font", "hud"), exist_ok=True)
+SOURCES = "src/main/java/io/github/savamiso2/bowheist/"
+ITEMS = [None, (226, 40, 52), (255, 140, 40), (80, 150, 255), (70, 205, 90), (190, 190, 200)]       # 矢: 普通・切断・衝撃・固定・牽引・煙
+
+
+def note_chars(root):
+    """板つきの短い文に出る日本語。文は Java の中にあるので、そこから拾う（拾えない字は「?」になる）。"""
+    read = lambda f: open(os.path.join(root, SOURCES, f + ".java"), encoding="utf8").read()
+    lines = [l for f in ("game/Match", "game/Lobby", "game/PlayerListener", "loot/LootManager") for l in read(f).splitlines()
+             if "otice" in l or "Hud.plain" in l or re.search(r'^ *(case \d|default) -> "', l)]
+    lines += [l for l in read("hud/Hud").splitlines() if not l.strip().startswith(("*", "//", "/**"))]
+    lines += re.findall(r'^    [A-Z_]+\("\w+", "[^"]+"', read("game/Arrow"), re.M) + ['"赤青"']
+    return "".join(sorted({c for l in lines for t in re.findall(r'"([^"]*)"', l) for c in t if ord(c) > 126}))
+
+
+def note_font(root, tex, assets):
+    """傾いた板に乗せた短い文（お知らせ・観戦中の案内など）。高さは色の合図（254）でずらす。"""
+    order, ascii_ = note_chars(root), "".join(result_art.FONT)
     providers, adv, names, code = [], [], {}, [0xE000]
 
-    def cells(name, n=1):
-        im = Image.open(os.path.join(art, name + ".png")).convert("RGBA")
-        w = im.width // n
-        return [im.crop((i * w, 0, i * w + w, im.height)) for i in range(n)]
+    def sheet(name, images, ascent, half=False):
+        cw, ch = max(c.width for c in images), max(c.height for c in images)
+        cols = min(len(images), 256 // cw)
+        rows = -(-len(images) // cols)
+        im, chars = Image.new("RGBA", (cw * cols, ch * rows)), ""
+        for i, c in enumerate(images):
+            im.paste(c, (i % cols * cw, i // cols * ch))
+            box = c.getbbox()
+            adv.append(((box[2] + 1) // 2 if half else box[2]) + 1 if box else 3)
+            chars += chr(code[0])
+            code[0] += 1
+        im.save(os.path.join(tex, "font", "hud", f"n_{name.lower()}.png"))
+        providers.append({"type": "bitmap", "file": f"{NS}:font/hud/n_{name.lower()}.png", "height": ch // 2 if half else ch, "ascent": ascent,
+                          "chars": [chars[r * cols:r * cols + cols].ljust(cols, "\0") for r in range(rows)]})
+        names[name] = chars
 
-    def sheet(name, images, ascent, fname):
+    sheet("PLATE", plate_art.strip(13, (255, 255, 255), 16), 0)            # 白く描き、色は text.vsh の tint 9 と 10
+    sheet("ASCII", [result_art.letter5x7(c) for c in ascii_], -3)
+    sheet("JP", [feed_art.kanji(c).crop((1, 0, 16, 16)) for c in order], -2, True)     # 左の1列はいつも空
+    if result_art.pages(providers, os.path.join(tex, "font", "hud")) > 1:
+        raise SystemExit("板つきの文の字が多すぎて1枚に収まらない")
+    json.dump({"providers": providers}, open(os.path.join(assets, NS, "font", "note.json"), "w"), indent=1)
+    java(root, "NoteGlyphs", adv, names, f'    static final String ASCII_ORDER = "{ascii_}", JP_ORDER = "{order}";')
+
+
+def java(root, cls, adv, names, order):
+    esc = lambda s: '"' + "".join("\\u%04X" % ord(c) for c in s) + '"'
+    out = ["package io.github.savamiso2.bowheist.hud;", "", "/** tools/hud_art.py が書き出す。手で直さない。 */", f"final class {cls} {{", f"    private {cls}() {{}}", "",
+           "    /** 文字ごとの送り幅（px）。 */", "    static final int[] ADV = {" + ", ".join(map(str, adv)) + "};", "", order]
+    out += [f"    static final String {k} = {esc(v)};" for k, v in names.items()] + ["}", ""]
+    open(os.path.join(root, SOURCES, "hud", cls + ".java"), "w", encoding="utf8").write("\n".join(out))
+
+
+def items():
+    """矢6種と金塊。色つきの矢はバニラの効果つきの矢と同じ重ね方。"""
+    out = []
+    for color in ITEMS:
+        if color is None:
+            out.append(plate_art.vanilla("arrow"))
+            continue
+        im, head = plate_art.vanilla("tipped_arrow_base"), plate_art.vanilla("tipped_arrow_head")
+        for y in range(16):
+            for x in range(16):
+                r, g, b, a = head.getpixel((x, y))
+                head.putpixel((x, y), (r * color[0] // 255, g * color[1] // 255, b * color[2] // 255, a))
+        im.alpha_composite(head)
+        out.append(im)
+    return out + [plate_art.gold_bar()]
+
+
+def build(root, pack):
+    tex, assets = os.path.join(pack, "assets", NS, "textures"), os.path.join(pack, "assets")
+    shutil.rmtree(os.path.join(tex, "font", "hud"), ignore_errors=True)
+    os.makedirs(os.path.join(tex, "font", "hud"))
+    providers, adv, names, code = [], [], {}, [0xE000]
+
+    def sheet(name, images, ascent):
         """images を横に並べた1枚。ascent は置く高さ。"""
         cw, ch = max(c.width for c in images), max(ascent, *(c.height for c in images))     # ascent が高さを超えるとフォントごと読まれない
         im = Image.new("RGBA", (cw * len(images), ch))
@@ -179,78 +190,94 @@ def build(root, pack):
             adv.append(c.getbbox()[2] + 1)
             chars += chr(code[0])
             code[0] += 1
-        im.save(os.path.join(tex, "font", "hud", fname + ".png"))
-        providers.append({"type": "bitmap", "file": f"{NS}:font/hud/{fname}.png", "height": ch, "ascent": ascent, "chars": [chars]})
+        im.save(os.path.join(tex, "font", "hud", f"h_{name.lower()}.png"))
+        providers.append({"type": "bitmap", "file": f"{NS}:font/hud/h_{name.lower()}.png", "height": ch, "ascent": ascent, "chars": [chars]})
         names[name] = chars
 
-    top = lambda y: 8 - y           # 上の枠の中の y。枠は画面の上から2px
-    low = lambda y: -45 - y         # 下の帯の中の y。帯は手持ち枠のあった所（画面の下から20px）
-    tag = lambda y: top(37 + y)     # 上の枠の下に下げる札（搬入口の向き）
-
-    mid = cells("mid", 15)
-    colon = Image.new("RGBA", (7, 9))
-    for y in (1, 2, 3, 4, 5, 6, 7):
-        for x in range(3):
-            colon.putpixel((x, y), (255, 255, 255, 255) if x == 1 and y in (2, 3, 5, 6) else (20, 14, 14, 255))
-    mid.append(colon)
+    top = lambda y: 10 - y          # 画面の上からの y
+    low = lambda y: y - 65          # 画面の下からの y（絵の上端まで）
+    white, box = (255, 255, 255), lambda w, h, c: Image.new("RGBA", (w, h), c)
     skull = Image.new("RGBA", (9, 9))
     for y, r in enumerate(SKULL):
         for x, c in enumerate(r):
             if c != ".":
                 skull.putpixel((x, y), {"k": INK, "w": rgb("#fbf3e4"), "h": rgb("#c9b89c")}[c] + (255,))
+    hotbar = plate_art.vanilla("hotbar")
+    slots = Image.new("RGBA", (62, 22))
+    slots.paste(hotbar.crop((0, 0, 61, 22)), (0, 0))
+    slots.paste(hotbar.crop((181, 0, 182, 22)), (61, 0))
+    unit = Image.new("RGBA", (5, 5))                # 距離の「m」
+    for y, r in enumerate(("####.", "#.#.#", "#.#.#", "#.#.#", "#.#.#")):
+        for x, c in enumerate(r):
+            if c == "#":
+                unit.putpixel((x, y), white + (255,))
+    line = lambda: plate_art.bits(1, lambda y: white)
+    gate = plate_art.plate(92, 18, line=3)
 
-    sheet("TOP", cells("top"), top(0), "top")
-    sheet("BAND", [panel(182, 17, [(5, 61), (66, 122), (127, 176)])], low(0), "band")
-    sheet("BAND_CARRY", [panel(182, 17, [(5, 61), (66, 176)])], low(0), "band_carry")
-    sheet("BAND_DOWN", [panel(182, 17, [(5, 45), (50, 135), (140, 176)])], low(0), "band_down")
-    sheet("TAG", [panel(62, 17, [(5, 56)])], tag(0), "tag")
+    # 上: 得点の板、時計、得点の押し合い（ボスバー）、ラウンドの印、搬入口への矢印
+    sheet("SCORE", [plate_art.plate(68, 19, edge=plate_art.RED), plate_art.plate(68, 19, edge=plate_art.BLUE, side="r")], top(2))
+    sheet("CLOCK", [plate_art.plate(56, 23)], top(1))
+    sheet("NUM_SCORE", plate_art.digits(16), top(6))
+    sheet("NUM_CLOCK", plate_art.digits(22), top(4))
+    sheet("PUSH", [plate_art.vanilla("blue_progress")], top(25))
+    sheet("PUSH_RED", plate_art.bossbar("red_progress") + [plate_art.vanilla("red_progress").crop(c) for c in ((0, 0, 2, 5), (180, 0, 182, 5))], top(25))
+    sheet("ROUND", [box(10, 2, (0, 0, 0, 130)), box(10, 2, (170, 164, 160, 255)), box(10, 2, white + (255,))], top(32))
+    sheet("GATE", [gate], top(36))
+    sheet("NEEDLE", [plate_art.needle(i / 16) for i in range(16)], top(37))
+    sheet("NUM_GATE", plate_art.digits(16), top(40))
+    sheet("UNIT", [unit], top(46))
+    sheet("GATE_LINE", line(), top(55))
 
-    sheet("PIPS", cells("pips", 3), top(3), "pips")
-    sheet("LEAD", cells("lead"), top(2), "lead")
-    sheet("TOP_COIN", cells("coin"), top(9), "coin")
-    sheet("GATE", cells("gate"), top(24), "gate")
-    sheet("GATE_FILL", cells("fill4", 6), top(25), "fill4")
-    sheet("NUM_CLOCK", cells("big", 11), top(9), "big")
-    sheet("NUM_MONEY", mid, top(10), "mid")
-    sheet("NUM_GATE", cells("small", 11), top(24), "small")
-    sheet("COMPASS", cells("compass", 16), tag(2), "compass")
-    sheet("NUM_TAG", mid, tag(4), "mid")
-
-    sheet("CHOSEN", [chosen(25, 9), chosen(55, 9)], low(4), "chosen")
-    sheet("ARROWS", cells("arrows", 7), low(3), "arrows")
-    sheet("SKULL", [skull], low(4), "skull")
-    sheet("LOW_COIN", cells("coin"), low(3), "coin")
-    sheet("PERSON", cells("person", 2), low(4), "person")
-    sheet("LIVES", cells("pips", 3), low(6), "pips")
-    sheet("FILL7", cells("fill7", 6), low(5), "fill7")
-    sheet("FILL4", cells("fill4", 6), low(6), "fill4")
-    sheet("NUM_LOW", mid, low(4), "mid")
-
+    # 下: 矢の手持ち枠、体力、運んでいる物の値段と傷み、倒れた時の板
+    sheet("SLOTS", [slots], low(23))
+    sheet("SIDE_SLOT", [plate_art.vanilla("hotbar_offhand_right").crop((7, 0, 29, 24))], low(24))
+    sheet("CHOSEN", [plate_art.vanilla("hotbar_selection")], low(24))
+    sheet("ITEMS", items(), low(20))
+    sheet("RELOAD", [box(16, 16, (0, 0, 0, 0)) if n == 0 else (lambda im: (im.paste((255, 255, 255, 127), (0, 16 - n, 16, 16)), im)[1])(box(16, 16, (0, 0, 0, 0))) for n in range(1, 17)], low(20))
+    sheet("COUNT", [plate_art.edged(result_art.mask5x7(c), lambda y: white) for c in "0123456789"], low(12))     # 絵の上でも読めるよう、まわり全部に縁
+    hearts = [plate_art.vanilla(n) for n in ("container", "full", "half")]
+    sheet("HEARTS", hearts, low(35))
+    sheet("HEARTS_CARRY", hearts, low(25))
+    sheet("PRICE", plate_art.gold(22), low(54))
+    sheet("NUGGET", [plate_art.gold_bar()], low(53))
+    well = box(90, 5, (20, 14, 18, 255))
+    well.paste((70, 56, 60, 255), (1, 1, 89, 4))
+    sheet("WEAR", [well], low(34))
+    sheet("WEAR_FILL", plate_art.bits(3, lambda y: white if y < 2 else (184, 184, 184)), low(33))
+    sheet("PERSON", [(lambda im: (im.crop((0, 0, 4, 8)), im.crop((4, 0, 8, 8))))(Image.open(os.path.join(root, "hud", "person.png")).convert("RGBA"))[i] for i in (0, 1)], low(49))
+    sheet("DOWN", [gate], low(36))
+    sheet("SKULL", [skull], low(32))
+    sheet("HEAD", [skull.resize((18, 18), Image.NEAREST)], low(54))
+    sheet("LIVES", [box(6, 6, white + (255,)), box(6, 6, (70, 56, 60, 255))], low(30))
+    sheet("NUM_DOWN", plate_art.digits(16), low(32))
+    sheet("DOWN_LINE", line(), low(17))
+    if result_art.pages(providers, os.path.join(tex, "font", "hud")) > 1:
+        raise SystemExit("HUD の絵が多すぎて1枚に収まらない")
     json.dump({"providers": providers}, open(os.path.join(assets, NS, "font", "ingame.json"), "w"), indent=1)
+    java(root, "HudGlyphs", adv, names, f'    /** 数字の並び。 */\n    static final String ORDER = "{plate_art.ORDER}";')
 
-    result_art.build(root, pack, panel, skull)
+    note_font(root, tex, assets)
+    result_art.build(root, pack, skull)
     feed_art.build(root, pack, skull)
     beam_font(tex, assets)
     title_font(root, tex, assets)
     mark_corners(assets)
     check_fonts(assets)
 
-    # 白いボスバー・経験値の棒・手持ち枠は消す（ボスバーは名前だけを使う）
+    # 白いボスバー・経験値の棒・手持ち枠・ハート・肉は消す（ボスバーは名前だけを使い、枠とハートは自前で真ん中に描く）
     gui = os.path.join(assets, "minecraft", "textures", "gui", "sprites")
-    for n, h in (("boss_bar/white_background", 5), ("boss_bar/white_progress", 5), ("hud/experience_bar_background", 5), ("hud/experience_bar_progress", 5),
-                 ("hud/hotbar", 22), ("hud/hotbar_selection", 23)):
+    blank = {"boss_bar/white_background": (182, 5), "boss_bar/white_progress": (182, 5), "hud/experience_bar_background": (182, 5),
+             "hud/experience_bar_progress": (182, 5), "hud/hotbar": (182, 22), "hud/hotbar_selection": (24, 23)}
+    for kind in ("container", "full", "half", "poisoned_full", "poisoned_half", "withered_full", "withered_half", "absorbing_full", "absorbing_half", "frozen_full", "frozen_half"):
+        blank["hud/heart/" + kind] = blank["hud/heart/" + kind + "_blinking"] = (9, 9)
+    for kind in ("empty", "full", "half"):
+        blank["hud/food_" + kind] = blank["hud/food_" + kind + "_hunger"] = (9, 9)
+    for n, size in blank.items():
         p = os.path.join(gui, n + ".png")
         os.makedirs(os.path.dirname(p), exist_ok=True)
-        Image.new("RGBA", (24 if n.endswith("selection") else 182, h)).save(p)
+        Image.new("RGBA", size).save(p)
 
     core = os.path.join(assets, "minecraft", "shaders", "core")
     os.makedirs(core, exist_ok=True)
     for f in ("text.vsh", "text.fsh"):
         shutil.copyfile(os.path.join(root, "tools", "shaders", f), os.path.join(core, f))
-
-    esc = lambda s: '"' + "".join("\\u%04X" % ord(c) for c in s) + '"'
-    out = ["package io.github.savamiso2.bowheist.hud;", "", "/** tools/hud_art.py が書き出す。手で直さない。 */", "final class HudGlyphs {", "    private HudGlyphs() {}", "",
-           "    static final int BASE = 0xE000;", "    /** 文字ごとの送り幅（px）。 */", "    static final int[] ADV = {" + ", ".join(map(str, adv)) + "};", "",
-           '    /** 数字の並び。 */', '    static final String ORDER = "0123456789,mx+-:", CLOCK_ORDER = "0123456789:";']
-    out += [f"    static final String {k} = {esc(v)};" for k, v in names.items()] + ["}", ""]
-    open(os.path.join(root, "src", "main", "java", "io", "github", "savamiso2", "bowheist", "hud", "HudGlyphs.java"), "w", encoding="utf8").write("\n".join(out))
