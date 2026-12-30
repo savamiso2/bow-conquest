@@ -59,10 +59,6 @@ vec3 tint(int i) {
     if (i == 6) return vec3(0.090, 0.063, 0.059);   // 影
     if (i == 7) return vec3(1.000, 0.600, 0.520);   // 赤チーム
     if (i == 8) return vec3(0.580, 0.780, 1.000);   // 青チーム
-    if (i == 9) return vec3(0.071, 0.051, 0.071);   // 黒い板
-    if (i == 10) return vec3(0.737, 0.133, 0.173);  // 急ぎの板
-    if (i == 11) return vec3(0.910, 0.243, 0.227);  // 赤チームの板の縁
-    if (i == 12) return vec3(0.259, 0.518, 0.941);  // 青チームの板の縁
     return vec3(1.0);
 }
 
@@ -112,9 +108,8 @@ void main() {
         float age = mod(GameTime * 24000.0 - float(c.g), 256.0);
         if (age > 200.0) age = 0.0;
         float come = 1.0 - clamp(age / 6.0, 0.0, 1.0), go = clamp((age - 94.0) / 6.0, 0.0, 1.0);   // 100 = Feed.LIFE
-        pos.x += floor(1.0 / ProjMat[0][0]) + 210.0 * (come * come * come + go * go);               // 真ん中から右端へ
-        if (ProjMat[0][0] > 1.0 / 230.0) pos.y += 20.0;         // せまい画面では、真ん中の搬入口の板より下へ
-        pos.y += 18.0 * float(c.b >> 4);                       // 18 = 板の高さ 16 + すき間 2
+        pos.x += floor(1.0 / ProjMat[0][0]) + 170.0 * (come * come * come + go * go);               // 真ん中から右端へ
+        pos.y += 15.0 * float(c.b >> 4);
         bhHud.zw = vec2(age < 6.0 || age > 22.0 ? 0.0 : (age - 6.0) / 16.0, 1.0);
         col.rgb = tint(c.b & 15);
     } else if (c.r == 252 && px.a == 1) {

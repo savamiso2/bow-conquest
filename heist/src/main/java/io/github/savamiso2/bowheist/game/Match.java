@@ -371,6 +371,7 @@ public final class Match {
             r.refill(true);
             kit(p, r);
             Titles.round(p, round);
+            notice(p, "白い光が次の搬入口。" + s().firstPadSeconds + "秒後に開く", Hud.GOLD, 120);
             Sfx.to(p, "round_start", 1, 1);
         }
     }
@@ -1488,7 +1489,13 @@ public final class Match {
             soon = !next.isEmpty();
         }
         if (phase == Phase.ROUND && r != null) pointer = pointer(p, r);
-        return new Hud.Top(vault(Side.RED), vault(Side.BLUE), (left + 19) / 20, round, ROUNDS, move, moveSec, soon, !active.isEmpty(), pointer);
+        return new Hud.Top(vault(Side.RED), vault(Side.BLUE), (left + 19) / 20, round, ROUNDS, move, moveSec, soon, !active.isEmpty(), pointer, glint(0));
+    }
+
+    /** HUDの縁を走る光の位置。6秒ごとに1.5秒だけ動かし、あとは 0（同じ中身なので送らない）。 */
+    private double glint(int delay) {
+        int t = (tick - delay + 120) % 120;
+        return t < 30 ? t / 30.0 : 0;
     }
 
     /** 自分の搬入口（開いていなければ次の場所）の向きと距離。 */
@@ -1506,33 +1513,31 @@ public final class Match {
 
     private Component low(Player p, Raider r) {
         Hud.Notice notice = note(p.getUniqueId());
-        if (phase == Phase.RESULT) return ResultHud.low(row(r, r));
+        if (phase == Phase.RESULT) return ResultHud.low(row(r, r), tick - phaseStart);
         if (phase == Phase.ROUND && r.state == Raider.State.DOWN) {
             int total = (active.isEmpty() ? s().firstPadSeconds : s().padSeconds) * 20, left = Math.max(0, Math.min(moveAt, phaseEnd) - tick);
-            return Hud.down(r.head == null ? 0 : BigTypeHp.HEAD - r.head.headHits, BigTypeHp.HEAD, left / (double) Math.max(1, total), (left + 19) / 20, notice);
+            return Hud.down(r.head == null ? 0 : BigTypeHp.HEAD - r.head.headHits, BigTypeHp.HEAD, left / (double) Math.max(1, total), (left + 19) / 20, notice, glint(20));
         }
         if (phase == Phase.ROUND && r.state == Raider.State.HEAD) {
-            if (notice == null && practice) notice = new Hud.Notice("スニークを離すと体に戻る  移動キーで転がる", Hud.WHITE);
-            return Hud.tucked(hearts(p), notice);
+            AttributeInstance a = p.getAttribute(Attribute.MAX_HEALTH);
+            if (notice == null) notice = r.head != null && r.head.held() ? new Hud.Notice("持たれている。スニークを離すと体に戻る", Hud.GOLD)
+                    : new Hud.Notice("スニークを離すと体に戻る  移動キーで転がる", Hud.WHITE);
+            return Hud.tucked(p.getHealth() / (a == null ? 20 : a.getValue()), (int) Math.ceil(p.getHealth()), notice, glint(20));
         }
         Hud.Carry carry = null;
         if (r.carrying != null) {
             BigLoot b = r.carrying;
             int need = b.isHead() ? 1 : (int) Math.ceil(b.mass * BigLoot.G / LootManager.STRENGTH);
-            carry = new Hud.Carry(b.isHead() ? -1 : b.value(), b.condition(), b.grabbers.size(), need);
+            carry = new Hud.Carry(b.live ? name(b.owner) + "（頭だけ）" : b.isHead() ? "味方か敵の頭" : b.type.name, b.isHead() ? -1 : b.value(), b.condition(), b.grabbers.size(), need);
+            if (notice == null && (!practice || b.grabbers.size() < need) && tick - r.carryTick < 60) notice = new Hud.Notice(b.grabbers.size() < need ? "重い。あと" + (need - b.grabbers.size()) + "人いると持ち上がる" : "ホイールで距離  右クリックで投げる  シフト+左で降ろす", Hud.WAIT);
         }
+        if (notice == null && phase == Phase.LOADOUT) notice = new Hud.Notice(round == 0 && tick / 80 % 2 == 0 ? "戦利品を自分の搬入口へ運ぶ  3ラウンドの合計で勝負" : "Fで特殊矢を選び直す", Hud.GOLD);
         if (notice == null && practice) notice = practiceHint(p, r);
         List<Hud.Ammo> special = new ArrayList<>();
         for (Arrow a : r.loadout) special.add(new Hud.Ammo(a, phase == Phase.LOADOUT ? 2 : r.count(a), a == r.arrow));
         double reload = r.reloadUntil > 0 ? Math.max(0, Math.min(1, 1 - (r.reloadUntil - tick) / (double) RELOAD_TICKS)) : -1;
-        return Hud.low(new Hud.Low(hearts(p), r.normal, reload, r.arrow == Arrow.NORMAL, special,
-                r.shards.size(), Raider.MAX_SHARDS, r.shardValue(), carry), notice);
-    }
-
-    /** 画面のハート（半分で1、いっぱいで20）。 */
-    private static int hearts(Player p) {
-        AttributeInstance a = p.getAttribute(Attribute.MAX_HEALTH);
-        return (int) Math.ceil(p.getHealth() / (a == null ? 20 : a.getValue()) * 20);
+        return Hud.low(new Hud.Low(r.normal, Raider.MAG, reload, r.arrow == Arrow.NORMAL, special,
+                r.shards.size(), Raider.MAX_SHARDS, r.shardValue(), carry, reload >= 0 ? 0 : glint(20)), notice);
     }
 
     private static final class BigTypeHp {
