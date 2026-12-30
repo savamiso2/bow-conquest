@@ -1,12 +1,12 @@
 """右上のお知らせの文字（フォント bowheist:feed）と、煙の目印（bowheist:beam に足す1文字）を作る。hud_art.py から呼ばれる。
 重ねる順番が変わらないよう、板・絵・字を全部このフォントに入れ、1枚 256x256 に収める。並びと送り幅は hud/FeedGlyphs.java に書き出す。
-文は出さない方針。例外は PHRASES の1つだけ（ご主人の希望）。"""
+文は出さない方針。例外は PHRASES だけ（ご主人の希望）。"""
 import json, os
 from PIL import Image, ImageDraw, ImageFont
 import result_art
 from result_art import FONT, GOLD, INK, NS, UNIFONT, letter5x7, pages, rgb
 
-PHRASES = {"MOVED": "搬入口が移った"}
+PHRASES = {"OPEN": "搬入口が開いた", "MOVED": "搬入口が移った"}
 HEIGHT = 13
 
 
@@ -84,7 +84,7 @@ def build(root, pack, skull):
         names[name] = chars
 
     y = lambda v: -12 - v           # 2本目のボスバーの行。板の上端は画面の上から41px、行ごとの上下は text.vsh がずらす
-    pads = lambda im, h: im if im.height >= h else (lambda n: (n.paste(im, (0, 0)), n)[1])(Image.new("RGBA", (im.width, h)))
+    pads = lambda im, h: im if im.height >= h else (lambda n: (n.paste(im, (0, (h - im.height) // 2)), n)[1])(Image.new("RGBA", (im.width, h)))
     for own, name in ((False, "PLATE"), (True, "OWN")):
         s = strip(own)
         sheet(name, s, y(0))

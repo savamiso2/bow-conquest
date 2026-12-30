@@ -14,7 +14,7 @@ import java.util.UUID;
 /**
  * 画面の右上のお知らせ（倒した・倒れた・復活・運び込んだ）。チャットの代わり。
  * 2本目のボスバーの名前として出し、右端へ寄せるのと出入りの動きは tools/shaders/text.vsh（色 251）が描く。
- * 文は「搬入口が移った」だけで、あとは絵と名前と数字。絵は tools/feed_art.py。
+ * 文は搬入口が開いた・移ったの2つだけで、あとは絵と名前と数字。絵は tools/feed_art.py。
  */
 public final class Feed {
     /** 1つを出しておく長さ（tick）。text.vsh の 100 と同じ。 */
@@ -75,8 +75,8 @@ public final class Feed {
         else add(tick, List.of(by), name(byName, side), icon(COIN, WHITE), text(Glyph.money(value), GOLD));
     }
 
-    public void padsMoved(int tick) {
-        add(tick, List.of(), icon(GATE, WHITE), text(FeedGlyphs.MOVED_TEXT, OPEN));
+    public void padsMoved(int tick, boolean first) {
+        add(tick, List.of(), icon(GATE, WHITE), text(first ? FeedGlyphs.OPEN_TEXT : FeedGlyphs.MOVED_TEXT, OPEN));
     }
 
     public void clear() {
