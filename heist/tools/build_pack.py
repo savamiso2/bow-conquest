@@ -747,3 +747,6 @@ for src in (os.path.join(ROOT, "art"), os.path.join(ROOT, "icons")):
 # ---------------------------------------------------------------- HUD（帯・数字・アイコンの文字と、文字のシェーダー）
 import hud_art
 hud_art.build(ROOT, PACK)
+
+import menu_art
+menu_art.build(PACK)

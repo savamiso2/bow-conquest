@@ -1,0 +1,13 @@
+{
+ "providers": [
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/wanted.png",
+   "height": 52,
+   "ascent": 52,
+   "chars": [
+    "\ue000"
+   ]
+  }
+ ]
+}

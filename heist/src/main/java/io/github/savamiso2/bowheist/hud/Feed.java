@@ -22,7 +22,7 @@ public final class Feed {
     private static final int ROWS = 5, NAME = 12, EDGE = 4;
     private static final Key FONT = Key.key("bowheist", "feed");
     private static final int WHITE = 0, GOLD = 1, ALERT = 2, OPEN = 3, RED = 7, BLUE = 8;
-    private static final int BOW = 0, SKULL = 1, HEART = 2, COIN = 3, GATE = 4;
+    private static final int BOW = 0, SKULL = 1, HEART = 2, COIN = 3, GATE = 4, POSTER = 5;
 
     /** 部品: 字（icon が負）か絵。 */
     private record Part(String text, int icon, int tint) {}
@@ -73,6 +73,17 @@ public final class Feed {
     public void banked(int tick, UUID by, String byName, int value, Side side) {
         if (by == null) add(tick, List.of(), icon(COIN, WHITE), text(Glyph.money(value), team(side)));
         else add(tick, List.of(by), name(byName, side), icon(COIN, WHITE), text(Glyph.money(value), GOLD));
+    }
+
+    /** 賞金首の宝が決まった。 */
+    public void wanted(int tick) {
+        add(tick, List.of(), icon(POSTER, WHITE), text("WANTED", GOLD));
+    }
+
+    /** 賞金首の宝を運び込んで、相手の得点を奪った。 */
+    public void stolen(int tick, UUID by, String byName, int value, Side side) {
+        if (by == null) add(tick, List.of(), icon(POSTER, WHITE), text(Glyph.money(value), team(side)));
+        else add(tick, List.of(by), name(byName, side), icon(POSTER, WHITE), text(Glyph.money(value), GOLD));
     }
 
     public void padsMoved(int tick, boolean first) {

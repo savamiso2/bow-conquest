@@ -1,0 +1,7 @@
+{
+ "oversized_in_gui": true,
+ "model": {
+  "type": "minecraft:model",
+  "model": "bowheist:item/ui/chosen/arrow_pin"
+ }
+}

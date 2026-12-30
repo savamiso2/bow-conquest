@@ -294,6 +294,7 @@ public final class Match {
         }
         Arrays.fill(roundWins, 0);
         Arrays.fill(roundFrom, 0);
+        behind = null;
         if (plugin.lobby() != null) plugin.lobby().clearResult();
         for (Raider r : raiders.values()) {
             r.banked = 0;
@@ -341,6 +342,8 @@ public final class Match {
         phaseStart = tick;
         phaseEnd = tick + s().roundSeconds * 20;
         reinforced = 0;
+        wanted = null;
+        wantedAt = practice ? Integer.MAX_VALUE : tick + s().roundSeconds * 20 * 3 / 8;
         Dungeon.gates(f, false);
         loot.populate(f);
         // 最初の搬入口を予告しておく
@@ -375,6 +378,7 @@ public final class Match {
         clearSmoke();
         for (Floor.Exit e : f.exits) showPad(e, Dungeon.PadState.CLOSED);
         roundWins[round] = Integer.compare(vault(Side.RED) - roundFrom[0], vault(Side.BLUE) - roundFrom[1]);
+        behind = roundWins[round] == 0 ? null : roundWins[round] > 0 ? Side.BLUE : Side.RED;
         roundFrom[0] = vault(Side.RED);
         roundFrom[1] = vault(Side.BLUE);
         if (round < ROUNDS - 1) loadout(round + 1);
@@ -606,6 +610,8 @@ public final class Match {
         }
         if (!lastPads() && tick >= moveAt) movePads(f);
 
+        wantedTick(f);
+
         // 追加の戦利品
         if (reinforced < s().reinforceAt.length && elapsed >= s().reinforceAt[reinforced] * 20) {
             reinforced++;
@@ -634,6 +640,69 @@ public final class Match {
             }
         }
         if (tick >= phaseEnd) endRound();
+    }
+
+    /** 賞金首の宝: ラウンドの途中で1つ決まり、運び込むと相手の得点のこの割合を奪う。負けているほど、奪える額が大きい。 */
+    private static final double BOUNTY = 0.2;
+    private BigLoot wanted;
+    /** 次に賞金首を決める時刻（このラウンドの分が済んだら最大値）。 */
+    private int wantedAt = Integer.MAX_VALUE;
+
+    private void wantedTick(Floor f) {
+        if (practice) return;
+        if (wanted != null && !loot.bigs.contains(wanted)) { // 壊された: 少しして、別の宝が賞金首になる
+            wanted = null;
+            wantedAt = tick + 100;
+        }
+        if (wanted == null && tick >= wantedAt && phaseEnd - tick > 400) markWanted(f);
+    }
+
+    /** 両チームの出発地点から同じくらい遠く、1人でも持てる宝を賞金首にする。 */
+    private void markWanted(Floor f) {
+        BigLoot best = null;
+        double least = Double.MAX_VALUE;
+        Vector red = f.spawn.get(Side.RED).toVector(), blue = f.spawn.get(Side.BLUE).toVector();
+        for (BigLoot b : loot.bigs) {
+            if (b.isHead() || b.held() || b.type == io.github.savamiso2.bowheist.loot.BigType.IDOL || onOpenPad(b)) continue;
+            Vector at = b.location().toVector();
+            double score = Math.abs(at.distance(red) - at.distance(blue)) + rnd.nextDouble() * 6;
+            if (b.mass * BigLoot.G > LootManager.STRENGTH) score += 1000; // 1人では持ち上がらない物は、ほかにない時だけ
+            if (score < least) {
+                least = score;
+                best = b;
+            }
+        }
+        if (best == null) return;
+        wanted = best;
+        wantedAt = Integer.MAX_VALUE;
+        best.markWanted();
+        feed.wanted(tick);
+        for (Raider r : raiders.values()) {
+            Player p = r.player();
+            if (p != null) Sfx.to(p, "round_start", 0.7, 1.1);
+        }
+    }
+
+    /** テスト用: 今すぐ賞金首を決める。 */
+    public boolean wantedNow() {
+        if (phase != Phase.ROUND || practice || wanted != null) return false;
+        markWanted(floor());
+        return wanted != null;
+    }
+
+    /** 賞金首が運び込まれた: 相手の得点の一部を奪う。 */
+    private void bounty(Side owner, BigLoot b, Location pad) {
+        wanted = null;
+        int take = (int) Math.round(vault(owner.other()) * BOUNTY);
+        if (take <= 0) return;
+        vault.put(owner.other(), vault(owner.other()) - take);
+        credit(owner, take, b.lastToucher);
+        feed.stolen(tick, b.lastToucher, b.lastToucher == null ? "" : name(b.lastToucher), take, owner);
+        loot.money(pad.clone().add(0, 3.4, 0), take, 3f);
+        for (Raider r : raiders.values()) {
+            Player p = r.player();
+            if (p != null) Sfx.to(p, r.side == owner ? "coins" : "break_metal", 0.8, 1);
+        }
     }
 
     private void playersTick(Floor f) {
@@ -738,12 +807,28 @@ public final class Match {
 
     // ------------------------------------------------------------------ delivery
 
+    /** 頭の持ち主のチーム。 */
+    private Side headSide(BigLoot b) {
+        Raider r = raiders.get(b.owner);
+        return r == null ? null : r.side;
+    }
+
+    /** 前のラウンドで負けたチームは、このラウンドの間、運び込んだ物と欠片の値段がこの倍率になる。 */
+    public static final double BOOST = 1.3;
+    /** 前のラウンドで稼ぎが少なかったチーム。1ラウンド目と引き分けの後はなし。 */
+    private Side behind;
+
+    private int boosted(Side side, int v) {
+        return side == behind ? (int) Math.round(v * BOOST) : v;
+    }
+
     /** 搬入口の上で止まっている戦利品は、そのチームの得点になる。敵が掴んでいる間・固定矢で止まっている間は進まない。 */
     /** 開いている搬入口の上か（縁に当たったときも含むよう、少し広めに見る）。どちらのチームの物でもよい。 */
     public boolean onOpenPad(BigLoot b) {
         if (phase != Phase.ROUND) return false;
         for (Side s : Side.values()) {
             Floor.Exit e = pad(s);
+            if (b.isHead() && !practice && headSide(b) != s) continue; // 敵の搬入口の上の頭は守られない
             if (e != null && b.world == floor().world && e.pad().clone().expand(1, 1, 1).contains(b.pos.x, b.pos.y, b.pos.z)) return true;
         }
         return false;
@@ -762,7 +847,8 @@ public final class Match {
                 }
             }
             Set<Side> grabbing = loot.sides(b);
-            boolean ok = in != null && b.lastSide == owner && !b.pinned()
+            boolean ok = in != null && (!b.isHead() || headSide(b) == owner) && // 復活は自分のチームの搬入口だけ
+                    b.lastSide == owner && !b.pinned()
                     && !grabbing.contains(owner.other()) && b.vel.lengthSquared() < 0.01;
             if (!ok) {
                 b.padTicks = 0;
@@ -786,7 +872,7 @@ public final class Match {
                 }
                 continue;
             }
-            int v = b.value();
+            int v = boosted(owner, b.value());
             if (!practice) {
                 credit(owner, v, b.lastToucher);
                 takes.get(owner).add(new LootPile.Take(b.type, b.crackStage(), v));
@@ -797,6 +883,7 @@ public final class Match {
                 Sfx.at(pad.center(), "bank", 1.6, 1);
             });
             if (!practice) feed.banked(tick, b.lastToucher, b.lastToucher == null ? "" : name(b.lastToucher), v, owner);
+            if (b == wanted) bounty(owner, b, pad.center());
         }
     }
 
@@ -807,7 +894,7 @@ public final class Match {
     }
 
     private void depositShards(Player p, Raider r) {
-        int v = r.shardValue();
+        int v = boosted(r.side, r.shardValue());
         r.shards.clear();
         vault.put(r.side, vault(r.side) + v);
         r.banked += v;
@@ -1562,7 +1649,7 @@ public final class Match {
             soon = !next.isEmpty();
         }
         if (phase == Phase.ROUND && r != null) pointer = pointer(p, r);
-        return new Hud.Top(vault(Side.RED), vault(Side.BLUE), (left + 19) / 20, round, ROUNDS, move, moveSec, soon, !active.isEmpty(), pointer, glint(0));
+        return new Hud.Top(vault(Side.RED), vault(Side.BLUE), (left + 19) / 20, round, ROUNDS, move, moveSec, soon, !active.isEmpty(), pointer, behind == null ? 0 : behind == Side.RED ? -1 : 1, glint(0));
     }
 
     /** HUDの縁を走る光の位置。6秒ごとに1.5秒だけ動かし、あとは 0（同じ中身なので送らない）。 */

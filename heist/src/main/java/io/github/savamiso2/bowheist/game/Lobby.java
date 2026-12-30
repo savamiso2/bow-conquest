@@ -125,7 +125,31 @@ public final class Lobby {
             Location at = new Location(world, Math.floor(Math.cos(a) * 21) + 0.5, Y + 2, Math.floor(Math.sin(a) * 21) + 0.5);
             showcase(at, types.get(i), (float) Math.atan2(-Math.cos(a), -Math.sin(a)));
         }
+        // 試し打ちの的: 像の奥に人型を3体。入口からは左右の2体が像の横に見える
+        for (double[] at : new double[][]{{-9, 11.5}, {0, 13.5}, {9, 11.5}})
+            props.add(world.spawn(new Location(world, at[0], Y + 1, at[1], 180, 0), org.bukkit.entity.Mannequin.class, e -> {
+                e.setImmovable(true);
+                e.setDescription(null);
+                e.setSilent(true);
+                e.setPersistent(false);
+                e.addScoreboardTag(TARGET);
+            }));
         label(new Location(world, -11.5, Y + 4, -8), Component.text("練習場", Items.GOLD), 1.2f);
+    }
+
+    static final String TARGET = "bowheist_target";
+
+    /** 的に当たった: ダメージの数字を出す。頭は金色。 */
+    void hitTarget(Location at, double dmg, boolean head) {
+        TextDisplay d = label(at, Component.text(Math.round(dmg), head ? Items.GOLD : NamedTextColor.WHITE), head ? 1.8f : 1.4f);
+        d.setBackgroundColor(org.bukkit.Color.fromARGB(0, 0, 0, 0));
+        d.setShadowed(true);
+        d.setTeleportDuration(20);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> d.teleport(at.clone().add(0, 0.9, 0)), 2);
+        Bukkit.getScheduler().runTaskLater(plugin, () -> {
+            d.remove();
+            props.remove(d);
+        }, 24);
     }
 
     /** モデルを1つ飾る。yaw 0 で南向き。 */

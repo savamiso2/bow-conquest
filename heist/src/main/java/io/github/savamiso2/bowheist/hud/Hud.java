@@ -25,8 +25,8 @@ public final class Hud {
     /** 自分の搬入口への向き。turn は 0〜1（0 が正面、時計回り）。 */
     public record Pointer(double turn, int distance, boolean open) {}
 
-    /** 上のHUD。round は 0 から。moveLeft（搬入口が移るまでの割合）が負なら試合前後。glint は縁の光の位置（0 なら光らない）。 */
-    public record Top(int red, int blue, int seconds, int round, int rounds, double moveLeft, int moveSeconds, boolean moveSoon, boolean open, Pointer pointer, double glint) {}
+    /** 上のHUD。round は 0 から。moveLeft（搬入口が移るまでの割合）が負なら試合前後。boost は値段が上がっているチーム（-1 赤、1 青、0 なし）。glint は縁の光の位置（0 なら光らない）。 */
+    public record Top(int red, int blue, int seconds, int round, int rounds, double moveLeft, int moveSeconds, boolean moveSoon, boolean open, Pointer pointer, int boost, double glint) {}
 
     public record Ammo(Arrow type, int count, boolean selected) {}
 
@@ -141,6 +141,12 @@ public final class Hud {
             l.glyph(x + 7, HudGlyphs.COMPASS, (int) Math.round(t.pointer.turn * 16) & 15, tint);
             String m = Math.min(999, t.pointer.distance) + "m";
             l.digits(x + 54 - width(HudGlyphs.NUM_TAG, HudGlyphs.ORDER, m, -1), HudGlyphs.NUM_TAG, HudGlyphs.ORDER, m, -1, t.pointer.open ? WHITE : WAIT);
+        }
+        if (t.boost != 0) { // 前のラウンドで負けた側の得点の下に、倍率の札
+            int x = t.boost < 0 ? 33 : 140;
+            l.glyph(x, HudGlyphs.TAG, 1, WHITE);
+            String m = "x" + io.github.savamiso2.bowheist.game.Match.BOOST;
+            l.digits(x + 19 - width(HudGlyphs.NUM_TAG, HudGlyphs.ORDER, m, -1) / 2, HudGlyphs.NUM_TAG, HudGlyphs.ORDER, m, -1, GOLD);
         }
         return l.done();
     }

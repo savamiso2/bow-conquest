@@ -96,6 +96,30 @@ public final class PlayerListener implements Listener {
         if (e.getEntity() instanceof Player p && (match.god(p) || plugin.lobby() != null && plugin.lobby().in(p))) e.setCancelled(true);
     }
 
+    /** 試し打ちの的: 倒れない。矢なら人に当たった時と同じダメージを数字で出す。 */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onTarget(EntityDamageEvent e) {
+        if (!(e.getEntity() instanceof org.bukkit.entity.Mannequin t) || !t.getScoreboardTags().contains(Lobby.TARGET)) return;
+        e.setCancelled(true);
+        if (!(e instanceof EntityDamageByEntityEvent by) || !(by.getDamager() instanceof AbstractArrow a) || !(a.getShooter() instanceof Player shooter)) return;
+        boolean head = headshot(a, t);
+        plugin.lobby().hitTarget(t.getLocation().add(0, 2.2, 0), arrowDamage(a, head), head);
+        if (head) Sfx.to(shooter, "headshot", 1, 1);
+        else shooter.playSound(shooter, org.bukkit.Sound.ENTITY_ARROW_HIT_PLAYER, 0.6f, 1);
+        a.remove();
+    }
+
+    private static boolean headshot(AbstractArrow a, org.bukkit.entity.LivingEntity victim) {
+        return a.getLocation().getY() >= victim.getEyeLocation().getY() - 0.3;
+    }
+
+    /** 人に当たった時のダメージ。特殊矢は半分。 */
+    private static double arrowDamage(AbstractArrow a, boolean head) {
+        double dmg = (head ? 10 : 7) * a.getPersistentDataContainer().getOrDefault(K.FORCE, PersistentDataType.FLOAT, 1f);
+        if (!Arrow.NORMAL.id.equals(a.getPersistentDataContainer().getOrDefault(K.ARROW, PersistentDataType.STRING, Arrow.NORMAL.id))) dmg *= 0.5;
+        return Math.max(1, dmg);
+    }
+
     @EventHandler(priority = EventPriority.LOWEST)
     public void onLobbyFood(FoodLevelChangeEvent e) {
         if (e.getEntity() instanceof Player p && plugin.lobby() != null && plugin.lobby().in(p)) e.setCancelled(true);
@@ -135,13 +159,10 @@ public final class PlayerListener implements Listener {
             e.setCancelled(true);
             return;
         }
-        float force = arrow.getPersistentDataContainer().getOrDefault(K.FORCE, PersistentDataType.FLOAT, 1f);
         Arrow type = Arrow.byId(arrow.getPersistentDataContainer().getOrDefault(K.ARROW, PersistentDataType.STRING, "arrow"));
-        boolean head = arrow.getLocation().getY() >= victim.getEyeLocation().getY() - 0.3;
-        double dmg = (head ? 10 : 7) * force;
-        if (type != Arrow.NORMAL) dmg *= 0.5; // 特殊矢は人には半分
+        boolean head = headshot(arrow, victim);
         if (type == Arrow.CUT) of(victim).cut(victim, vr);
-        e.setDamage(Math.max(1, dmg));
+        e.setDamage(arrowDamage(arrow, head));
         if (head) Sfx.to(shooter, "headshot", 1, 1);
     }
 

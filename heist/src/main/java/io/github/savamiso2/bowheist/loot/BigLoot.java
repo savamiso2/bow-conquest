@@ -43,6 +43,27 @@ public final class BigLoot {
     boolean pinned;
     /** 最後に掴んでいたチーム（搬入の行き先）。 */
     public io.github.savamiso2.bowheist.game.Side lastSide;
+    /** 賞金首の宝（貼り紙が付き、壁ごしに光る）。 */
+    private boolean wanted;
+    private static final net.kyori.adventure.key.Key POSTER = net.kyori.adventure.key.Key.key("bowheist", "wanted");
+
+    /** 賞金首にする。両チームのどこからでも見える。 */
+    public void markWanted() {
+        wanted = true;
+        if (display != null && display.isValid()) {
+            display.setGlowing(true);
+            display.setGlowColorOverride(org.bukkit.Color.fromRGB(0xFFD75E));
+        }
+        if (label != null && label.isValid()) {
+            label.setSeeThrough(true);
+            label.setShadowed(false);
+            label.setBackgroundColor(org.bukkit.Color.fromARGB(0, 0, 0, 0));
+            label.setBrightness(new Display.Brightness(15, 15));
+            label.setViewRange(4);
+        }
+        refresh();
+    }
+
     /** 頭が最後に暴れた tick と、抜けた後つかめるようになる tick。 */
     int thrashTick = -100;
     public int slipUntil = -100;
@@ -570,7 +591,8 @@ public final class BigLoot {
                 label.text(Component.text(name == null ? "?" : name, NamedTextColor.WHITE));
             } else {
                 double f = condition();
-                label.text(Component.text("$" + value(), f > 0.66 ? Items.GOLD : f > 0.33 ? NamedTextColor.YELLOW : NamedTextColor.RED));
+                Component price = Component.text("$" + value(), f > 0.66 ? Items.GOLD : f > 0.33 ? NamedTextColor.YELLOW : NamedTextColor.RED);
+                label.text(!wanted ? price : Component.text().append(Component.text("\uE000", NamedTextColor.WHITE).font(POSTER)).append(Component.newline()).append(price).build());
             }
         }
     }

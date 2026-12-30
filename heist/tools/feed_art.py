@@ -62,6 +62,7 @@ HEART = [".kk...kk.", "kgGk.kggk", "kGgggggdk", "kggggggdk", ".kggggdk.", "..kgg
 
 
 def build(root, pack, skull):
+    import menu_art
     tex = os.path.join(pack, "assets", NS, "textures", "font", "hud")
     art = lambda n: Image.open(os.path.join(root, "hud", n + ".png")).convert("RGBA")
     providers, adv, names, code = [], [], {}, [0xE000]
@@ -90,7 +91,7 @@ def build(root, pack, skull):
         sheet(name, s, y(0))
     sheet("ICON", [pads(i, 11) for i in (
         result_art.pic(BOW, {"k": INK, "w": rgb("#b9793a"), "g": rgb("#7a4a20"), "s": rgb("#e8e0d0"), "r": rgb("#e0584a"), "a": rgb("#ffffff")}),
-        skull, result_art.pic(HEART, {"k": INK, "g": rgb("#5fce6e"), "G": rgb("#d4ffd0"), "d": rgb("#2f8a46")}), art("coin").crop(art("coin").getbbox()), art("gate"))], y(1))
+        skull, result_art.pic(HEART, {"k": INK, "g": rgb("#5fce6e"), "G": rgb("#d4ffd0"), "d": rgb("#2f8a46")}), art("coin").crop(art("coin").getbbox()), art("gate"), menu_art.mini())], y(1))
     sheet("ASCII", [letter5x7(c) for c in FONT], y(3))
     order = "".join(sorted(set("".join(PHRASES.values()))))
     sheet("JP", [kanji(c) for c in order], y(2), True)

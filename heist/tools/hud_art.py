@@ -193,6 +193,11 @@ def build(root, pack):
         for x in range(3):
             colon.putpixel((x, y), (255, 255, 255, 255) if x == 1 and y in (2, 3, 5, 6) else (20, 14, 14, 255))
     mid.append(colon)
+    dot = Image.new("RGBA", (7, 9))
+    for y in (6, 7, 8):
+        for x in range(3):
+            dot.putpixel((x, y), (255, 255, 255, 255) if (x, y) == (1, 7) else (20, 14, 14, 255))
+    mid.append(dot)
     skull = Image.new("RGBA", (9, 9))
     for y, r in enumerate(SKULL):
         for x, c in enumerate(r):
@@ -203,7 +208,7 @@ def build(root, pack):
     sheet("BAND", [panel(182, 17, [(5, 61), (66, 122), (127, 176)])], low(0), "band")
     sheet("BAND_CARRY", [panel(182, 17, [(5, 61), (66, 176)])], low(0), "band_carry")
     sheet("BAND_DOWN", [panel(182, 17, [(5, 45), (50, 135), (140, 176)])], low(0), "band_down")
-    sheet("TAG", [panel(62, 17, [(5, 56)])], tag(0), "tag")
+    sheet("TAG", [panel(62, 17, [(5, 56)]), panel(38, 17, [(5, 32)])], tag(0), "tag")
 
     sheet("PIPS", cells("pips", 3), top(3), "pips")
     sheet("LEAD", cells("lead"), top(2), "lead")
@@ -251,6 +256,6 @@ def build(root, pack):
     esc = lambda s: '"' + "".join("\\u%04X" % ord(c) for c in s) + '"'
     out = ["package io.github.savamiso2.bowheist.hud;", "", "/** tools/hud_art.py が書き出す。手で直さない。 */", "final class HudGlyphs {", "    private HudGlyphs() {}", "",
            "    static final int BASE = 0xE000;", "    /** 文字ごとの送り幅（px）。 */", "    static final int[] ADV = {" + ", ".join(map(str, adv)) + "};", "",
-           '    /** 数字の並び。 */', '    static final String ORDER = "0123456789,mx+-:", CLOCK_ORDER = "0123456789:";']
+           '    /** 数字の並び。 */', '    static final String ORDER = "0123456789,mx+-:.", CLOCK_ORDER = "0123456789:";']
     out += [f"    static final String {k} = {esc(v)};" for k, v in names.items()] + ["}", ""]
     open(os.path.join(root, "src", "main", "java", "io", "github", "savamiso2", "bowheist", "hud", "HudGlyphs.java"), "w", encoding="utf8").write("\n".join(out))
