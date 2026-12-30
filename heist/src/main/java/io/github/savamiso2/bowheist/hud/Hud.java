@@ -281,7 +281,7 @@ public final class Hud {
         for (int i = 0; i < Math.min(3, maxHits); i++) l.glyph(-24 + i * 8, HudGlyphs.LIVES, i < hits ? 0 : 1, i < hits ? GOLD : WHITE);
         l.right(40, HudGlyphs.NUM_DOWN, clock(seconds), WHITE);
         l.bar(-46, HudGlyphs.DOWN_LINE, part(left, 90), ALERT);
-        notice(l, notice != null ? notice : new Notice(hits > 0 ? "味方が頭を搬入口へ運ぶか、時間が来ると復活" : "頭が壊された。時間が来ると復活", WHITE), ABOVE);
+        notice(l, notice, ABOVE);
         return l.done();
     }
 

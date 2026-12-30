@@ -1513,8 +1513,7 @@ public final class Match {
             return Hud.down(r.head == null ? 0 : BigTypeHp.HEAD - r.head.headHits, BigTypeHp.HEAD, left / (double) Math.max(1, total), (left + 19) / 20, notice);
         }
         if (phase == Phase.ROUND && r.state == Raider.State.HEAD) {
-            if (notice == null) notice = r.head != null && r.head.held() ? new Hud.Notice("持たれている。スニークを離すと体に戻る", Hud.GOLD)
-                    : new Hud.Notice("スニークを離すと体に戻る  移動キーで転がる", Hud.WHITE);
+            if (notice == null && practice) notice = new Hud.Notice("スニークを離すと体に戻る  移動キーで転がる", Hud.WHITE);
             return Hud.tucked(hearts(p), notice);
         }
         Hud.Carry carry = null;
@@ -1522,7 +1521,6 @@ public final class Match {
             BigLoot b = r.carrying;
             int need = b.isHead() ? 1 : (int) Math.ceil(b.mass * BigLoot.G / LootManager.STRENGTH);
             carry = new Hud.Carry(b.isHead() ? -1 : b.value(), b.condition(), b.grabbers.size(), need);
-            if (notice == null && (!practice || b.grabbers.size() < need) && tick - r.carryTick < 60) notice = new Hud.Notice(b.grabbers.size() < need ? "重い。あと" + (need - b.grabbers.size()) + "人いると持ち上がる" : "ホイールで距離  右クリックで投げる  シフト+左で降ろす", Hud.WAIT);
         }
         if (notice == null && phase == Phase.LOADOUT) notice = new Hud.Notice(round == 0 && tick / 80 % 2 == 0 ? "戦利品を自分の搬入口へ運ぶ  3ラウンドの合計で勝負" : "Fで特殊矢を選び直す", Hud.GOLD);
         if (notice == null && practice) notice = practiceHint(p, r);
