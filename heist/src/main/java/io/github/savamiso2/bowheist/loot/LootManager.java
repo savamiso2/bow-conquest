@@ -116,22 +116,51 @@ public final class LootManager {
             if (t == BigType.IDOL) t = BigType.CROWN;
             Location a = place(f, s.loc(), t);
             if (a == null) continue;
-            int v = (int) Math.round((t.minValue + rnd.nextInt(t.maxValue - t.minValue + 1)) * mult(f));
+            int v = value(t, f);
             Location b = Dungeon.mirror(f, a);
             b.setYaw(a.getYaw() + 180);
-            List<BigLoot> out = new ArrayList<>();
-            for (Location at : List.of(a, b)) {
-                org.bukkit.util.RayTraceResult roof = f.world.rayTraceBlocks(at.clone().add(0, 1, 0), new Vector(0, 1, 0), 13);
-                double up = Math.max(0, (roof == null ? 13 : roof.getHitPosition().getY() - at.getY() - 1) - t.hy * 2);
-                BigLoot l = spawnBig(t, v, at.clone().add(0, up, 0), null);
-                l.graceUntil = match.tick() + 120; // 落ちた衝撃では傷まない
-                l.glow(true);
-                out.add(l);
-                f.world.spawnParticle(Particle.END_ROD, at.clone().add(0, up / 2, 0), 40, 0.2, up / 4, 0.2, 0.01);
-            }
-            return out;
+            return List.of(drop(f, t, v, a), drop(f, t, v, b));
         }
         return List.of();
+    }
+
+    private int value(BigType t, Floor f) {
+        return (int) Math.round((t.minValue + rnd.nextInt(t.maxValue - t.minValue + 1)) * mult(f));
+    }
+
+    /** at の天井近くから落とす。落ちて少しの間は光り、落ちた衝撃では傷まない。 */
+    private BigLoot drop(Floor f, BigType t, int v, Location at) {
+        org.bukkit.util.RayTraceResult roof = f.world.rayTraceBlocks(at.clone().add(0, 1, 0), new Vector(0, 1, 0), 13);
+        double up = Math.max(0, (roof == null ? 13 : roof.getHitPosition().getY() - at.getY() - 1) - t.hy * 2);
+        BigLoot l = spawnBig(t, v, at.clone().add(0, up, 0), null);
+        l.graceUntil = match.tick() + 120;
+        l.glow(true);
+        f.world.spawnParticle(Particle.END_ROD, at.clone().add(0, up / 2, 0), 40, 0.2, up / 4, 0.2, 0.01);
+        return l;
+    }
+
+    /** side の陣地側だけに n 個出す（負けている側へのおまけ）。1人で運べる物だけ。fall なら天井から落とす。 */
+    public List<BigLoot> extra(Floor f, Side side, int n, boolean fall) {
+        List<Floor.Spot> spots = new ArrayList<>(f.spots);
+        spots.removeIf(s -> s.zone() == Floor.Zone.TOP || nearPad(f, s.loc()));
+        java.util.Collections.shuffle(spots, rnd);
+        spots.sort(java.util.Comparator.comparingInt(s -> s.zone() == Floor.Zone.MIDDLE ? 0 : 1)); // なるべく陣地と真ん中の間
+        Vector home = f.spawn.get(side).toVector(), away = f.spawn.get(side.other()).toVector();
+        List<BigLoot> out = new ArrayList<>();
+        for (Floor.Spot s : spots) {
+            if (out.size() >= n) break;
+            BigType t = pick(BigType.MIDDLE);
+            if (t == BigType.IDOL || t.mass * BigLoot.GRAVITY > STRENGTH) t = BigType.CROWN;
+            Location a = place(f, s.loc(), t);
+            if (a == null) continue;
+            if (a.toVector().distanceSquared(home) > a.toVector().distanceSquared(away)) {
+                float yaw = a.getYaw() + 180;
+                a = Dungeon.mirror(f, a);
+                a.setYaw(yaw);
+            }
+            out.add(fall ? drop(f, t, value(t, f), a) : spawnBig(t, value(t, f), a, null));
+        }
+        return out;
     }
 
     /** 重さを変えて全部を起こす。up を付けると浮き上がる。until まで割れない。 */

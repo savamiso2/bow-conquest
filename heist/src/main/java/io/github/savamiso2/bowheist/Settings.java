@@ -20,7 +20,7 @@ public final class Settings {
     public final String packHost, packUrl, packPrompt;
     public final String lobbyWorld;
     /** 逆転の仕組み: 賞金首の宝と、負けた側の倍率。 */
-    public final boolean wanted, boost;
+    public final boolean wanted, boost, loot;
     /** ON になっている特殊イベント。 */
     public final java.util.Set<io.github.savamiso2.bowheist.game.GameEvent> events = java.util.EnumSet.noneOf(io.github.savamiso2.bowheist.game.GameEvent.class);
     public final boolean lobbyEnabled, lobbyAutoStart;
@@ -46,6 +46,7 @@ public final class Settings {
         restSeconds = c.getInt("delivery.rest-seconds", 3);
         wanted = c.getBoolean("comeback.wanted", true);
         for (var e : io.github.savamiso2.bowheist.game.GameEvent.values()) if (c.getBoolean(e.path, true)) events.add(e);
+        loot = c.getBoolean("comeback.loot", true);
         boost = c.getBoolean("comeback.boost", true);
         packEnabled = c.getBoolean("resource-pack.enabled", true);
         packPort = c.getInt("resource-pack.port", 8163);

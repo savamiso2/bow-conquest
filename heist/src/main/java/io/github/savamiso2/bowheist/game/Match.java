@@ -360,6 +360,7 @@ public final class Match {
         eventAt = tick + (int) (s().roundSeconds * 20 * (0.31 + rnd.nextDouble() * 0.13));
         Dungeon.gates(f, false);
         loot.populate(f);
+        if (trailing() != null) loot.extra(f, trailing(), 2, false);
         // 最初の搬入口を予告しておく
         for (Side s : Side.values()) {
             int n = pick(f, s, -1);
@@ -634,7 +635,15 @@ public final class Match {
         // 追加の戦利品
         if (reinforced < s().reinforceAt.length && elapsed >= s().reinforceAt[reinforced] * 20) {
             reinforced++;
-            if (loot.reinforce() != null) {
+            Side poor = trailing();
+            List<BigLoot> more = poor == null ? List.of() : loot.extra(f, poor, 1, true);
+            for (BigLoot b : more) {
+                Sfx.at(b.location(), "gate_soon", 1.6, 1.3);
+                Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                    if (!dark()) b.glow(false);
+                }, 100);
+            }
+            if (loot.reinforce() != null || !more.isEmpty()) {
                 for (Raider r : raiders.values()) {
                     Player p = r.player();
                     if (p != null) Sfx.to(p, "gate_soon", 0.8, 0.85);
@@ -746,7 +755,8 @@ public final class Match {
             }
             case RAIN -> {
                 if (t == 30 || t == 50 || t == 70) {
-                    List<BigLoot> l = loot.rain(f, t != 50);
+                    Side poor = trailing(); // 負けている側に4つ、勝っている側に2つ。同点なら3つずつ
+                    List<BigLoot> l = t == 50 && poor != null ? loot.extra(f, poor, 2, true) : loot.rain(f, t != 50);
                     fallen.addAll(l);
                     for (BigLoot b : l) Sfx.at(b.location(), "gate_soon", 1.6, 1.3);
                 }
@@ -972,6 +982,12 @@ public final class Match {
     public static final double BOOST = 1.3;
     /** 前のラウンドで稼ぎが少なかったチーム。1ラウンド目と引き分けの後はなし。 */
     private Side behind;
+
+    /** 今の得点で負けているチーム。同点か、OFF の時は null。 */
+    private Side trailing() {
+        int gap = vault(Side.RED) - vault(Side.BLUE);
+        return !s().loot || gap == 0 ? null : gap > 0 ? Side.BLUE : Side.RED;
+    }
 
     private int boosted(Side side, int v) {
         return side == behind && s().boost ? (int) Math.round(v * BOOST) : v;

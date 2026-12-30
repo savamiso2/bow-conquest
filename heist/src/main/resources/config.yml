@@ -24,9 +24,10 @@ events:
   rain: true                # 宝の雨: 真ん中に宝が落ちてくる
   gravity: true             # 無重力（20秒）: 人も宝も軽くなり、ぶつけても割れない
 
-# 逆転の仕組み。試合中でも /heist wanted on|off と /heist boost on|off で変えられる（ここに書き込まれる）
+# 逆転の仕組み。試合中でも /heist wanted on|off と /heist boost on|off、/heist loot on|off で変えられる（ここに書き込まれる）
 comeback:
   wanted: true              # 特殊イベントの1つ。宝1つが WANTED になり、運び込むと相手の得点の2割を奪う
+  loot: true                # 得点で負けているチームの陣地に、宝が多く出る（ラウンド開始・途中の追加・宝の雨）
   boost: true               # 前のラウンドで負けたチームは、次のラウンドの稼ぎが1.3倍
 
 # 搬入口はチームごとに1つ。自陣の候補3か所を時間で移る（両チーム同時）。敵の搬入口には運び込めない。
