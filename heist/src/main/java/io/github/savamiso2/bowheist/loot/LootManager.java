@@ -101,9 +101,13 @@ public final class LootManager {
     public Location reinforce() {
         if (floor == null || unused.isEmpty()) return null;
         unused.sort((a, b) -> (b.zone() == Floor.Zone.CENTER ? 1 : 0) - (a.zone() == Floor.Zone.CENTER ? 1 : 0));
-        Floor.Spot s = unused.removeFirst();
-        bothBig(floor, s, centerType(), mult(floor) * 1.1);
-        return s.loc();
+        while (!unused.isEmpty()) { // ふさがっている場所は飛ばす
+            Floor.Spot s = unused.removeFirst();
+            int before = bigs.size();
+            bothBig(floor, s, centerType(), mult(floor) * 1.1);
+            if (bigs.size() > before) return s.loc();
+        }
+        return null;
     }
 
     /** 宝の雨の1回ぶん: 真ん中寄りの場所に、点対称の1組を天井近くから落とす。落とした物を返す。 */
