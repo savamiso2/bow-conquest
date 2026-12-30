@@ -14,15 +14,15 @@ import java.util.UUID;
 /**
  * 画面の右上のお知らせ（倒した・倒れた・復活・運び込んだ）。チャットの代わり。
  * 2本目のボスバーの名前として出し、右端へ寄せるのと出入りの動きは tools/shaders/text.vsh（色 251）が描く。
- * 文は出さず、絵と名前と数字だけ。絵は tools/feed_art.py。
+ * 文は「搬入口が移った」だけで、あとは絵と名前と数字。絵は tools/feed_art.py。
  */
 public final class Feed {
     /** 1つを出しておく長さ（tick）。text.vsh の 100 と同じ。 */
     public static final int LIFE = 100;
     private static final int ROWS = 5, NAME = 12, EDGE = 4;
     private static final Key FONT = Key.key("bowheist", "feed");
-    private static final int WHITE = 0, GOLD = 1, ALERT = 2, RED = 7, BLUE = 8;
-    private static final int BOW = 0, SKULL = 1, HEART = 2, COIN = 3;
+    private static final int WHITE = 0, GOLD = 1, ALERT = 2, OPEN = 3, RED = 7, BLUE = 8;
+    private static final int BOW = 0, SKULL = 1, HEART = 2, COIN = 3, GATE = 4;
 
     /** 部品: 字（icon が負）か絵。 */
     private record Part(String text, int icon, int tint) {}
@@ -73,6 +73,10 @@ public final class Feed {
     public void banked(int tick, UUID by, String byName, int value, Side side) {
         if (by == null) add(tick, List.of(), icon(COIN, WHITE), text(Glyph.money(value), team(side)));
         else add(tick, List.of(by), name(byName, side), icon(COIN, WHITE), text(Glyph.money(value), GOLD));
+    }
+
+    public void padsMoved(int tick) {
+        add(tick, List.of(), icon(GATE, WHITE), text(FeedGlyphs.MOVED_TEXT, OPEN));
     }
 
     public void clear() {
@@ -137,12 +141,13 @@ public final class Feed {
     private static char find(char c) {
         int i = FeedGlyphs.ASCII_ORDER.indexOf(c);
         if (i >= 0) return FeedGlyphs.ASCII.charAt(i);
-        return FeedGlyphs.ASCII.charAt(FeedGlyphs.ASCII_ORDER.indexOf('?'));
+        i = FeedGlyphs.JP_ORDER.indexOf(c);
+        return i >= 0 ? FeedGlyphs.JP.charAt(i) : FeedGlyphs.ASCII.charAt(FeedGlyphs.ASCII_ORDER.indexOf('?'));
     }
 
     private static int adv(char c) {
         if (c == ' ') return 4;
-        return FeedGlyphs.ADV[find(c) - 0xE000] - 1;
+        return FeedGlyphs.JP_ORDER.indexOf(c) >= 0 ? 8 : FeedGlyphs.ADV[find(c) - 0xE000] - 1;
     }
 
     private static int width(Part p) {

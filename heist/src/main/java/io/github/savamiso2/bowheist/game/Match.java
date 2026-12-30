@@ -718,6 +718,7 @@ public final class Match {
             Player p = r.player();
             if (p != null) Sfx.to(p, "gate", 0.9, 1);
         }
+        if (!first) feed.padsMoved(tick); // 最初に開いた時は出さない
         // 一斉復活
         for (Raider r : raiders.values()) {
             if (r.state != Raider.State.DOWN) continue;

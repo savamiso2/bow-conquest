@@ -1,11 +1,12 @@
 """右上のお知らせの文字（フォント bowheist:feed）と、煙の目印（bowheist:beam に足す1文字）を作る。hud_art.py から呼ばれる。
 重ねる順番が変わらないよう、板・絵・字を全部このフォントに入れ、1枚 256x256 に収める。並びと送り幅は hud/FeedGlyphs.java に書き出す。
-文は出さない方針なので、入れるのは英数字（名前と値段）だけ。"""
+文は出さない方針。例外は PHRASES の1つだけ（ご主人の希望）。"""
 import json, os
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFont
 import result_art
-from result_art import FONT, GOLD, INK, NS, letter5x7, pages, rgb
+from result_art import FONT, GOLD, INK, NS, UNIFONT, letter5x7, pages, rgb
 
+PHRASES = {"MOVED": "搬入口が移った"}
 HEIGHT = 13
 
 
@@ -43,6 +44,19 @@ def strip(own):
     return out
 
 
+def kanji(c):
+    m = Image.new("1", (16, 16))
+    d = ImageDraw.Draw(m)
+    d.fontmode = "1"
+    d.text((0, 0), c, font=ImageFont.truetype(UNIFONT, 16), fill=1)
+    im = Image.new("RGBA", (16, 16))
+    for y in range(16):
+        for x in range(16):
+            if m.getpixel((x, y)):
+                im.putpixel((x, y), (255, 255, 255, 255))
+    return im
+
+
 BOW = ["...........", ".kkk.......", ".kwwkk.....", "..kgkwk....", "...kgkwk.kk", "kkkkkkkwkak", "krrssssssaa", "kkkkkkkwkak", "...kgkwk.kk", "..kgkwk....", ".kwwkk....."]
 HEART = [".kk...kk.", "kgGk.kggk", "kGgggggdk", "kggggggdk", ".kggggdk.", "..kggdk..", "...kdk...", "....k....", "........."]
 
@@ -76,8 +90,10 @@ def build(root, pack, skull):
         sheet(name, s, y(0))
     sheet("ICON", [pads(i, 11) for i in (
         result_art.pic(BOW, {"k": INK, "w": rgb("#b9793a"), "g": rgb("#7a4a20"), "s": rgb("#e8e0d0"), "r": rgb("#e0584a"), "a": rgb("#ffffff")}),
-        skull, result_art.pic(HEART, {"k": INK, "g": rgb("#5fce6e"), "G": rgb("#d4ffd0"), "d": rgb("#2f8a46")}), art("coin").crop(art("coin").getbbox()))], y(1))
+        skull, result_art.pic(HEART, {"k": INK, "g": rgb("#5fce6e"), "G": rgb("#d4ffd0"), "d": rgb("#2f8a46")}), art("coin").crop(art("coin").getbbox()), art("gate"))], y(1))
     sheet("ASCII", [letter5x7(c) for c in FONT], y(3))
+    order = "".join(sorted(set("".join(PHRASES.values()))))
+    sheet("JP", [kanji(c) for c in order], y(2), True)
     n = pages(providers, tex)
     if n > 1:
         raise SystemExit(f"feed の字が多すぎて1枚に収まらない: {n}")
@@ -85,7 +101,7 @@ def build(root, pack, skull):
     esc = lambda s: '"' + "".join("\\u%04X" % ord(c) for c in s) + '"'
     out = ["package io.github.savamiso2.bowheist.hud;", "", "/** tools/feed_art.py が書き出す。手で直さない。 */", "final class FeedGlyphs {", "    private FeedGlyphs() {}", "",
            "    /** 文字ごとの送り幅（px）。 */", "    static final int[] ADV = {" + ", ".join(map(str, adv)) + "};", "",
-           f'    static final String ASCII_ORDER = "{"".join(FONT)}";']
+           f'    static final String ASCII_ORDER = "{"".join(FONT)}", JP_ORDER = "{order}";']
     out += [f"    static final String {k} = {esc(v)};" for k, v in names.items()]
-    out += ["}", ""]
+    out += [f'    static final String {k}_TEXT = "{v}";' for k, v in PHRASES.items()] + ["}", ""]
     open(os.path.join(root, "src", "main", "java", "io", "github", "savamiso2", "bowheist", "hud", "FeedGlyphs.java"), "w", encoding="utf8").write("\n".join(out))
