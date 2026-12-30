@@ -48,7 +48,8 @@ S = {
     "release": lambda: [h("place", .7, r=.8), h("cloth", .3, .02)],
     "throw": lambda: [h("swing", .8), h("cloth", .5)],
     "snap": lambda: [h("string", .8, r=.7), h("cloth", .5, .03)],                      # 引っぱりすぎて手が外れた
-    "tug": lambda: [h("creak", .8, r=.55, lp=2500), h("belt", .4, .1, .7)],            # 綱引き
+    "tug": lambda: [h("cloth", .7, r=.8, lp=900), h("leather", .6, .06, .7, lp=900), h("leather", .4, .22, .65, lp=800)],   # 綱引き（きしみは耳ざわりなので使わない）
+    "tuck": lambda: [h("cloth", .6, r=1.1, len=.22, lp=1600)],                         # スニークで頭になる・戻る
     "idol": lambda: [h("idol", .6, r=.95)],
     "crack": lambda: [h("glassL", .5, len=.4, r=.85), h("woodL", .3, r=.8)],
     # 搬入

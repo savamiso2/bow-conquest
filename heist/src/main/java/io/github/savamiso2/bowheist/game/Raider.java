@@ -62,6 +62,9 @@ public final class Raider {
     /** 前の tick にスニークしていたかと、その時の場所。 */
     public boolean sneaking;
     public org.bukkit.Location lastAt;
+    /** 前の tick に押していたキーと、つかまれて暴れた量。 */
+    int keys;
+    double struggle;
     public int downTick;
 
     public int banked;       // この試合で運び込んだ合計

@@ -246,6 +246,31 @@ public final class LootManager {
         b.impulse(new org.joml.Vector3d(x, 0.35, z).mul(0.075 * b.mass), new org.joml.Vector3d(0, 0.2, 0));
     }
 
+    /** つかまれた頭が、押したキーの向きへもがく。power は 0〜1（抜けるまでの近さ）。 */
+    public void thrash(BigLoot b, double x, double z, double power, int now) {
+        double k = (0.09 + 0.09 * power) * b.mass;
+        double a = rnd.nextDouble() * Math.PI * 2; // 横を押していない時（ジャンプなど）も左右に振れる
+        b.impulse(new org.joml.Vector3d(x + Math.cos(a) * 0.4, 0.5, z + Math.sin(a) * 0.4).mul(k), new org.joml.Vector3d(Math.sin(a) * 0.12, 0.15, Math.cos(a) * 0.12));
+        b.thrashTick = now;
+    }
+
+    /** 暴れた頭が全員の手から抜けて、つかんでいた人から離れる向きへ飛び出す。 */
+    public void slip(BigLoot b, int until) {
+        org.joml.Vector3d away = new org.joml.Vector3d();
+        for (UUID u : new ArrayList<>(b.grabbers.keySet())) {
+            Player p = org.bukkit.Bukkit.getPlayer(u);
+            if (p != null) {
+                Location l = p.getLocation();
+                away.add(b.pos.x - l.getX(), 0, b.pos.z - l.getZ());
+                Sfx.to(p, "snap", 0.7, 1);
+            }
+            release(b, u);
+        }
+        if (away.lengthSquared() > 1e-4) away.normalize(0.2);
+        b.vel.set(away.x, 0.25, away.z);
+        b.slipUntil = until;
+    }
+
     /** 頭のまま小さく跳ねる。 */
     public boolean hop(BigLoot b) {
         if (b.held() || b.pinned || !b.grounded() && !b.wet()) return false;
@@ -482,9 +507,9 @@ public final class LootManager {
             // 綱引き: 敵味方が同時に掴んで3秒たつと、2秒ごとに張力でひびが入る
             if (sides(b).size() == 2) {
                 if (b.tugSince < 0) b.tugSince = now;
-                if ((now - b.tugSince) % 24 == 0) Sfx.at(b.location(), "tug", 1.1, 1);
-                if (now - b.tugSince >= 60 && (now - b.tugSince) % 40 == 0 && !match.onOpenPad(b)) {
-                    Sfx.at(b.location(), "crack", 1, 1);
+                if ((now - b.tugSince) % 40 == 0) Sfx.at(b.location(), "tug", 0.4, 0.95 + rnd.nextDouble() * 0.1);
+                if (now - b.tugSince >= 60 && (now - b.tugSince) % 40 == 20 && !match.onOpenPad(b)) {
+                    Sfx.at(b.location(), "crack", 0.6, 1);
                     hurt(b, b.hitFraction(), null);
                     if (!bigs.contains(b)) continue;
                 }
@@ -532,7 +557,7 @@ public final class LootManager {
                 b.torque.add(new org.joml.Vector3d(r).cross(f));
                 b.wake();
                 Raider holder = match.raider(p);
-                grabBeams.show(p, holder == null ? Side.RED : holder.side, target, gp, Math.min(1, f.length() / STRENGTH), b.tugSince >= 0 || g.far > 0 && now % 6 < 3, now);
+                grabBeams.show(p, holder == null ? Side.RED : holder.side, target, gp, Math.min(1, f.length() / STRENGTH), b.tugSince >= 0 || now - b.thrashTick < 5 || g.far > 0 && now % 6 < 3, now);
             }
 
             b.climb = b.held() && able(b) >= LIFTS ? Math.min(able(b), 1) * 0.18 : 0; // 重すぎる物は、人数が足りないと段を上がれない
@@ -548,7 +573,7 @@ public final class LootManager {
                 if (!b.isHead()) hurt(b, b.hitFraction() * (hurt > 0.6 ? 2 : 1), null);
                 if (!bigs.contains(b)) continue;
             } else if (impact > 0.1) {
-                Sfx.loot(b.location(), "bump", b.type, Math.min(1, impact * 3), 1);
+                Sfx.loot(b.location(), "bump", b.type, Math.min(1, impact * 3) * (b.live ? 0.35 : 1), 1);
             }
             bumpPlayers(b, now);
             if (!b.asleep || b.held()) b.sync();

@@ -246,6 +246,13 @@
    "bowheist:throw_2"
   ]
  },
+ "tuck": {
+  "sounds": [
+   "bowheist:tuck_0",
+   "bowheist:tuck_1",
+   "bowheist:tuck_2"
+  ]
+ },
  "tug": {
   "sounds": [
    "bowheist:tug_0",

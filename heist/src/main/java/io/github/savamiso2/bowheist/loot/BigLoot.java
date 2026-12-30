@@ -43,6 +43,9 @@ public final class BigLoot {
     boolean pinned;
     /** 最後に掴んでいたチーム（搬入の行き先）。 */
     public io.github.savamiso2.bowheist.game.Side lastSide;
+    /** 頭が最後に暴れた tick と、抜けた後つかめるようになる tick。 */
+    int thrashTick = -100;
+    public int slipUntil = -100;
     /** 敵味方が同時に掴み始めた tick（綱引き）。 */
     public int tugSince = -1;
     public final World world;

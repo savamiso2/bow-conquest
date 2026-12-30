@@ -902,8 +902,14 @@ public final class Match {
         // 走る・跳ぶ勢いを頭に引きつぐ
         Vector v = last == null || last.getWorld() != l.getWorld() ? new Vector() : l.toVector().subtract(last.toVector());
         if (v.lengthSquared() > 1) v.zero();
+        if (v.getY() > 0) v.setY(v.getY() * RISE); // 頭は落ちるのが遅いので、跳んだ高さが同じになるように
         tuck(p, r, v);
     }
+
+    /** 人の重力（0.08）と頭の重力の差を、跳ぶ高さでそろえる倍率。 */
+    private static final double RISE = Math.sqrt(BigLoot.G / 0.08);
+    /** 足元から、頭になった時の頭の底までの高さ。 */
+    private static final double TUCK_UP = 1.15;
 
     public void tuck(Player p, Raider r, Vector speed) {
         if (phase != Phase.ROUND || !r.alive()) return;
@@ -913,15 +919,17 @@ public final class Match {
         r.ran = tick - r.ranTick <= 5; // スニークを押すと走りが先に止まるので、少し前まで見る
         r.runUntil = -1;
         r.stuckSince = -1;
+        r.keys = keys(p.getCurrentInput());
+        r.struggle = 0;
         r.tuckedAt = p.getLocation();
-        r.head = loot.spawnHead(p, p.getLocation().add(0, 1.15, 0), speed, true); // 頭のあった高さから落ちる
+        r.head = loot.spawnHead(p, p.getLocation().add(0, TUCK_UP, 0), speed, true); // 頭のあった高さから落ちる
         p.closeInventory();
         p.setGameMode(GameMode.SPECTATOR);
         r.eyeLift = EYE_START;
         viewFrom(p, r);
         lowSent.remove(r.id);
         p.getWorld().spawnParticle(Particle.POOF, p.getLocation().add(0, 0.9, 0), 10, 0.2, 0.5, 0.2, 0.02);
-        Sfx.at(p.getLocation(), "lift", 0.7, 1.2);
+        Sfx.at(p.getLocation(), "tuck", 0.22, 1);
     }
 
     /** 頭になっている間: 視点がついていき、移動キーで転がり、ジャンプで跳ねる。スニークを離したら戻る。 */
@@ -934,6 +942,7 @@ public final class Match {
         }
         BigLoot h = r.head;
         org.bukkit.Input in = p.getCurrentInput(); // 乗っている間は isSneaking が消えるので、押しているキーを見る
+        struggle(p, r, in);
         if (in.isSneak() || h.held()) r.stuckSince = -1;
         else if (tick - r.tuckTick >= 2) {
             if (untuck(p, r)) return;
@@ -950,6 +959,45 @@ public final class Match {
         }
         if (in.isJump() && tick - r.hopTick > 12 && loot.hop(h)) r.hopTick = tick;
         viewFrom(p, r);
+    }
+
+    /** 暴れて抜けるまでのキーを押す回数の目安と、1tickごとに落ち着く量（ゆっくり押しても抜けない）。 */
+    private static final double BREAK_FREE = 10, CALM = 0.06;
+    /** 抜けた後、つかみ直せない時間（tick）。 */
+    private static final int SLIPPERY = 30;
+
+    /** 今押している移動・ジャンプ・スニークキー（1ビットずつ）。 */
+    private static int keys(org.bukkit.Input in) {
+        return (in.isForward() ? 1 : 0) | (in.isBackward() ? 2 : 0) | (in.isLeft() ? 4 : 0) | (in.isRight() ? 8 : 0) | (in.isJump() ? 16 : 0) | (in.isSneak() ? 32 : 0);
+    }
+
+    /** つかまれている間にキーを連打すると頭が暴れ、続けると手から抜ける。 */
+    private void struggle(Player p, Raider r, org.bukkit.Input in) {
+        int now = keys(in), fresh = now & ~r.keys;
+        r.keys = now;
+        BigLoot h = r.head;
+        if (!h.held()) {
+            r.struggle = 0;
+            return;
+        }
+        r.struggle = Math.max(0, r.struggle - CALM);
+        if (fresh == 0) return;
+        r.struggle += Integer.bitCount(fresh);
+        if (r.struggle < BREAK_FREE) {
+            double yaw = Math.toRadians(p.getLocation().getYaw());
+            double f = (fresh & 1) - (fresh >> 1 & 1), s = (fresh >> 2 & 1) - (fresh >> 3 & 1);
+            loot.thrash(h, -Math.sin(yaw) * f + Math.cos(yaw) * s, Math.cos(yaw) * f + Math.sin(yaw) * s, r.struggle / BREAK_FREE, tick);
+            Sfx.at(h.location(), "tuck", 0.3, 1.2);
+            return;
+        }
+        r.struggle = 0;
+        List<UUID> all = new ArrayList<>(h.grabbers.keySet());
+        loot.slip(h, tick + SLIPPERY);
+        for (UUID u : all) {
+            onCarryLost(u);
+            Raider o = raiders.get(u);
+            if (o != null) o.grabLockUntil = Math.max(o.grabLockUntil, tick + SLIPPERY);
+        }
     }
 
     /** 倒れた人は自分で動けないので、頭が水に浮いたままなら、最後に立っていた陸へ流れ着く。 */
@@ -970,7 +1018,10 @@ public final class Match {
         BigLoot h = r.head;
         if (h.held()) r.tuckTick = -100;
         else if (!h.grounded() && !h.afloat() && tick - r.tuckTick > 12) return false; // なった直後なら、落ちきる前でも戻れる
-        Location at = standing(h.location().subtract(0, h.half.y, 0));
+        boolean air = !h.grounded() && !h.afloat();
+        Location at = standing(air ? feetBelow(h) : h.location().subtract(0, h.half.y, 0));
+        // 頭は立っていた時の頭の高さに出るので、空中で足をそこに置くと、くり返すだけで上へ登れてしまう
+        if (at != null && air && r.tuckedAt != null && at.getY() > Math.max(r.tuckedAt.getY(), h.pos.y - h.half.y - TUCK_UP) + 0.05) at = null;
         if (at == null) {
             if (tick % 20 == 0) refuse(p);
             return false;
@@ -979,6 +1030,7 @@ public final class Match {
         body(p, r, at);
         // 転がっていた勢いと、走っていた状態を体に引きつぐ
         if (go.length() > 0.28) go.normalize().multiply(0.28);
+        if (air) go.setY(Math.min(0, h.vel.y)); // 落ちている途中なら、そのまま落ちる
         if (go.length() > 0.03) p.setVelocity(go);
         if (r.ran || p.getCurrentInput().isSprint()) {
             r.runUntil = tick + 5;
@@ -986,6 +1038,14 @@ public final class Match {
             keepRunning(p, r);
         }
         return true;
+    }
+
+    /** 空中の頭から体に戻る時の足元: 頭の下に体を戻した高さ。床があればその上。 */
+    private static Location feetBelow(BigLoot h) {
+        Location bottom = h.location().subtract(0, h.half.y, 0);
+        org.bukkit.util.RayTraceResult floor = bottom.getWorld().rayTraceBlocks(bottom, new Vector(0, -1, 0), TUCK_UP, org.bukkit.FluidCollisionMode.NEVER, true);
+        bottom.setY(floor == null ? bottom.getY() - TUCK_UP : floor.getHitPosition().getY());
+        return bottom;
     }
 
     /** 体に戻った直後、前キーを押したままなら走らせる。画面側が受け取りそこねることがあるので、数tickは見直す。 */
@@ -1009,7 +1069,7 @@ public final class Match {
         p.setGameMode(GameMode.ADVENTURE);
         p.setFallDistance(0);
         syncArrows(p, r);
-        Sfx.at(at, "release", 0.8, 1.1);
+        Sfx.at(at, "tuck", 0.18, 1.15);
     }
 
     /** 足元 feet の近くで、人が立てる場所。なければ null。 */
@@ -1260,7 +1320,8 @@ public final class Match {
     /** いま左クリックしたら掴む物。手がふさがっているときと弓を引いている間は null。 */
     private BigLoot aiming(Player p, Raider r) {
         if (!r.alive() || r.carrying != null || tick < r.grabLockUntil || p.isHandRaised()) return null;
-        return loot.aim(p, REACH, new org.joml.Vector3d(), new double[1]);
+        BigLoot b = loot.aim(p, REACH, new org.joml.Vector3d(), new double[1]);
+        return b == null || tick < b.slipUntil ? null : b;
     }
 
     /** 目線の先の戦利品（頭も）を掴む。1つの物を掴めるのは1チーム3人まで。 */
@@ -1270,7 +1331,7 @@ public final class Match {
         org.joml.Vector3d local = new org.joml.Vector3d();
         double[] dist = new double[1];
         BigLoot b = loot.aim(p, REACH, local, dist);
-        if (b == null) return;
+        if (b == null || tick < b.slipUntil) return;
         if (loot.grabbersOf(b, r.side) >= MAX_PER_TEAM) {
             refuse(p);
             return;
