@@ -294,6 +294,7 @@ public final class Lobby {
             if (on != null && (r == null || r.side != on)) {
                 match.join(p, on);
                 practice().enter(p, on);
+                practice().game().joined(p, on);
                 Sfx.at(p.getLocation(), "join", 0.9, 1);
             }
             p.setFoodLevel(20);

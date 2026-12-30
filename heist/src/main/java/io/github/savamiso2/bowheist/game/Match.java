@@ -140,17 +140,27 @@ public final class Match {
     void enterPractice(Player p, Side side) {
         Raider r = new Raider(p.getUniqueId(), side);
         r.state = Raider.State.ALIVE;
+        r.loadout.clear();
+        r.loadout.addAll(List.of(Arrow.SPECIAL)); // 練習場では特殊矢を全部試せる
         r.refill(true);
         r.sneaking = true; // しゃがんだまま入った人が、すぐ頭にならないように
         r.lastHealth = p.getHealth();
         raiders.put(r.id, r);
         kit(p, r);
+        showFeed(p);
+    }
+
+    /** 練習場にいる全員の右上に、チームに入った知らせを出す。 */
+    void joined(Player p, Side side) {
+        feed.joined(tick, p.getUniqueId(), p.getName(), side);
     }
 
     void exitPractice(UUID id) {
         Raider r = raiders.remove(id);
         if (r == null) return;
         Player p = r.player();
+        BossBar bar = feedBars.remove(id);
+        if (bar != null && p != null) p.hideBossBar(bar);
         if (r.carrying != null) dropCarry(p, r);
         BigLoot h = r.head;
         if (h != null) loot.remove(h);
@@ -173,6 +183,7 @@ public final class Match {
         loot.tick(tick);
         loot.mark(raiders.values(), this::aiming, tick);
         padDeposits(f);
+        feedHud();
     }
 
     // ------------------------------------------------------------------ accessors
@@ -650,6 +661,11 @@ public final class Match {
 
     private void wantedTick(Floor f) {
         if (practice) return;
+        if (!s().wanted) { // 試合中に OFF にされた
+            if (wanted != null) wanted.unmarkWanted();
+            wanted = null;
+            return;
+        }
         if (wanted != null && !loot.bigs.contains(wanted)) { // 壊された: 少しして、別の宝が賞金首になる
             wanted = null;
             wantedAt = tick + 100;
@@ -685,7 +701,7 @@ public final class Match {
 
     /** テスト用: 今すぐ賞金首を決める。 */
     public boolean wantedNow() {
-        if (phase != Phase.ROUND || practice || wanted != null) return false;
+        if (phase != Phase.ROUND || practice || wanted != null || !s().wanted) return false;
         markWanted(floor());
         return wanted != null;
     }
@@ -819,7 +835,7 @@ public final class Match {
     private Side behind;
 
     private int boosted(Side side, int v) {
-        return side == behind ? (int) Math.round(v * BOOST) : v;
+        return side == behind && s().boost ? (int) Math.round(v * BOOST) : v;
     }
 
     /** 搬入口の上で止まっている戦利品は、そのチームの得点になる。敵が掴んでいる間・固定矢で止まっている間は進まない。 */
@@ -1589,6 +1605,10 @@ public final class Match {
 
     private void showBar(Player p) {
         p.showBossBar(bars.computeIfAbsent(p.getUniqueId(), u -> BossBar.bossBar(Component.empty(), 0f, BossBar.Color.WHITE, BossBar.Overlay.PROGRESS)));
+        showFeed(p);
+    }
+
+    private void showFeed(Player p) {
         p.showBossBar(feedBars.computeIfAbsent(p.getUniqueId(), u -> BossBar.bossBar(Component.empty(), 0f, BossBar.Color.WHITE, BossBar.Overlay.PROGRESS)));
     }
 
@@ -1617,14 +1637,17 @@ public final class Match {
             Player p = Bukkit.getPlayer(e.getKey());
             if (p != null) e.getValue().name(phase == Phase.RESULT ? resultTop(raiders.get(e.getKey())) : Hud.top(top(p, raiders.get(e.getKey())))); // 同じ中身なら送られない
         }
-        for (Map.Entry<UUID, BossBar> e : feedBars.entrySet()) {
-            Player p = Bukkit.getPlayer(e.getKey());
-            if (p == null) continue;
-            e.getValue().name(feed.show(e.getKey(), tick, p.getWorld().getGameTime()));
-        }
+        feedHud();
         for (Raider r : raiders.values()) {
             Player p = r.player();
             if (p != null) sendLow(p, r);
+        }
+    }
+
+    private void feedHud() {
+        for (Map.Entry<UUID, BossBar> e : feedBars.entrySet()) {
+            Player p = Bukkit.getPlayer(e.getKey());
+            if (p != null) e.getValue().name(feed.show(e.getKey(), tick, p.getWorld().getGameTime()));
         }
     }
 
@@ -1649,7 +1672,7 @@ public final class Match {
             soon = !next.isEmpty();
         }
         if (phase == Phase.ROUND && r != null) pointer = pointer(p, r);
-        return new Hud.Top(vault(Side.RED), vault(Side.BLUE), (left + 19) / 20, round, ROUNDS, move, moveSec, soon, !active.isEmpty(), pointer, behind == null ? 0 : behind == Side.RED ? -1 : 1, glint(0));
+        return new Hud.Top(vault(Side.RED), vault(Side.BLUE), (left + 19) / 20, round, ROUNDS, move, moveSec, soon, !active.isEmpty(), pointer, behind == null || !s().boost ? 0 : behind == Side.RED ? -1 : 1, glint(0));
     }
 
     /** HUDの縁を走る光の位置。6秒ごとに1.5秒だけ動かし、あとは 0（同じ中身なので送らない）。 */

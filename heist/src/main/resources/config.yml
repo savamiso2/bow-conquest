@@ -17,6 +17,11 @@ heal-after-seconds: 8     # 傷を負わないままこの秒数たつと、体�
 
 round-multiplier: [1.0, 1.3, 1.7]   # ラウンドごとの戦利品の値段の倍率
 
+# 逆転の仕組み。試合中でも /heist wanted on|off と /heist boost on|off で変えられる（ここに書き込まれる）
+comeback:
+  wanted: true              # ラウンドの途中で宝1つが WANTED になり、運び込むと相手の得点の2割を奪う
+  boost: true               # 前のラウンドで負けたチームは、次のラウンドの稼ぎが1.3倍
+
 # 搬入口はチームごとに1つ。自陣の候補3か所を時間で移る（両チーム同時）。敵の搬入口には運び込めない。
 delivery:
   first-pad-seconds: 30     # ラウンド開始から最初の搬入口が開くまで

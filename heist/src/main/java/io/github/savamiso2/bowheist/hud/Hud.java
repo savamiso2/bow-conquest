@@ -185,7 +185,13 @@ public final class Hud {
         }
         // 特殊矢
         int x = 68;
-        for (Ammo a : s.special) {
+        if (s.special.size() > 2) { // 練習場: 全種類を絵だけで並べる（減らないので本数は出さない）
+            for (int i = 0; i < s.special.size(); i++) {
+                Ammo a = s.special.get(i);
+                if (a.selected) l.glyph(67 + i * 11, HudGlyphs.CHOSEN, 2, WHITE);
+                l.glyph(70 + i * 11, HudGlyphs.ARROWS, shaft(a.type), WHITE);
+            }
+        } else for (Ammo a : s.special) {
             if (a.selected) l.glyph(x, HudGlyphs.CHOSEN, 0, WHITE);
             l.glyph(x + 3, HudGlyphs.ARROWS, a.count == 0 ? EMPTY : shaft(a.type), WHITE);
             low(l, x + 23, "x" + a.count, a.count == 0 ? ALERT : a.selected ? WHITE : DIM);

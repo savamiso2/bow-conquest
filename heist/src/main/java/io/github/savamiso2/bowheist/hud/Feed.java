@@ -90,6 +90,11 @@ public final class Feed {
         add(tick, List.of(), icon(GATE, WHITE), text(first ? FeedGlyphs.OPEN_TEXT : FeedGlyphs.MOVED_TEXT, OPEN));
     }
 
+    /** ロビーでチームに入った。 */
+    public void joined(int tick, UUID who, String name, Side side) {
+        add(tick, List.of(who), name(name, side), text(side == Side.RED ? FeedGlyphs.RED_JOIN_TEXT : FeedGlyphs.BLUE_JOIN_TEXT, team(side)));
+    }
+
     public void clear() {
         entries.clear();
     }

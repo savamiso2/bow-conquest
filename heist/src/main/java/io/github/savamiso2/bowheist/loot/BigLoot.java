@@ -64,6 +64,13 @@ public final class BigLoot {
         refresh();
     }
 
+    public void unmarkWanted() {
+        wanted = false;
+        if (display != null && display.isValid()) display.setGlowing(false);
+        if (label != null && label.isValid()) label.setSeeThrough(false);
+        refresh();
+    }
+
     /** 頭が最後に暴れた tick と、抜けた後つかめるようになる tick。 */
     int thrashTick = -100;
     public int slipUntil = -100;

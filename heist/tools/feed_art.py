@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw, ImageFont
 import result_art
 from result_art import FONT, GOLD, INK, NS, UNIFONT, letter5x7, pages, rgb
 
-PHRASES = {"OPEN": "搬入口が開いた", "MOVED": "搬入口が移った"}
+PHRASES = {"OPEN": "搬入口が開いた", "MOVED": "搬入口が移った", "RED_JOIN": "赤チームに入りました", "BLUE_JOIN": "青チームに入りました"}
 HEIGHT = 13
 
 

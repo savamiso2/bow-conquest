@@ -73,6 +73,13 @@ public final class BowHeistPlugin extends JavaPlugin {
         if (lobby != null) lobby.load();
     }
 
+    /** 設定を1つ変えて config.yml に書く。すぐ効く。 */
+    public void set(String path, boolean on) {
+        getConfig().set(path, on);
+        saveConfig();
+        settings = new Settings(getConfig());
+    }
+
     public org.bukkit.util.CachedServerIcon icon() { return icon; }
     public Settings settings() { return settings; }
     public Match match() { return match; }

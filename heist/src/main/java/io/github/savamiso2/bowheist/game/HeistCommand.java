@@ -70,6 +70,14 @@ public final class HeistCommand implements CommandExecutor, TabCompleter {
                 }
                 plugin.lobby().send(p);
             }
+            case "wanted", "boost" -> {
+                if (!admin) return deny(sender);
+                boolean wanted = sub.equals("wanted");
+                String to = args.length < 2 ? "" : args[1].toLowerCase();
+                if (to.equals("on") || to.equals("off")) plugin.set("comeback." + sub, to.equals("on"));
+                boolean on = wanted ? plugin.settings().wanted : plugin.settings().boost;
+                say(sender, (wanted ? "WANTED の宝: " : "前のラウンドで負けた側の倍率: ") + (on ? "ON" : "OFF") + "（/heist " + sub + " on|off）", true);
+            }
             case "test" -> {
                 if (!admin) return deny(sender);
                 test(sender, args);
@@ -125,7 +133,7 @@ public final class HeistCommand implements CommandExecutor, TabCompleter {
                 say(sender, "残り " + sec + " 秒にしました", true);
             }
             case "pads" -> say(sender, match.movePadsNow() ? "搬入口を移しました" : "ラウンド中だけ使えます", true);
-            case "wanted" -> say(sender, match.wantedNow() ? "WANTED の宝を決めました" : "ラウンド中、まだ WANTED がない時だけ使えます", true);
+            case "wanted" -> say(sender, match.wantedNow() ? "WANTED の宝を決めました" : "ラウンド中、WANTED が ON で、まだ出ていない時だけ使えます", true);
             case "result" -> say(sender, match.showResultNow() ? "結果画面を出しました" : "試合中だけ使えます", true);
             case "spawn" -> {
                 if (args.length < 3 || args[2].equalsIgnoreCase("list")) {
@@ -202,7 +210,8 @@ public final class HeistCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (args.length == 1) return List.of("start", "stop", "skip", "team", "join", "leave", "lobby", "status", "test");
+        if (args.length == 1) return List.of("start", "stop", "skip", "team", "join", "leave", "lobby", "status", "wanted", "boost", "test");
+        if (args.length == 2 && (args[0].equalsIgnoreCase("wanted") || args[0].equalsIgnoreCase("boost"))) return List.of("on", "off");
         if (args.length == 2 && args[0].equalsIgnoreCase("test"))
             return List.of("solo", "round", "time", "pads", "wanted", "result", "spawn", "clear", "arrows", "down", "revive", "vault", "god", "hitbox", "lobby", "reload");
         if (args.length == 3 && args[0].equalsIgnoreCase("test") && args[1].equalsIgnoreCase("spawn")) {

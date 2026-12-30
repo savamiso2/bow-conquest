@@ -221,7 +221,7 @@ def build(root, pack):
     sheet("COMPASS", cells("compass", 16), tag(2), "compass")
     sheet("NUM_TAG", mid, tag(4), "mid")
 
-    sheet("CHOSEN", [chosen(25, 9), chosen(55, 9)], low(4), "chosen")
+    sheet("CHOSEN", [chosen(25, 9), chosen(55, 9), chosen(11, 9)], low(4), "chosen")
     sheet("ARROWS", cells("arrows", 7), low(3), "arrows")
     sheet("SKULL", [skull], low(4), "skull")
     sheet("LOW_COIN", cells("coin"), low(3), "coin")

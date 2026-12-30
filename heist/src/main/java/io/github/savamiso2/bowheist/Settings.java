@@ -19,6 +19,8 @@ public final class Settings {
     public final int packPort;
     public final String packHost, packUrl, packPrompt;
     public final String lobbyWorld;
+    /** 逆転の仕組み: 賞金首の宝と、負けた側の倍率。 */
+    public final boolean wanted, boost;
     public final boolean lobbyEnabled, lobbyAutoStart;
     /** 傷を負わないままこの秒数たつと体力が戻り始める。0 なら戻らない。 */
     public final int healAfter;
@@ -40,6 +42,8 @@ public final class Settings {
         padSeconds = c.getInt("delivery.pad-seconds", 70);
         padWarning = c.getInt("delivery.pad-warning-seconds", 15);
         restSeconds = c.getInt("delivery.rest-seconds", 3);
+        wanted = c.getBoolean("comeback.wanted", true);
+        boost = c.getBoolean("comeback.boost", true);
         packEnabled = c.getBoolean("resource-pack.enabled", true);
         packPort = c.getInt("resource-pack.port", 8163);
         packHost = c.getString("resource-pack.public-host", "");
