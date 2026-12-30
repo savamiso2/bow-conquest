@@ -906,6 +906,37 @@ public final class Match {
         tuck(p, r, v);
     }
 
+    /** 頭になってから、元の体にも矢が当たる時間（tick）。最大まで引いた矢が約28ブロック飛ぶ長さ。 */
+    private static final int LINGER = 10;
+
+    /**
+     * 頭になった直後の人の、元の体があった所に矢が当たったか。from から dir へ len 進む間で、limit より手前なら当てて true。
+     * 体は頭の真下に立っているものとして見る（走っていた勢いで頭と一緒に動く）。
+     */
+    public boolean hitBody(Player shooter, Arrow type, float force, Vector from, Vector dir, double len, double limit) {
+        if (practice || phase != Phase.ROUND || type == Arrow.SMOKE) return false;
+        Raider s = raider(shooter);
+        for (Raider r : raiders.values()) {
+            if (r.state != Raider.State.HEAD || tick > r.bodyUntil || r.head == null || r.head.held() || r.tuckedAt == null) continue;
+            if (s != null && s.side == r.side || r.player() == null) continue;
+            double y = r.tuckedAt.getY(), w = 0.3 + ARROW_MARGIN;
+            org.bukkit.util.BoundingBox box = new org.bukkit.util.BoundingBox(r.head.pos.x - w, y - ARROW_MARGIN, r.head.pos.z - w, r.head.pos.x + w, y + 1.8 + ARROW_MARGIN, r.head.pos.z + w);
+            org.bukkit.util.RayTraceResult hit = box.contains(from) ? null : box.rayTrace(from, dir, len);
+            Vector at = box.contains(from) ? from : hit == null ? null : hit.getHitPosition();
+            if (at == null || at.distance(from) > limit) continue;
+            boolean head = at.getY() >= y + 1.32; // 立っている人と同じ（目の高さ1.62の0.3下から上）
+            if (head && shooter != null) Sfx.to(shooter, "headshot", 1, 1);
+            hurtHead(r.id, shooter, (head ? 10 : 7) * force * (type == Arrow.NORMAL ? 1 : 0.5));
+            return true;
+        }
+        return false;
+    }
+
+    /** 矢の当たり判定の太さ（昔のマイクラと同じ。撃った直後から変わらない）。 */
+    private static final double ARROW_MARGIN = 0.3;
+    /** 26.x の矢は、撃って8tickたつまで当たり判定が細い（tickCount で太くなる）。これだけたった扱いにして、昔と同じにする。 */
+    private static final int ARROW_AGE = 8;
+
     /** 人の重力（0.08）と頭の重力の差を、跳ぶ高さでそろえる倍率。 */
     private static final double RISE = Math.sqrt(BigLoot.G / 0.08);
     /** 足元から、頭になった時の頭の底までの高さ。 */
@@ -919,6 +950,7 @@ public final class Match {
         r.ran = tick - r.ranTick <= 5; // スニークを押すと走りが先に止まるので、少し前まで見る
         r.runUntil = -1;
         r.stuckSince = -1;
+        r.bodyUntil = tick + LINGER;
         r.keys = keys(p.getCurrentInput());
         r.struggle = 0;
         r.tuckedAt = p.getLocation();
@@ -1256,6 +1288,7 @@ public final class Match {
         arrow.getPersistentDataContainer().set(K.FORCE, PersistentDataType.FLOAT, force);
         arrow.setPickupStatus(AbstractArrow.PickupStatus.DISALLOWED);
         if (t != Arrow.NORMAL) arrow.setGlowing(true);
+        arrow.setTicksLived(ARROW_AGE);
         loot.track(arrow);
         Bukkit.getScheduler().runTask(plugin, () -> syncArrows(p, r));
         return true;

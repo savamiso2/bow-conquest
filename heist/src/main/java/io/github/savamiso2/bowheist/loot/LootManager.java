@@ -610,8 +610,13 @@ public final class LootManager {
                     hitBig = b;
                 }
             }
+            Arrow type = Arrow.byId(a.getPersistentDataContainer().getOrDefault(K.ARROW, PersistentDataType.STRING, "arrow"));
+            if (match.hitBody(a.getShooter() instanceof Player sp ? sp : null, type, a.getPersistentDataContainer().getOrDefault(K.FORCE, PersistentDataType.FLOAT, 1f), from, d, len, best)) {
+                a.remove();
+                arrows.remove(a);
+                continue;
+            }
             if (hitBig != null) {
-                Arrow type = Arrow.byId(a.getPersistentDataContainer().getOrDefault(K.ARROW, PersistentDataType.STRING, "arrow"));
                 org.joml.Vector3d hit = new org.joml.Vector3d(o).fma(best, dir);
                 Location at = new Location(a.getWorld(), hit.x, hit.y, hit.z);
                 a.getWorld().spawnParticle(Particle.BLOCK, at, 12, 0.1, 0.1, 0.1, CLAY);

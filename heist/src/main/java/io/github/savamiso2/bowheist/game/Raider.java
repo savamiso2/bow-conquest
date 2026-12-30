@@ -62,6 +62,8 @@ public final class Raider {
     /** 前の tick にスニークしていたかと、その時の場所。 */
     public boolean sneaking;
     public org.bukkit.Location lastAt;
+    /** 頭になった直後、この tick までは元の体にも矢が当たる（矢を見てからスニークで避けられないように）。 */
+    int bodyUntil = -100;
     /** 前の tick に押していたキーと、つかまれて暴れた量。 */
     int keys;
     double struggle;

@@ -48,7 +48,7 @@ public final class Settings {
         packPrompt = c.getString("resource-pack.prompt", "専用リソースパックを適用します");
         lobbyEnabled = c.getBoolean("lobby.enabled", true);
         lobbyWorld = c.getString("lobby.world-name", "bowheist_lobby");
-        lobbyAutoStart = c.getBoolean("lobby.auto-start", true);
+        lobbyAutoStart = c.getBoolean("lobby.auto-start", false);
         lobbyMinPlayers = c.getInt("lobby.min-players", 4);
         lobbyCountdown = c.getInt("lobby.countdown-seconds", 30);
     }
