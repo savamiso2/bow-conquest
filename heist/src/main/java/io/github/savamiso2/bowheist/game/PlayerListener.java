@@ -118,6 +118,12 @@ public final class PlayerListener implements Listener {
 
     // ------------------------------------------------------------------ combat
 
+    /** 弓だけで戦う。殴ってもダメージも押し出しもない（左クリックは掴む操作なので、腕は振れる）。 */
+    @EventHandler(ignoreCancelled = true)
+    public void onPunch(io.papermc.paper.event.player.PrePlayerAttackEntityEvent e) {
+        if (active(e.getPlayer()) != null) e.setCancelled(true);
+    }
+
     @EventHandler(ignoreCancelled = true)
     public void onArrowHit(EntityDamageByEntityEvent e) {
         if (!(e.getEntity() instanceof Player victim) || !(e.getDamager() instanceof AbstractArrow arrow)) return;

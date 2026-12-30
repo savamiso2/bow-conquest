@@ -26,7 +26,6 @@ import org.bukkit.util.Vector;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -585,14 +584,14 @@ public final class LootManager {
         }
 
         // 飛んでいる矢
-        Iterator<Map.Entry<AbstractArrow, Vector>> it = arrows.entrySet().iterator();
-        while (it.hasNext()) {
-            var en = it.next();
+        for (var en : new ArrayList<>(arrows.entrySet())) {
             AbstractArrow a = en.getKey();
-            if (!a.isValid() || a.isInBlock() || a.isOnGround()) {
-                it.remove();
+            if (!a.isValid()) {
+                arrows.remove(a);
                 continue;
             }
+            // 刺さった矢も、刺さるまでに通った最後の区間は調べる（床の頭のような小さい物は、同じ tick に通り抜けて床へ刺さる）
+            if (a.isInBlock() || a.isOnGround()) arrows.remove(a);
             Vector from = en.getValue(), to = a.getLocation().toVector();
             Vector d = to.clone().subtract(from);
             double len = d.length();
@@ -656,18 +655,22 @@ public final class LootManager {
                     Raider sr = match.raider(shooter);
                     boolean enemy = sr == null || sr.side != hitBig.lastSideOfOwner();
                     if (frac > 0 && enemy && !match.onOpenPad(hitBig) && ++hitBig.headHits >= BigType.HEAD.hp) {
-                        Location hl = hitBig.location();
-                        hl.getWorld().playSound(hl, Sound.ENTITY_PLAYER_HURT_SWEET_BERRY_BUSH, 1f, 0.6f);
-                        hl.getWorld().spawnParticle(Particle.SMOKE, hl, 20, 0.2, 0.2, 0.2, 0.02);
-                        UUID owner = hitBig.owner;
-                        remove(hitBig);
-                        match.headDestroyed(owner);
+                        breakHead(hitBig);
                     } else hitBig.refresh();
                 } else if (frac > 0) hurt(hitBig, hitBig.hitFraction() * frac, at);
                 a.remove();
-                it.remove();
+                arrows.remove(a);
             }
         }
+    }
+
+    /** 倒れた人の頭を壊す。 */
+    public void breakHead(BigLoot b) {
+        Location l = b.location();
+        l.getWorld().playSound(l, Sound.ENTITY_PLAYER_HURT_SWEET_BERRY_BUSH, 1f, 0.6f);
+        l.getWorld().spawnParticle(Particle.SMOKE, l, 20, 0.2, 0.2, 0.2, 0.02);
+        remove(b);
+        match.headDestroyed(b.owner);
     }
 
     /** 普通の矢が戦利品を押す強さ（矢の運動量に掛ける。動く量は重さに反比例）。 */

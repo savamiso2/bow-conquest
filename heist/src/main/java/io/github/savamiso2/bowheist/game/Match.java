@@ -842,7 +842,7 @@ public final class Match {
         if (r.head != null && loot.bigs.contains(r.head)) {
             if (p.getSpectatorTarget() != null) p.setSpectatorTarget(null);
             ashore(p, r);
-            viewFrom(p, r);
+            if (r.head != null) viewFrom(p, r);
             return;
         }
         r.head = null;
@@ -1000,14 +1000,22 @@ public final class Match {
         }
     }
 
-    /** 倒れた人は自分で動けないので、頭が水に浮いたままなら、最後に立っていた陸へ流れ着く。 */
+    /** 倒れた人は自分で動けないので、頭が水に浮いたままなら、最後に立っていた陸へ流れ着く。敵が水に落とした頭は、味方が拾わなければ壊れる。 */
     private void ashore(Player p, Raider r) {
         if (r.head.held() || !r.head.afloat()) r.floatSince = -1;
         else if (r.floatSince < 0) r.floatSince = tick;
-        else if (tick - r.floatSince >= UNSTICK && r.dryAt != null && r.dryAt.getWorld() == r.head.world) {
+        else if (tick - r.floatSince >= UNSTICK && enemyTouched(r)) {
+            loot.breakHead(r.head);
+        } else if (tick - r.floatSince >= UNSTICK && r.dryAt != null && r.dryAt.getWorld() == r.head.world) {
             r.floatSince = -1;
             loot.moveHead(r.head, r.dryAt);
         }
+    }
+
+    /** その人の頭に最後に触った（掴んだ・矢を当てた）のが敵か。 */
+    private boolean enemyTouched(Raider r) {
+        Raider by = r.head.lastToucher == null ? null : raiders.get(r.head.lastToucher);
+        return by != null && by.side != r.side;
     }
 
     /** 離しても体に戻れないまま、これだけたつと（tick）、頭になった場所へ戻す。 */
