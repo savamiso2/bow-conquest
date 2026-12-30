@@ -56,7 +56,7 @@ public final class Items {
     /** 9つの枠すべてに入れる（どの枠を選んでも同じ。アイコンは画面の下に出さない）。 */
     public static ItemStack bow() {
         ItemStack it = ItemStack.of(Material.BOW);
-        it.setData(DataComponentTypes.CUSTOM_NAME, plain("弓", NamedTextColor.WHITE));
+        it.setData(DataComponentTypes.CUSTOM_NAME, Component.empty()); // 持ち替えた時に画面の下へ「弓」と出さない
         it.setData(DataComponentTypes.ITEM_MODEL, K.model("bow"));
         it.setData(DataComponentTypes.UNBREAKABLE);
         it.setData(DataComponentTypes.LORE, ItemLore.lore(List.of(
