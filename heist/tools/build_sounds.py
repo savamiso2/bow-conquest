@@ -63,7 +63,6 @@ S = {
     "round_end": lambda: [h("drum", .9, 0, .8, i=0), h("drum", .9, .42, .8, i=1), h("bell", .5, .84, .5, i=0), h("drum", 1, .84, .7, i=0)],
     "down": lambda: [h("punch", .9), h("gasp", .5, .06, .9), h("soft", .7, .45, .8, lp=900), h("heart", .8, 1.1), h("heart", .55, 2.2)],
     "revive": lambda: [h("breath", .8, r=1.1, len=1.6), h("cloth", .6, .5), h("step_stone", .5, .8)],
-    "kill": lambda: [h("punch", .9, r=.85), h("drum", .7, .01, 1.15), h("plateH", .4, .05, 1.2, len=.3), h("latch", .55, .3, 1.05)],   # 倒した（最後のカチッは特殊矢が戻った音）
     "headshot": lambda: [h("punch", .8, r=1.2), h("woodL", .5, r=1.3)],
     # 弓と道具
     "reload": lambda: [h("belt", .6), h("leather", .45, .28), h("woodL", .25, .52, 1.35)],

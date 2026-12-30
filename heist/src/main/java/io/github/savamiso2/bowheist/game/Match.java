@@ -845,7 +845,7 @@ public final class Match {
             kr.kills++;
             kr.refillSpecials();
             if (kr.alive()) syncArrows(killer, kr);
-            Sfx.to(killer, "kill", 1, 1);
+            killer.playSound(killer, Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 1f, 1f);
         }
         if (kr != null) feed.kill(tick, kr.id, killer.getName(), kr.side, r.id, p.getName(), r.side);
         else feed.down(tick, r.id, p.getName(), r.side);
