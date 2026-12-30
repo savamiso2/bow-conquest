@@ -11,7 +11,7 @@ import java.util.List;
 
 /**
  * 画面のHUDを1行の文字として組む。上はボスバーの名前、下はアクションバー。
- * 見た目はバニラの部品（手持ち枠・ハート・ボスバー・アイテム）と、傾いた黒い板、太い数字。絵は tools/hud_art.py が作る。
+ * 見た目は傾いた黒い板、太い数字、描き起こしたドット絵。絵は tools/hud_art.py が作る。
  * ここは値を受け取って並べるだけで、試合の状態は持たない。x はすべて画面の真ん中から。
  */
 public final class Hud {
@@ -162,7 +162,7 @@ public final class Hud {
 
     private static final int NUGGET = 6;
     /** 板つきの文の高さ: ハートのすぐ上、運んでいる物の値段の上、いちばん下。 */
-    private static final int ABOVE = 13, OVER_PRICE = -6, BOTTOM = 23;
+    private static final int ABOVE = 8, OVER_PRICE = -6, BOTTOM = 23;
 
     // ------------------------------------------------------------ 上
 
@@ -178,11 +178,7 @@ public final class Hud {
         // 得点の押し合い。どちらも 0 なら半分ずつ
         int sum = t.red + t.blue, red = sum == 0 ? 91 : (int) Math.round(182.0 * t.red / sum);
         l.glyph(-91, HudGlyphs.PUSH);
-        if (red > 1) {
-            l.glyph(-91, HudGlyphs.PUSH_RED, 7, WHITE);
-            l.bar(-89, HudGlyphs.PUSH_RED, Math.min(red, 180) - 2, WHITE);
-            if (red > 180) l.glyph(89, HudGlyphs.PUSH_RED, 8, WHITE);
-        }
+        l.bar(-91, HudGlyphs.PUSH_RED, red, WHITE);
         for (int i = 0; i < t.rounds; i++) l.glyph(-(t.rounds * 12 - 2) / 2 + i * 12, HudGlyphs.ROUND, i < t.round ? 1 : i == t.round ? 2 : 0, WHITE);
         if (t.moveLeft < 0 && t.pointer == null) return l.done();
         // 搬入口: 矢印、距離、動くまでの残り
@@ -205,7 +201,7 @@ public final class Hud {
 
     public static Component low(Low s, Notice notice) {
         Line l = new Line();
-        hearts(l, s.carry == null ? HudGlyphs.HEARTS : HudGlyphs.HEARTS_CARRY, s.hearts);
+        hearts(l, s.carry != null, s.hearts);
         if (s.carry != null) carry(l, s.carry);
         else quiver(l, s);
         notice(l, notice, s.carry == null ? ABOVE : OVER_PRICE);
@@ -216,11 +212,12 @@ public final class Hud {
         if (n != null) l.note(n.text, dy, n.color == ALERT ? WHITE : n.color, n.color == ALERT);
     }
 
-    private static void hearts(Line l, String set, int half) {
-        for (int i = 0; i < 10; i++) {
-            l.glyph(-40 + i * 8, set, 0, WHITE);
-            if (half > i * 2) l.glyph(-40 + i * 8, set, half > i * 2 + 1 ? 1 : 2, WHITE);
-        }
+    /** 体力の板。運んでいる間は、値段と傷みの下へ下げる。 */
+    private static void hearts(Line l, boolean carry, int half) {
+        l.glyph(-49, carry ? HudGlyphs.HEALTH_CARRY : HudGlyphs.HEALTH);
+        String set = carry ? HudGlyphs.HEARTS_CARRY : HudGlyphs.HEARTS;
+        for (int i = 0; i < 10; i++) l.glyph(-45 + i * 9, set, half > i * 2 + 1 ? 1 : 0, WHITE);
+        if (half % 2 == 1) l.glyph(-45 + half / 2 * 9, set, 2, WHITE);
     }
 
     private static void carry(Line l, Carry c) {
@@ -237,38 +234,27 @@ public final class Hud {
     }
 
     private static void quiver(Line l, Low s) {
-        l.glyph(-31, HudGlyphs.SLOTS);
         slot(l, 0, 0, s.arrows, s.normalSelected);
-        if (s.reload >= 0) l.glyph(-28, HudGlyphs.RELOAD, 15 - Math.min(15, (int) (s.reload * 16)), WHITE);
+        if (s.reload >= 0) l.bar(-84, HudGlyphs.RELOAD, part(s.reload, 34), GOLD);
         int i = 1;
         for (Ammo a : s.special) if (i < 3) slot(l, i++, item(a.type), a.count, a.selected);
         // 拾った欠片の合計
-        l.glyph(42, HudGlyphs.SIDE_SLOT);
-        l.glyph(45, HudGlyphs.ITEMS, NUGGET, s.shards > 0 ? WHITE : DIM);
-        if (s.shards > 0) count(l, 63, s.shardValue, s.shards >= s.maxShards ? ALERT : GOLD);
+        l.glyph(27, HudGlyphs.SLOT, 2, WHITE);
+        l.glyph(31, HudGlyphs.ITEMS, NUGGET, s.shards > 0 ? WHITE : DIM);
+        if (s.shards > 0) l.right(82, HudGlyphs.NUM_SLOT, String.valueOf(s.shardValue), s.shards >= s.maxShards ? ALERT : GOLD);
     }
 
     private static void slot(Line l, int i, int item, int count, boolean selected) {
-        int x = -31 + i * 20;
-        if (selected) l.glyph(x - 1, HudGlyphs.CHOSEN);
-        l.glyph(x + 3, HudGlyphs.ITEMS, item, count > 0 ? WHITE : DIM);
-        count(l, x + 20, count, count > 0 ? WHITE : ALERT);
-    }
-
-    /** バニラの個数と同じ場所の小さい数字。 */
-    private static void count(Line l, int right, int n, int tint) {
-        String t = String.valueOf(n);
-        for (int i = t.length() - 1; i >= 0; i--) {
-            int d = t.charAt(i) - '0';
-            right -= adv(HudGlyphs.COUNT, d) - 1;
-            l.glyph(right, HudGlyphs.COUNT, d, tint);
-        }
+        int x = -84 + i * 37;
+        l.glyph(x, HudGlyphs.SLOT, selected ? 1 : 0, WHITE);
+        l.glyph(x + 6, HudGlyphs.ITEMS, item, count > 0 ? WHITE : DIM);
+        l.right(x + 33, HudGlyphs.NUM_SLOT, String.valueOf(count), count == 0 ? ALERT : selected ? WHITE : WAIT);
     }
 
     /** スニークで頭になっている間。 */
     public static Component tucked(int hearts, Notice notice) {
         Line l = new Line();
-        hearts(l, HudGlyphs.HEARTS, hearts);
+        hearts(l, false, hearts);
         notice(l, notice, ABOVE);
         return l.done();
     }

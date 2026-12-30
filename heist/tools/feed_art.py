@@ -71,7 +71,7 @@ def build(root, pack, skull):
         out.paste(im, ((16 - im.width) // 2, (16 - im.height) // 2))
         return out
     gate = art("gate").crop(art("gate").getbbox())
-    sheet("ICON", [plate_art.vanilla("arrow"), middle(skull), plate_art.revive(), plate_art.gold_bar(),
+    sheet("ICON", [Image.open(os.path.join(pack, "assets", NS, "textures", "item", "loot", "arrow.png")).convert("RGBA"), middle(skull), plate_art.revive(), plate_art.gold_bar(),
                    middle(gate.resize((gate.width * 2, gate.height * 2), Image.NEAREST))], y(0))
     sheet("ASCII", [letter5x7(c) for c in FONT], y(5))
     sheet("JP", [kanji(c) for c in order], y(4), True)

@@ -371,7 +371,6 @@ public final class Match {
             r.refill(true);
             kit(p, r);
             Titles.round(p, round);
-            notice(p, "白い光が次の搬入口。" + s().firstPadSeconds + "秒後に開く", Hud.GOLD, 120);
             Sfx.to(p, "round_start", 1, 1);
         }
     }
@@ -1522,7 +1521,6 @@ public final class Match {
             int need = b.isHead() ? 1 : (int) Math.ceil(b.mass * BigLoot.G / LootManager.STRENGTH);
             carry = new Hud.Carry(b.isHead() ? -1 : b.value(), b.condition(), b.grabbers.size(), need);
         }
-        if (notice == null && phase == Phase.LOADOUT) notice = new Hud.Notice(round == 0 && tick / 80 % 2 == 0 ? "戦利品を自分の搬入口へ運ぶ  3ラウンドの合計で勝負" : "Fで特殊矢を選び直す", Hud.GOLD);
         if (notice == null && practice) notice = practiceHint(p, r);
         List<Hud.Ammo> special = new ArrayList<>();
         for (Arrow a : r.loadout) special.add(new Hud.Ammo(a, phase == Phase.LOADOUT ? 2 : r.count(a), a == r.arrow));

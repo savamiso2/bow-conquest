@@ -1,5 +1,5 @@
 """HUD の文字（フォント）を作る。build_pack.py から呼ばれる。
-見た目は 0.11.0 から「バニラの部品 + 傾いた黒い板 + 太い数字」（部品は plate_art.py）。
+見た目は 0.11.0 から「傾いた黒い板 + 太い数字 + 描き起こしのドット絵」（部品は plate_art.py）。
 高さの決まり: ボスバーの行は画面の上から3px、アクションバーの行は画面の下から72px に文字の上端が来る（26.3）。
 重なる物は1つのフォント（1枚 256x256）に入れる（重ねる順番がテクスチャの切りかえで変わらないように）。板つきの短い文は別のフォント note。送り幅は hud/HudGlyphs.java に書き出す。
 不透明度 254 = 光が走る所。動かすのは tools/shaders/text.fsh。"""
@@ -106,7 +106,7 @@ def mark_corners(assets):
 
 
 SOURCES = "src/main/java/io/github/savamiso2/bowheist/"
-ITEMS = [None, (226, 40, 52), (255, 140, 40), (80, 150, 255), (70, 205, 90), (190, 190, 200)]       # 矢: 普通・切断・衝撃・固定・牽引・煙
+ITEMS = ("arrow", "arrow_cut", "arrow_impact", "arrow_pin", "arrow_pull", "arrow_smoke")
 
 
 def note_chars(root):
@@ -157,21 +157,9 @@ def java(root, cls, adv, names, order):
     open(os.path.join(root, SOURCES, "hud", cls + ".java"), "w", encoding="utf8").write("\n".join(out))
 
 
-def items():
-    """矢6種と金塊。色つきの矢はバニラの効果つきの矢と同じ重ね方。"""
-    out = []
-    for color in ITEMS:
-        if color is None:
-            out.append(plate_art.vanilla("arrow"))
-            continue
-        im, head = plate_art.vanilla("tipped_arrow_base"), plate_art.vanilla("tipped_arrow_head")
-        for y in range(16):
-            for x in range(16):
-                r, g, b, a = head.getpixel((x, y))
-                head.putpixel((x, y), (r * color[0] // 255, g * color[1] // 255, b * color[2] // 255, a))
-        im.alpha_composite(head)
-        out.append(im)
-    return out + [plate_art.gold_bar()]
+def items(tex):
+    """矢6種（矢を選ぶ画面と同じ絵）と金塊。"""
+    return [Image.open(os.path.join(tex, "item", "loot", n + ".png")).convert("RGBA") for n in ITEMS] + [plate_art.gold_bar()]
 
 
 def build(root, pack):
@@ -202,10 +190,10 @@ def build(root, pack):
         for x, c in enumerate(r):
             if c != ".":
                 skull.putpixel((x, y), {"k": INK, "w": rgb("#fbf3e4"), "h": rgb("#c9b89c")}[c] + (255,))
-    hotbar = plate_art.vanilla("hotbar")
-    slots = Image.new("RGBA", (62, 22))
-    slots.paste(hotbar.crop((0, 0, 61, 22)), (0, 0))
-    slots.paste(hotbar.crop((181, 0, 182, 22)), (61, 0))
+    chosen = plate_art.plate(34, 20, color=(66, 50, 22))
+    for x in range(34):
+        for y in (18, 19):
+            chosen.putpixel((x, y), plate_art.AMBER + (255,))
     unit = Image.new("RGBA", (5, 5))                # 距離の「m」
     for y, r in enumerate(("####.", "#.#.#", "#.#.#", "#.#.#", "#.#.#")):
         for x, c in enumerate(r):
@@ -219,8 +207,8 @@ def build(root, pack):
     sheet("CLOCK", [plate_art.plate(56, 23)], top(1))
     sheet("NUM_SCORE", plate_art.digits(16), top(6))
     sheet("NUM_CLOCK", plate_art.digits(22), top(4))
-    sheet("PUSH", [plate_art.vanilla("blue_progress")], top(25))
-    sheet("PUSH_RED", plate_art.bossbar("red_progress") + [plate_art.vanilla("red_progress").crop(c) for c in ((0, 0, 2, 5), (180, 0, 182, 5))], top(25))
+    sheet("PUSH", [plate_art.bar_back(182)], top(25))
+    sheet("PUSH_RED", plate_art.share("red"), top(25))
     sheet("ROUND", [box(10, 2, (0, 0, 0, 130)), box(10, 2, (170, 164, 160, 255)), box(10, 2, white + (255,))], top(32))
     sheet("GATE", [gate], top(36))
     sheet("NEEDLE", [plate_art.needle(i / 16) for i in range(16)], top(37))
@@ -228,16 +216,15 @@ def build(root, pack):
     sheet("UNIT", [unit], top(46))
     sheet("GATE_LINE", line(), top(55))
 
-    # 下: 矢の手持ち枠、体力、運んでいる物の値段と傷み、倒れた時の板
-    sheet("SLOTS", [slots], low(23))
-    sheet("SIDE_SLOT", [plate_art.vanilla("hotbar_offhand_right").crop((7, 0, 29, 24))], low(24))
-    sheet("CHOSEN", [plate_art.vanilla("hotbar_selection")], low(24))
-    sheet("ITEMS", items(), low(20))
-    sheet("RELOAD", [box(16, 16, (0, 0, 0, 0)) if n == 0 else (lambda im: (im.paste((255, 255, 255, 127), (0, 16 - n, 16, 16)), im)[1])(box(16, 16, (0, 0, 0, 0))) for n in range(1, 17)], low(20))
-    sheet("COUNT", [plate_art.edged(result_art.mask5x7(c), lambda y: white) for c in "0123456789"], low(12))     # 絵の上でも読めるよう、まわり全部に縁
-    hearts = [plate_art.vanilla(n) for n in ("container", "full", "half")]
-    sheet("HEARTS", hearts, low(35))
-    sheet("HEARTS_CARRY", hearts, low(25))
+    # 下: 矢の板、体力、運んでいる物の値段と傷み、倒れた時の板
+    sheet("SLOT", [plate_art.plate(34, 20), chosen, plate_art.plate(54, 20)], low(24))
+    sheet("ITEMS", items(tex), low(22))
+    sheet("NUM_SLOT", plate_art.digits(16), low(19))
+    sheet("RELOAD", plate_art.bits(2, lambda y: white, 32), low(6))
+    sheet("HEALTH", [plate_art.plate(96, 13)], low(40))
+    sheet("HEALTH_CARRY", [plate_art.plate(96, 13)], low(26))
+    sheet("HEARTS", plate_art.hearts(), low(38))
+    sheet("HEARTS_CARRY", plate_art.hearts(), low(24))
     sheet("PRICE", plate_art.gold(22), low(54))
     sheet("NUGGET", [plate_art.gold_bar()], low(53))
     well = box(90, 5, (20, 14, 18, 255))
@@ -264,7 +251,7 @@ def build(root, pack):
     mark_corners(assets)
     check_fonts(assets)
 
-    # 白いボスバー・経験値の棒・手持ち枠・ハート・肉は消す（ボスバーは名前だけを使い、枠とハートは自前で真ん中に描く）
+    # 白いボスバー・経験値の棒・手持ち枠・ハート・肉は消す（ボスバーは名前だけを使い、矢とハートは自前で真ん中に描く）
     gui = os.path.join(assets, "minecraft", "textures", "gui", "sprites")
     blank = {"boss_bar/white_background": (182, 5), "boss_bar/white_progress": (182, 5), "hud/experience_bar_background": (182, 5),
              "hud/experience_bar_progress": (182, 5), "hud/hotbar": (182, 22), "hud/hotbar_selection": (24, 23)}

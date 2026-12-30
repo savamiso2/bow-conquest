@@ -99,16 +99,6 @@ def letter5x7(c):
     return im
 
 
-def mask5x7(c):
-    cols = bytes.fromhex(FONT[c])
-    dots = [(x, y) for x in range(5) for y in range(7) if cols[x] >> y & 1]
-    left = min(x for x, _ in dots)
-    m = Image.new("L", (max(x for x, _ in dots) - left + 1, 7))
-    for x, y in dots:
-        m.putpixel((x - left, y), 255)
-    return m
-
-
 def pic(rows, key):
     im = Image.new("RGBA", (len(rows[0]), len(rows)))
     for y, r in enumerate(rows):
@@ -193,7 +183,7 @@ def build(root, pack, skull):
     sheet("SCORE", [score], y(38), "r_score")
     sheet("COIN", [nugget], y(43), "r_coin")
     sheet("GEM", [Image.new("RGBA", (4, 11), c + (255,)) for c in (plate_art.RED, plate_art.BLUE, (90, 82, 92))], y(42), "r_gem")
-    sheet("SHARE", [i for n in ("red_progress", "blue_progress") for i in plate_art.bossbar(n)[:6]], y(59), "r_share")
+    sheet("SHARE", [i for n in ("red", "blue") for i in plate_art.share(n)[:6]], y(59), "r_share")
     mid = plate_art.digits(16)
     sheet("NUM", mid, y(42), "r_mid")
 

@@ -1,16 +1,11 @@
-"""画面の表示の部品（0.11.0〜の見た目）: 傾いた黒い板、太い数字、バニラの絵。hud_art / feed_art / result_art が使う。
-バニラの絵（手持ち枠・ハート・ボスバー・矢）は heist/hud/vanilla/ に置いてある。"""
+"""画面の表示の部品（0.11.0〜の見た目）: 傾いた黒い板、太い数字、金塊やハートの絵。hud_art / feed_art / result_art が使う。
+絵はすべて描き起こし（バニラの画像は使わない）。"""
 import math, os
 from PIL import Image, ImageDraw
 
 BLACK = (18, 13, 18)
 RED, BLUE, ALARM = (232, 62, 58), (66, 132, 240), (188, 34, 44)
 AMBER, AMBER_LOW = (255, 214, 72), (240, 160, 36)
-VANILLA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hud", "vanilla")
-
-
-def vanilla(name):
-    return Image.open(os.path.join(VANILLA, name + ".png")).convert("RGBA")
 
 
 def lean(h, y):
@@ -18,7 +13,7 @@ def lean(h, y):
     return (h - 1 - y) // 4
 
 
-# 金塊（お金）と復活の絵。バニラの物は使わず、ここで描く
+# 金塊（お金）と復活の絵
 GOLD_BAR = [
     "......kkkkkk....",
     ".....kdwwcckk...",
@@ -103,10 +98,47 @@ def bits(h, paint, most=64):
     return out
 
 
-def bossbar(name):
-    """バニラのボスバーの、途中の1列をのばしたゲージ。"""
-    im = vanilla(name)
-    return bits(5, lambda y: im.getpixel((90, y))[:3])
+SHARE = {"red": ((255, 116, 100), RED, RED, (158, 34, 40), BLACK), "blue": ((124, 180, 255), BLUE, BLUE, (36, 78, 166), BLACK)}
+
+
+def share(team):
+    """得点の取り分の棒（高さ5。上に光、下に影と黒い縁）。"""
+    return bits(5, lambda y: SHARE[team][y])
+
+
+def bar_back(w):
+    """得点の取り分の棒の、青いほうで埋めた全体。"""
+    im = Image.new("RGBA", (w, 5))
+    for y in range(5):
+        im.paste(SHARE["blue"][y] + (255,), (0, y, w, y + 1))
+    return im
+
+
+HEART = [
+    ".kkk.kkk.",
+    "kwggkgggk",
+    "kwggggggk",
+    "kggggggdk",
+    "kggggggdk",
+    ".kgggddk.",
+    "..kgddk..",
+    "...kdk...",
+    "....k....",
+]
+
+
+def hearts():
+    """空・いっぱい・左半分。黒い板に乗せるので、縁は板と同じ黒。"""
+    full, void = {"w": (255, 176, 160), "g": RED, "d": (164, 32, 44)}, {"w": (74, 60, 70), "g": (58, 46, 55), "d": (48, 38, 46)}
+    out = []
+    for key, cut in ((void, 9), (full, 9), (full, 4)):
+        im = Image.new("RGBA", (9, 9))
+        for y, r in enumerate(HEART):
+            for x, c in enumerate(r):
+                if c in key and x <= cut:
+                    im.putpixel((x, y), key[c] + (255,))
+        out.append(im)
+    return out
 
 
 def needle(turn, r=7):
