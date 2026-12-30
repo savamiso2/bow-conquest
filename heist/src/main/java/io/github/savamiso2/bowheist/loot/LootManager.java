@@ -513,7 +513,7 @@ public final class LootManager {
                 if (away > g.dist + 1.2 && able(b) >= LIFTS) b.grip = 0.5; // 引っかかった物が抜けやすいように
                 match.leash(p, away - g.dist, arm.x, arm.z);
                 if (away <= TETHER) g.far = 0;
-                else if (++g.far == 1) match.notice(p, "離れすぎ。戻らないと手が離れる", io.github.savamiso2.bowheist.hud.Hud.ALERT);
+                else g.far++;
                 boolean blocked = g.far >= WALL_TICKS && away <= SNAP && b.world.rayTraceBlocks(eye,
                         new Vector(arm.x, arm.y, arm.z), Math.max(0.1, away - b.radius()), org.bukkit.FluidCollisionMode.NEVER, true) != null;
                 if (away > SNAP || g.far >= TETHER_TICKS || blocked) {

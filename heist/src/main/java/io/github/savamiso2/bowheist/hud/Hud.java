@@ -21,7 +21,6 @@ public final class Hud {
 
     /** 色の番号（text.vsh の tint）。 */
     public static final int WHITE = 0, GOLD = 1, ALERT = 2, OPEN = 3, WAIT = 4, DIM = 5;
-    private static final int SHADOW = 6;
 
     /** 自分の搬入口への向き。turn は 0〜1（0 が正面、時計回り）。 */
     public record Pointer(double turn, int distance, boolean open) {}
@@ -32,14 +31,11 @@ public final class Hud {
     public record Ammo(Arrow type, int count, boolean selected) {}
 
     /** 運んでいる物。have / need は掴んでいる人数と、持ち上がる人数。value が負なら頭。 */
-    public record Carry(String name, int value, double condition, int have, int need) {}
+    public record Carry(int value, double condition, int have, int need) {}
 
     /** 下のHUD。reload が負ならリロードしていない。 */
     public record Low(int arrows, int mag, double reload, boolean normalSelected, List<Ammo> special,
                       int shards, int maxShards, int shardValue, Carry carry, double glint) {}
-
-    /** 帯の上に出す短いお知らせ。 */
-    public record Notice(String text, int color) {}
 
     // ------------------------------------------------------------ 並べる道具
 
@@ -84,12 +80,6 @@ public final class Hud {
             }
         }
 
-        /** バニラの字を中央に。dy は行の高さから下へずらすpx。帯に重ねない（重なる順が決まっていないため）。 */
-        void text(String s, int dy, int tint) {
-            int g = (dy + 40) * 4;
-            add(-textWidth(s) / 2, Component.text(s, TextColor.color(254, g, tint)).shadowColor(ShadowColor.shadowColor(254, g, SHADOW, 215)), textWidth(s));
-        }
-
         Component done() {
             b.append(Glyph.shift(HALF - cur));
             return b.build();
@@ -104,20 +94,6 @@ public final class Hud {
     private static int width(String set, String order, String text, int gap) {
         int w = -gap;
         for (char c : text.toCharArray()) w += adv(set, order.indexOf(c)) + gap;
-        return w;
-    }
-
-    /** バニラの字の送り幅。日本語は9px。 */
-    static int textWidth(String s) {
-        int w = 0;
-        for (char c : s.toCharArray()) {
-            if (c > 0x7E) w += 9;
-            else if ("i!.,:;'|".indexOf(c) >= 0) w += 2;
-            else if ("l`".indexOf(c) >= 0) w += 3;
-            else if (" It()[]{}*\"".indexOf(c) >= 0) w += 4;
-            else if ("fk<>".indexOf(c) >= 0) w += 5;
-            else w += c == '@' || c == '~' ? 7 : 6;
-        }
         return w;
     }
 
@@ -139,9 +115,6 @@ public final class Hud {
     }
 
     private static final int EMPTY = 6;
-    /** 帯の上（体力のすぐ上）に出す字の高さ。 */
-    private static final int NOTE = 20;
-
     // ------------------------------------------------------------ 上
 
     public static Component top(Top t) {
@@ -178,12 +151,10 @@ public final class Hud {
         l.digits(right - width(HudGlyphs.NUM_LOW, HudGlyphs.ORDER, text, -1), HudGlyphs.NUM_LOW, HudGlyphs.ORDER, text, -1, tint);
     }
 
-    public static Component low(Low s, Notice notice) {
+    public static Component low(Low s) {
         Line l = new Line(-91, s.glint);
         if (s.carry != null) carry(l, s.carry);
         else quiver(l, s);
-        if (s.carry != null) l.text(s.carry.name, NOTE, WHITE);
-        if (notice != null) l.text(notice.text, s.carry != null ? NOTE - 11 : NOTE, notice.color);
         return l.done();
     }
 
@@ -220,32 +191,23 @@ public final class Hud {
     }
 
     /** スニークで頭になっている間。hp は残り体力（0〜1）、hearts は体力の数字。 */
-    public static Component tucked(double hp, int hearts, Notice notice, double glint) {
+    public static Component tucked(double hp, int hearts, double glint) {
         Line l = new Line(-91, glint);
         l.glyph(0, HudGlyphs.BAND_DOWN, 0, WHITE);
         l.glyph(22, HudGlyphs.PERSON, 0, WHITE);
         l.bar(52, HudGlyphs.FILL7, hp, 82, hp <= 0.35 ? ALERT : OPEN);
         low(l, 174, String.valueOf(hearts), hp <= 0.35 ? ALERT : WHITE);
-        l.text(notice.text, NOTE, notice.color);
         return l.done();
     }
 
     /** 倒れている間。hits は頭の残り耐久（0 なら壊された）。left は搬入口が移るまでの残り。 */
-    public static Component down(int hits, int maxHits, double left, int seconds, Notice notice, double glint) {
+    public static Component down(int hits, int maxHits, double left, int seconds, double glint) {
         Line l = new Line(-91, glint);
         l.glyph(0, HudGlyphs.BAND_DOWN, 0, WHITE);
         l.glyph(8, HudGlyphs.SKULL, 0, hits > 0 ? WHITE : DIM);
         for (int i = 0; i < Math.min(3, maxHits); i++) l.glyph(22 + i * 7, HudGlyphs.LIVES, i < hits ? 1 : 2, WHITE);
         l.bar(52, HudGlyphs.FILL7, left, 82, ALERT);
         low(l, 174, clock(seconds), WHITE);
-        l.text(notice != null ? notice.text : hits > 0 ? "味方が頭を搬入口へ運ぶか、時間が来ると復活" : "頭が壊された。時間が来ると復活", NOTE, notice != null ? notice.color : WHITE);
-        return l.done();
-    }
-
-    /** 1行だけの文字（結果など）。 */
-    public static Component plain(String text, int color) {
-        Line l = new Line(0, 0);
-        l.text(text, 0, color);
         return l.done();
     }
 }

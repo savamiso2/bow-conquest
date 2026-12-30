@@ -22,7 +22,7 @@ public final class LoadoutMenu implements InventoryHolder {
 
     private LoadoutMenu(Raider r) {
         this.raider = r;
-        this.inv = Bukkit.createInventory(this, 54, Glyph.guiTitle(Glyph.SHOP, Component.text("特殊矢を2つ選ぶ（各2本）")));
+        this.inv = Bukkit.createInventory(this, 54, Glyph.guiTitle(Glyph.SHOP, Component.text("特殊矢")));
     }
 
     @Override
@@ -42,13 +42,11 @@ public final class LoadoutMenu implements InventoryHolder {
             Arrow a = Arrow.SPECIAL[i];
             boolean on = raider.loadout.contains(a);
             ItemStack it = Items.button("loot/" + a.id, Items.plain(a.name, on ? Items.GOLD : NamedTextColor.WHITE), List.of(
-                    Items.plain(a.desc, Items.MUTED),
-                    Items.plain(on ? "選択中（クリックで外す）" : "クリックで選ぶ", on ? NamedTextColor.GREEN : NamedTextColor.GRAY)), "pick:" + a.id);
+                    Items.plain(a.desc, Items.MUTED)), "pick:" + a.id);
             if (on) it.setData(DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, true);
             inv.setItem(SLOTS[i], it);
         }
-        inv.setItem(31, Items.button("loot/arrow", Items.plain("普通の矢（無限）", NamedTextColor.WHITE), List.of(
-                Items.plain(Raider.MAG + "本撃つと" + Match.RELOAD_TICKS / 20.0 + "秒のリロード。F で途中でもリロード", Items.MUTED)), "info"));
+        inv.setItem(31, Items.button("loot/arrow", Items.plain("矢", NamedTextColor.WHITE), null, "info"));
     }
 
     public void click(Player p, int slot) {

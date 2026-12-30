@@ -12,17 +12,17 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * 画面の右上のお知らせ（倒した・運び込んだ・搬入口が移った など）。チャットの代わり。
+ * 画面の右上のお知らせ（倒した・倒れた・復活・運び込んだ）。チャットの代わり。
  * 2本目のボスバーの名前として出し、右端へ寄せるのと出入りの動きは tools/shaders/text.vsh（色 251）が描く。
- * 絵と使える字は tools/feed_art.py。
+ * 文は出さず、絵と名前と数字だけ。絵は tools/feed_art.py。
  */
 public final class Feed {
     /** 1つを出しておく長さ（tick）。text.vsh の 100 と同じ。 */
     public static final int LIFE = 100;
     private static final int ROWS = 5, NAME = 12, EDGE = 4;
     private static final Key FONT = Key.key("bowheist", "feed");
-    private static final int WHITE = 0, GOLD = 1, ALERT = 2, OPEN = 3, RED = 7, BLUE = 8;
-    private static final int BOW = 0, SKULL = 1, HEART = 2, COIN = 3, GATE = 4;
+    private static final int WHITE = 0, GOLD = 1, ALERT = 2, RED = 7, BLUE = 8;
+    private static final int BOW = 0, SKULL = 1, HEART = 2, COIN = 3;
 
     /** 部品: 字（icon が負）か絵。 */
     private record Part(String text, int icon, int tint) {}
@@ -40,8 +40,8 @@ public final class Feed {
         return new Part(s, -1, tint);
     }
 
-    private static Part icon(int i) {
-        return new Part("", i, WHITE);
+    private static Part icon(int i, int tint) {
+        return new Part("", i, tint);
     }
 
     private static Part name(String s, Side side) {
@@ -54,44 +54,25 @@ public final class Feed {
     }
 
     public void kill(int tick, UUID by, String byName, Side bySide, UUID who, String name, Side side) {
-        add(tick, List.of(by, who), name(byName, bySide), icon(BOW), name(name, side));
+        add(tick, List.of(by, who), name(byName, bySide), icon(BOW, WHITE), name(name, side));
     }
 
     public void down(int tick, UUID who, String name, Side side) {
-        add(tick, List.of(who), icon(SKULL), name(name, side), text(FeedGlyphs.DOWN_TEXT, WHITE));
+        add(tick, List.of(who), icon(SKULL, WHITE), name(name, side));
     }
 
     public void headBroken(int tick, UUID who, String name, Side side) {
-        add(tick, List.of(who), icon(SKULL), name(name, side), text(FeedGlyphs.BROKEN_TEXT, ALERT));
+        add(tick, List.of(who), icon(SKULL, ALERT), name(name, side));
     }
 
     public void revived(int tick, UUID who, String name, Side side) {
-        add(tick, List.of(who), icon(HEART), name(name, side), text(FeedGlyphs.REVIVED_TEXT, OPEN));
+        add(tick, List.of(who), icon(HEART, WHITE), name(name, side));
     }
 
-    /** 運び込んだ。what は戦利品の名前、by は最後に触った人（いなければ null）。 */
-    public void banked(int tick, UUID by, String what, int value, Side side) {
-        add(tick, by == null ? List.of() : List.of(by), text(what, team(side)), icon(COIN), text(Glyph.money(value), GOLD));
-    }
-
-    public void shards(int tick, UUID by, int value, Side side) {
-        banked(tick, by, FeedGlyphs.SHARDS_TEXT, value, side);
-    }
-
-    public void padsSoon(int tick) {
-        add(tick, List.of(), icon(GATE), text(FeedGlyphs.SOON_TEXT, WHITE));
-    }
-
-    public void padsMoved(int tick, boolean first) {
-        add(tick, List.of(), icon(GATE), text(first ? FeedGlyphs.OPEN_TEXT : FeedGlyphs.MOVED_TEXT, OPEN));
-    }
-
-    public void fresh(int tick) {
-        add(tick, List.of(), icon(COIN), text(FeedGlyphs.FRESH_TEXT, GOLD));
-    }
-
-    public void roundEnd(int tick) {
-        add(tick, List.of(), text(FeedGlyphs.END_TEXT, GOLD));
+    /** 運び込んだ。by は最後に触った人（いなければ null で、値段だけをチームの色で出す）。 */
+    public void banked(int tick, UUID by, String byName, int value, Side side) {
+        if (by == null) add(tick, List.of(), icon(COIN, WHITE), text(Glyph.money(value), team(side)));
+        else add(tick, List.of(by), name(byName, side), icon(COIN, WHITE), text(Glyph.money(value), GOLD));
     }
 
     public void clear() {
@@ -134,7 +115,7 @@ public final class Feed {
             glyph(at, plate.charAt(1), WHITE);
             at = x + EDGE + 2;
             for (Part p : e.parts) {
-                if (p.icon >= 0) glyph(at, FeedGlyphs.ICON.charAt(p.icon), WHITE);
+                if (p.icon >= 0) glyph(at, FeedGlyphs.ICON.charAt(p.icon), p.tint);
                 else {
                     int u = at;
                     for (char c : p.text.toCharArray()) {
@@ -156,13 +137,12 @@ public final class Feed {
     private static char find(char c) {
         int i = FeedGlyphs.ASCII_ORDER.indexOf(c);
         if (i >= 0) return FeedGlyphs.ASCII.charAt(i);
-        i = FeedGlyphs.JP_ORDER.indexOf(c);
-        return i >= 0 ? FeedGlyphs.JP.charAt(i) : FeedGlyphs.ASCII.charAt(FeedGlyphs.ASCII_ORDER.indexOf('?'));
+        return FeedGlyphs.ASCII.charAt(FeedGlyphs.ASCII_ORDER.indexOf('?'));
     }
 
     private static int adv(char c) {
         if (c == ' ') return 4;
-        return FeedGlyphs.JP_ORDER.indexOf(c) >= 0 ? 8 : FeedGlyphs.ADV[find(c) - 0xE000] - 1;
+        return FeedGlyphs.ADV[find(c) - 0xE000] - 1;
     }
 
     private static int width(Part p) {

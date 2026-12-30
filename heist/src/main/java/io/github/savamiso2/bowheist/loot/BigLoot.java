@@ -564,8 +564,7 @@ public final class BigLoot {
             if (live) label.text(Component.empty());
             else if (isHead()) {
                 String name = owner == null ? null : org.bukkit.Bukkit.getOfflinePlayer(owner).getName(); // テストで出した頭は持ち主なし
-                label.text(Component.text((name == null ? "?" : name) + " の頭", NamedTextColor.WHITE)
-                        .append(Component.text("  搬入口へ運ぶと復活", Items.MUTED)));
+                label.text(Component.text(name == null ? "?" : name, NamedTextColor.WHITE));
             } else {
                 double f = condition();
                 label.text(Component.text("$" + value(), f > 0.66 ? Items.GOLD : f > 0.33 ? NamedTextColor.YELLOW : NamedTextColor.RED));

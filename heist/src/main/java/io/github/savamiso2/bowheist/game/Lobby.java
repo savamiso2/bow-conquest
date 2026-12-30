@@ -110,8 +110,7 @@ public final class Lobby {
         // チームの床
         for (Side s : Side.values()) {
             int x = s == Side.RED ? -PAD_X : PAD_X;
-            label(new Location(world, x, Y + 5.2, 0), Component.text(s == Side.RED ? "赤チーム" : "青チーム", s.color)
-                    .append(Component.newline()).append(Component.text("ここに立つと参加", NamedTextColor.GRAY)), 1.6f);
+            label(new Location(world, x, Y + 5.2, 0), Component.text(s == Side.RED ? "赤チーム" : "青チーム", s.color), 1.6f);
         }
         // 人数の表示（像の台座の、入口側と両チーム側）
         boards.clear();
@@ -126,10 +125,7 @@ public final class Lobby {
             Location at = new Location(world, Math.floor(Math.cos(a) * 21) + 0.5, Y + 2, Math.floor(Math.sin(a) * 21) + 0.5);
             showcase(at, types.get(i), (float) Math.atan2(-Math.cos(a), -Math.sin(a)));
         }
-        for (int z : new int[]{-21, 21}) label(new Location(world, 0, Y + 6.5, z), Component.text("戦利品の見本", Items.GOLD), 1.6f);
-        label(new Location(world, -11.5, Y + 4, -8), Component.text("練習場", Items.GOLD).append(Component.newline())
-                .append(Component.text("左クリックで持てる", NamedTextColor.GRAY)), 1.2f);
-        label(new Location(world, Practice.PAD_X, Y + 4, Practice.PAD_Z), Component.text("ここへ運ぶと納品", Items.GOLD), 1.2f);
+        label(new Location(world, -11.5, Y + 4, -8), Component.text("練習場", Items.GOLD), 1.2f);
     }
 
     /** モデルを1つ飾る。yaw 0 で南向き。 */
@@ -148,7 +144,7 @@ public final class Lobby {
         float s = (float) Math.min(1.1, 0.8 / Math.max(t.hy, Math.max(t.hx, t.hz)));
         prop(at.clone().add(0, t.hy * s, 0), t, s, yaw, 1f);
         label(at.clone().add(0, t.hy * s * 2 + 0.45, 0), Component.text(t.name, Items.GOLD)
-                .append(Component.newline()).append(Component.text(t.minValue + "〜" + t.maxValue + "  重さ " + t.mass, NamedTextColor.GRAY)), 0.6f);
+                .append(Component.newline()).append(Component.text(t.minValue + "〜" + t.maxValue, NamedTextColor.GRAY)), 0.6f);
     }
 
     private TextDisplay label(Location at, Component text, float scale) {
@@ -274,7 +270,6 @@ public final class Lobby {
             if (on != null && (r == null || r.side != on)) {
                 match.join(p, on);
                 practice().enter(p, on);
-                training().notice(p, on.label + "チームに入った", Hud.GOLD);
                 Sfx.at(p.getLocation(), "join", 0.9, 1);
             }
             p.setFoodLevel(20);
@@ -294,9 +289,7 @@ public final class Lobby {
         else countdown--;
         Component status = Component.text("赤 " + red, Side.RED.color).append(Component.text("  /  ", NamedTextColor.GRAY))
                 .append(Component.text("青 " + blue, Side.BLUE.color)).append(Component.newline());
-        if (countdown >= 0) status = status.append(Component.text("開始まで " + countdown + " 秒", NamedTextColor.YELLOW));
-        else if (!plugin.settings().lobbyAutoStart) status = status.append(Component.text("管理者の /heist start で開始", NamedTextColor.GRAY));
-        else status = status.append(Component.text("両チームに1人以上・合計" + min + "人で開始", NamedTextColor.GRAY));
+        if (countdown >= 0) status = status.append(Component.text(countdown, NamedTextColor.YELLOW));
         for (TextDisplay b : boards) if (b.isValid()) b.text(status);
         if (countdown > 0 && countdown <= 5)
             for (Player p : world.getPlayers()) {

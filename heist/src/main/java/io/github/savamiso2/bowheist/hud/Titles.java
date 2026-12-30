@@ -33,14 +33,14 @@ public final class Titles {
     private record Frame(int from, TitleGlyph art) {}
 
     private static final Frame[] LOGO_FRAMES = {
-            new Frame(0, TitleGlyph.LOGO_DARK), new Frame(10, TitleGlyph.LOGO_PEEK), new Frame(13, TitleGlyph.LOGO_LEFT), new Frame(23, TitleGlyph.LOGO_BLINK),
-            new Frame(25, TitleGlyph.LOGO_MAIN), new Frame(77, TitleGlyph.LOGO_STEAL1), new Frame(78, TitleGlyph.LOGO_STEAL2), new Frame(79, TitleGlyph.LOGO_STEAL3),
-            new Frame(80, TitleGlyph.LOGO_STEAL4), new Frame(81, TitleGlyph.LOGO_GRIN), new Frame(99, TitleGlyph.LOGO_GONE)};
+            new Frame(0, TitleGlyph.LOGO_DARK), new Frame(4, TitleGlyph.LOGO_PEEK), new Frame(6, TitleGlyph.LOGO_LEFT), new Frame(10, TitleGlyph.LOGO_BLINK),
+            new Frame(12, TitleGlyph.LOGO_MAIN), new Frame(27, TitleGlyph.LOGO_STEAL1), new Frame(28, TitleGlyph.LOGO_STEAL2), new Frame(29, TitleGlyph.LOGO_STEAL3),
+            new Frame(30, TitleGlyph.LOGO_STEAL4), new Frame(31, TitleGlyph.LOGO_GRIN), new Frame(40, TitleGlyph.LOGO_GONE)};
 
     /** ロゴ。「コ」の暗がりの泥棒が目を開け、宝石を盗んで消える。 */
     public static void logo(Player p) {
-        play(p, LOGO, 114, LOGO_FRAMES);
-        later(p, 77, () -> Sfx.to(p, "coins", 0.8, 1));
+        play(p, LOGO, 50, LOGO_FRAMES);
+        later(p, 27, () -> Sfx.to(p, "coins", 0.8, 1));
     }
 
     /** ラウンドの始まり（0〜2）。 */

@@ -66,7 +66,7 @@ vec4 hudArt(vec4 tex) {
 vec4 titleArt(vec4 tex) {
     int kind = int(floor(bhHud.w + 0.5)) - 10;
     float x = bhHud.x, y = bhHud.y, age = bhHud.z;
-    float life = kind == 0 ? 114.0 : kind == 1 ? 58.0 : 19.0, shine = kind == 0 ? 42.0 : kind == 1 ? 24.0 : 7.0;
+    float life = kind == 0 ? 50.0 : kind == 1 ? 58.0 : 19.0, shine = kind == 0 ? 13.0 : kind == 1 ? 24.0 : 7.0;
     vec3 c = tex.rgb;
     float hit = age < 4.5 ? 0.0 : max(0.0, 1.0 - (age - 4.5) / 5.0);
     c = mix(c, vec3(1.0, 0.98, 0.90), hit * 0.7);

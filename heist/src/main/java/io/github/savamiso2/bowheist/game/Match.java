@@ -155,7 +155,6 @@ public final class Match {
         BigLoot h = r.head;
         if (h != null) loot.remove(h);
         cam.free(id);
-        notes.remove(id);
         lowSent.remove(id);
         if (p == null) return;
         if (h != null) {
@@ -174,18 +173,6 @@ public final class Match {
         loot.tick(tick);
         loot.mark(raiders.values(), this::aiming, tick);
         padDeposits(f);
-    }
-
-    /** 練習中に出しておく操作の案内。していることに合わせて変わる。 */
-    private Hud.Notice practiceHint(Player p, Raider r) {
-        if (r.carrying != null) return new Hud.Notice(tick / 60 % 2 == 0 ? "光の柱へ運んで、上に置くと納品" : "ホイールで距離  右クリックで投げる  シフト+左で降ろす", Hud.GOLD);
-        if (aiming(p, r) != null) return new Hud.Notice("左クリックで持つ", Hud.GOLD);
-        return new Hud.Notice(switch (tick / 80 % 4) {
-            case 0 -> "練習中  戦利品に近づいて左クリックで持つ";
-            case 1 -> "スニークを押している間、頭だけになる";
-            case 2 -> "ホイールで矢を選ぶ  Fでリロード";
-            default -> "赤か青の床に立つと参加";
-        }, Hud.WHITE);
     }
 
     // ------------------------------------------------------------------ accessors
@@ -371,7 +358,6 @@ public final class Match {
             r.refill(true);
             kit(p, r);
             Titles.round(p, round);
-            notice(p, "白い光が次の搬入口。" + s().firstPadSeconds + "秒後に開く", Hud.GOLD, 120);
             Sfx.to(p, "round_start", 1, 1);
         }
     }
@@ -381,7 +367,6 @@ public final class Match {
         for (Raider r : raiders.values()) {
             Player p = r.player();
             if (r.carrying != null) dropCarry(p, r);
-            if (!r.shards.isEmpty() && p != null) notice(p, "運びきれなかった欠片は失われた", Hud.WAIT, 80);
             r.shards.clear();
             r.head = null;
             r.state = Raider.State.WAITING;
@@ -392,7 +377,6 @@ public final class Match {
         roundWins[round] = Integer.compare(vault(Side.RED) - roundFrom[0], vault(Side.BLUE) - roundFrom[1]);
         roundFrom[0] = vault(Side.RED);
         roundFrom[1] = vault(Side.BLUE);
-        if (round < ROUNDS - 1) feed.roundEnd(tick);
         if (round < ROUNDS - 1) loadout(round + 1);
         else result();
     }
@@ -619,7 +603,6 @@ public final class Match {
                 Player p = r.player();
                 if (p != null) Sfx.to(p, "gate_soon", 0.8, 1);
             }
-            if (!active.isEmpty()) feed.padsSoon(tick);
         }
         if (!lastPads() && tick >= moveAt) movePads(f);
 
@@ -627,7 +610,6 @@ public final class Match {
         if (reinforced < s().reinforceAt.length && elapsed >= s().reinforceAt[reinforced] * 20) {
             reinforced++;
             if (loot.reinforce() != null) {
-                feed.fresh(tick);
                 for (Raider r : raiders.values()) {
                     Player p = r.player();
                     if (p != null) Sfx.to(p, "gate_soon", 0.8, 0.85);
@@ -736,7 +718,6 @@ public final class Match {
             Player p = r.player();
             if (p != null) Sfx.to(p, "gate", 0.9, 1);
         }
-        feed.padsMoved(tick, first);
         // 一斉復活
         for (Raider r : raiders.values()) {
             if (r.state != Raider.State.DOWN) continue;
@@ -805,7 +786,7 @@ public final class Match {
                 beams.pulse(pad);
                 Sfx.at(pad.center(), "bank", 1.6, 1);
             });
-            if (!practice) feed.banked(tick, b.lastToucher, b.type.name, v, owner);
+            if (!practice) feed.banked(tick, b.lastToucher, b.lastToucher == null ? "" : name(b.lastToucher), v, owner);
         }
     }
 
@@ -823,7 +804,7 @@ public final class Match {
         Sfx.at(p.getLocation(), "bank", 0.8, 1.1);
         Floor.Exit e = pad(r.side);
         if (e != null) loot.money(e.center().clone().add(0, 2.2, 0), v, 1.8f);
-        feed.shards(tick, r.id, v, r.side);
+        feed.banked(tick, r.id, p.getName(), v, r.side);
     }
 
     // ------------------------------------------------------------------ down / revive
@@ -958,7 +939,6 @@ public final class Match {
             if (r.stuckSince < 0) r.stuckSince = tick;
             else if (tick - r.stuckSince >= UNSTICK && r.tuckedAt != null && r.tuckedAt.getWorld() == h.world) {
                 body(p, r, r.tuckedAt.clone()); // どうしても戻れない所にはまった: 頭になった場所で戻す
-                notice(p, "はまったので、頭になった場所に戻った", Hud.WAIT);
                 return;
             }
         }
@@ -978,7 +958,6 @@ public final class Match {
         else if (tick - r.floatSince >= UNSTICK && r.dryAt != null && r.dryAt.getWorld() == r.head.world) {
             r.floatSince = -1;
             loot.moveHead(r.head, r.dryAt);
-            notice(p, "岸に流れ着いた。味方を待とう", Hud.WAIT);
         }
     }
 
@@ -992,7 +971,7 @@ public final class Match {
         else if (!h.grounded() && !h.afloat() && tick - r.tuckTick > 12) return false; // なった直後なら、落ちきる前でも戻れる
         Location at = standing(h.location().subtract(0, h.half.y, 0));
         if (at == null) {
-            if (tick % 20 == 0) notice(p, "せまくて体に戻れない。広い所へ", Hud.ALERT);
+            if (tick % 20 == 0) refuse(p);
             return false;
         }
         Vector go = new Vector(h.vel.x, 0, h.vel.z);
@@ -1195,7 +1174,6 @@ public final class Match {
         }
         syncArrows(p, r);
         Sfx.to(p, "select", 0.8, 1);
-        notice(p, r.arrow.name, Hud.GOLD);
     }
 
     /** 撃った: 1本減らし、矢に種類と溜めを記録する。false なら撃てない。 */
@@ -1254,7 +1232,6 @@ public final class Match {
         dropCarry(p, r);
         r.grabLockUntil = tick + 30;
         p.playSound(p.getLocation(), Sound.ENTITY_SHEEP_SHEAR, 1f, 0.8f);
-        notice(p, "切断矢で手が外れた", Hud.ALERT);
     }
 
     /** F: 装備選択中は選び直し、ラウンド中はリロード。 */
@@ -1294,7 +1271,7 @@ public final class Match {
         BigLoot b = loot.aim(p, REACH, local, dist);
         if (b == null) return;
         if (loot.grabbersOf(b, r.side) >= MAX_PER_TEAM) {
-            notice(p, "1つの物を掴めるのは1チーム" + MAX_PER_TEAM + "人まで", Hud.ALERT);
+            refuse(p);
             return;
         }
         loot.grab(b, p, local, dist[0], tick);
@@ -1403,10 +1380,6 @@ public final class Match {
     /** 上のHUD（ボスバーの名前）。人ごとに向きが違うので、バーも1人1本。 */
     private final Map<UUID, BossBar> bars = new HashMap<>();
     private final Map<UUID, Component> lowSent = new HashMap<>();
-    /** 短いお知らせ。アクションバーを別に送るとHUDが一瞬消えるので、HUDの行に混ぜる。 */
-    private record Note(Hud.Notice notice, int until) {}
-    private final Map<UUID, Note> notes = new HashMap<>();
-
     /** 右上のお知らせ。上のHUDの次に出す2本目のボスバー。 */
     private final Map<UUID, BossBar> feedBars = new HashMap<>();
 
@@ -1428,26 +1401,11 @@ public final class Match {
         feedBars.clear();
         feed.clear();
         lowSent.clear();
-        notes.clear();
     }
 
-    /** 画面の真ん中の下に2秒出す。color は Hud の色の番号。 */
-    public void notice(Player p, String text, int color) {
-        notice(p, text, color, 40);
-    }
-
-    private void notice(Player p, String text, int color, int ticks) {
-        notes.put(p.getUniqueId(), new Note(new Hud.Notice(text, color), tick + ticks));
-        Raider r = raider(p);
-        if (r != null && running()) sendLow(p, r);
-    }
-
-    private Hud.Notice note(UUID id) {
-        Note n = notes.get(id);
-        if (n == null) return null;
-        if (n.until > tick) return n.notice;
-        notes.remove(id);
-        return null;
+    /** できない操作をした時の合図。文は出さず、鈍い音だけ。 */
+    public static void refuse(Player p) {
+        Sfx.to(p, "bump_stone", 0.7, 0.7);
     }
 
     private void hud() {
@@ -1459,8 +1417,6 @@ public final class Match {
             Player p = Bukkit.getPlayer(e.getKey());
             if (p == null) continue;
             e.getValue().name(feed.show(e.getKey(), tick, p.getWorld().getGameTime()));
-            // 試合中に来た人は、観戦していることを画面の下に出しておく
-            if (!raiders.containsKey(e.getKey()) && phase != Phase.RESULT && tick % 20 == 0) p.sendActionBar(Hud.plain("観戦中  試合が終わるとロビーに戻ります", Hud.WHITE));
         }
         for (Raider r : raiders.values()) {
             Player p = r.player();
@@ -1512,32 +1468,26 @@ public final class Match {
     }
 
     private Component low(Player p, Raider r) {
-        Hud.Notice notice = note(p.getUniqueId());
         if (phase == Phase.RESULT) return ResultHud.low(row(r, r), tick - phaseStart);
         if (phase == Phase.ROUND && r.state == Raider.State.DOWN) {
             int total = (active.isEmpty() ? s().firstPadSeconds : s().padSeconds) * 20, left = Math.max(0, Math.min(moveAt, phaseEnd) - tick);
-            return Hud.down(r.head == null ? 0 : BigTypeHp.HEAD - r.head.headHits, BigTypeHp.HEAD, left / (double) Math.max(1, total), (left + 19) / 20, notice, glint(20));
+            return Hud.down(r.head == null ? 0 : BigTypeHp.HEAD - r.head.headHits, BigTypeHp.HEAD, left / (double) Math.max(1, total), (left + 19) / 20, glint(20));
         }
         if (phase == Phase.ROUND && r.state == Raider.State.HEAD) {
             AttributeInstance a = p.getAttribute(Attribute.MAX_HEALTH);
-            if (notice == null) notice = r.head != null && r.head.held() ? new Hud.Notice("持たれている。スニークを離すと体に戻る", Hud.GOLD)
-                    : new Hud.Notice("スニークを離すと体に戻る  移動キーで転がる", Hud.WHITE);
-            return Hud.tucked(p.getHealth() / (a == null ? 20 : a.getValue()), (int) Math.ceil(p.getHealth()), notice, glint(20));
+            return Hud.tucked(p.getHealth() / (a == null ? 20 : a.getValue()), (int) Math.ceil(p.getHealth()), glint(20));
         }
         Hud.Carry carry = null;
         if (r.carrying != null) {
             BigLoot b = r.carrying;
             int need = b.isHead() ? 1 : (int) Math.ceil(b.mass * BigLoot.G / LootManager.STRENGTH);
-            carry = new Hud.Carry(b.live ? name(b.owner) + "（頭だけ）" : b.isHead() ? "味方か敵の頭" : b.type.name, b.isHead() ? -1 : b.value(), b.condition(), b.grabbers.size(), need);
-            if (notice == null && (!practice || b.grabbers.size() < need) && tick - r.carryTick < 60) notice = new Hud.Notice(b.grabbers.size() < need ? "重い。あと" + (need - b.grabbers.size()) + "人いると持ち上がる" : "ホイールで距離  右クリックで投げる  シフト+左で降ろす", Hud.WAIT);
+            carry = new Hud.Carry(b.isHead() ? -1 : b.value(), b.condition(), b.grabbers.size(), need);
         }
-        if (notice == null && phase == Phase.LOADOUT) notice = new Hud.Notice(round == 0 && tick / 80 % 2 == 0 ? "戦利品を自分の搬入口へ運ぶ  3ラウンドの合計で勝負" : "Fで特殊矢を選び直す", Hud.GOLD);
-        if (notice == null && practice) notice = practiceHint(p, r);
         List<Hud.Ammo> special = new ArrayList<>();
         for (Arrow a : r.loadout) special.add(new Hud.Ammo(a, phase == Phase.LOADOUT ? 2 : r.count(a), a == r.arrow));
         double reload = r.reloadUntil > 0 ? Math.max(0, Math.min(1, 1 - (r.reloadUntil - tick) / (double) RELOAD_TICKS)) : -1;
         return Hud.low(new Hud.Low(r.normal, Raider.MAG, reload, r.arrow == Arrow.NORMAL, special,
-                r.shards.size(), Raider.MAX_SHARDS, r.shardValue(), carry, reload >= 0 ? 0 : glint(20)), notice);
+                r.shards.size(), Raider.MAX_SHARDS, r.shardValue(), carry, reload >= 0 ? 0 : glint(20)));
     }
 
     private static final class BigTypeHp {
