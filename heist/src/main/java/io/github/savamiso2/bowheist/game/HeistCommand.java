@@ -70,6 +70,11 @@ public final class HeistCommand implements CommandExecutor, TabCompleter {
                 }
                 plugin.lobby().send(p);
             }
+            case "tutorial" -> {
+                if (!(sender instanceof Player p) || plugin.lobby() == null) return true;
+                if (match.running()) sender.sendMessage(Component.text("試合中は始められません", NamedTextColor.GRAY));
+                else plugin.lobby().teach(p);
+            }
             case "event" -> {
                 if (!admin) return deny(sender);
                 GameEvent e = args.length < 2 ? null : GameEvent.byId(args[1]);
@@ -223,7 +228,7 @@ public final class HeistCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (args.length == 1) return List.of("start", "stop", "skip", "team", "join", "leave", "lobby", "status", "event", "wanted", "boost", "loot", "test");
+        if (args.length == 1) return List.of("start", "stop", "skip", "team", "join", "leave", "lobby", "tutorial", "status", "event", "wanted", "boost", "loot", "test");
         if (args.length == 2 && args[0].equalsIgnoreCase("event") || args.length == 3 && args[0].equalsIgnoreCase("test") && args[1].equalsIgnoreCase("event"))
             return List.of("wanted", "blackout", "rain", "gravity");
         if (args.length == 3 && args[0].equalsIgnoreCase("event")) return List.of("on", "off");

@@ -761,3 +761,5 @@ hud_art.build(ROOT, PACK)
 
 import menu_art
 menu_art.build(PACK)
+import tutorial_art
+tutorial_art.build(PACK)

@@ -603,8 +603,8 @@ public final class BigLoot {
         if (label != null && label.isValid()) {
             if (live) label.text(Component.empty());
             else if (isHead()) {
-                String name = owner == null ? null : org.bukkit.Bukkit.getOfflinePlayer(owner).getName(); // テストで出した頭は持ち主なし
-                label.text(Component.text(name == null ? "?" : name, NamedTextColor.WHITE));
+                String name = owner == null ? null : org.bukkit.Bukkit.getOfflinePlayer(owner).getName(); // テストとチュートリアルで出した頭は持ち主なし
+                label.text(Component.text(name == null ? "" : name, NamedTextColor.WHITE));
             } else {
                 double f = condition();
                 Component price = Component.text("$" + value(), f > 0.66 ? Items.GOLD : f > 0.33 ? NamedTextColor.YELLOW : NamedTextColor.RED);

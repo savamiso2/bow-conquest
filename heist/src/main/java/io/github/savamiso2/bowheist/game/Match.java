@@ -127,6 +127,20 @@ public final class Match {
         showPad(f.exits.getFirst(), Dungeon.PadState.OPEN);
     }
 
+    /** チュートリアルで物や頭が運び込まれた時に呼ぶ。 */
+    java.util.function.Consumer<BigLoot> onDeposit = b -> {};
+
+    /** 開いている搬入口を i 番目だけにする。-1 なら全部閉じる。 */
+    void practicePad(int i) {
+        Floor f = floor();
+        Integer old = active.get(Side.RED);
+        if (old != null) showPad(f.exits.get(old), Dungeon.PadState.CLOSED);
+        active.clear();
+        if (i < 0) return;
+        for (Side s : Side.values()) active.put(s, i);
+        showPad(f.exits.get(i), Dungeon.PadState.OPEN);
+    }
+
     /** 練習場を閉じる。中の人は体に戻し、持っている物を離させる。 */
     void closePractice() {
         if (phase == Phase.IDLE) return;
@@ -975,7 +989,7 @@ public final class Match {
     /** 頭の持ち主のチーム。 */
     private Side headSide(BigLoot b) {
         Raider r = raiders.get(b.owner);
-        return r == null ? null : r.side;
+        return r == null ? practice ? b.lastSide : null : r.side; // 練習場の人形の頭は、触った人の味方
     }
 
     /** 前のラウンドで負けたチームは、このラウンドの間、運び込んだ物と欠片の値段がこの倍率になる。 */
@@ -1041,6 +1055,7 @@ public final class Match {
                     revive(p, r, in.center().clone());
                     feed.revived(tick, r.id, p.getName(), r.side);
                 }
+                if (practice) onDeposit.accept(b);
                 continue;
             }
             int v = boosted(owner, b.value());
@@ -1055,6 +1070,7 @@ public final class Match {
             });
             if (!practice) feed.banked(tick, b.lastToucher, b.lastToucher == null ? "" : name(b.lastToucher), v, owner);
             if (b == wanted) bounty(owner, b, pad.center());
+            if (practice) onDeposit.accept(b);
         }
     }
 

@@ -54,6 +54,10 @@ public final class Lobby {
     private final List<TextDisplay> boards = new ArrayList<>();
     private int countdown = -1;
     private Practice practice;
+    private Tutorial tutorial;
+    /** チュートリアルの入口（入った人から見て左前）と、そこに立ち続けている tick。 */
+    private static final double DOOR_X = 5.5, DOOR_Z = -10.5;
+    private final Map<java.util.UUID, Integer> atDoor = new HashMap<>();
     /** 前の試合の結果（像の前の戦利品の山と、その金額）。次の試合が始まるまで残す。 */
     private final List<Entity> pile = new ArrayList<>();
     private int pileId;
@@ -105,6 +109,11 @@ public final class Lobby {
         props.clear();
         for (Entity e : world.getEntities()) if (!(e instanceof Player)) e.remove();
         HandMap.place(world, "lobby", -32, Y - 11, -32);
+        tutorial = new Tutorial(plugin, world);
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++)
+            world.getBlockAt((int) Math.floor(DOOR_X) + x, Y, (int) Math.floor(DOOR_Z) + z).setType(x == 0 && z == 0 ? Material.SEA_LANTERN : Material.GOLD_BLOCK, false);
+        props.add(Tutorial.beam(new Location(world, DOOR_X, Y + 1, DOOR_Z), 2.2f));
+        label(new Location(world, DOOR_X, Y + 3.6, DOOR_Z), Component.text("チュートリアル", Items.GOLD), 1.2f);
         // 中央の像
         prop(new Location(world, 0, Y + 5 + BigType.STATUE.hy * STATUE_SCALE, 0), BigType.STATUE, STATUE_SCALE, (float) Math.PI, 4f);
         // チームの床
@@ -188,6 +197,7 @@ public final class Lobby {
 
     /** ロビーへ送る（入った時と試合が終わった時）。 */
     public void send(Player p) {
+        if (tutorial != null) tutorial.leave(p);
         p.getInventory().clear();
         p.clearActivePotionEffects();
         p.setGameMode(GameMode.ADVENTURE);
@@ -214,19 +224,37 @@ public final class Lobby {
         return practice;
     }
 
-    /** 練習場の Match。閉じている間は null。 */
-    public Match training() {
-        return practice == null ? null : practice.game();
+    /** p がいる練習場かチュートリアルの Match。どちらにもいなければ null。 */
+    public Match training(Player p) {
+        Match t = tutorial == null ? null : tutorial.of(p);
+        return t != null ? t : practice == null ? null : practice.game();
+    }
+
+    Tutorial tutorial() {
+        return tutorial;
+    }
+
+    /** チュートリアルを始める（入口に立つか /heist tutorial）。 */
+    public void teach(Player p) {
+        if (match.running()) return;
+        if (!in(p) || p.getGameMode() == GameMode.SPECTATOR) send(p);
+        if (practice != null) practice.exit(p);
+        Raider r = match.raider(p);
+        tutorial.enter(p, r == null ? Side.RED : r.side);
+        Sfx.to(p, "join", 0.9, 1);
     }
 
     /** 試合が始まる時: 練習を片付け、頭の人を体に戻す。 */
     public void closePractice() {
         if (practice != null) practice.close();
         practice = null;
+        if (tutorial != null) for (Player p : tutorial.close()) p.teleport(spawn());
     }
 
     public void leave(Player p) {
         if (practice != null) practice.exit(p);
+        if (tutorial != null) tutorial.leave(p);
+        atDoor.remove(p.getUniqueId());
     }
 
     /** 結果画面: 像の前、戦利品の山を見る場所へ。 */
@@ -285,11 +313,20 @@ public final class Lobby {
             return;
         }
         practice().tick();
+        for (Player p : tutorial.tick()) send(p);
         if (now % 2 != 0) return;
         for (Player p : world.getPlayers()) {
             if (p.getGameMode() == GameMode.SPECTATOR) continue; // 頭になっている人も
             if (p.getLocation().getY() < Y - 10) p.teleport(spawn());
-            Side on = padUnder(p.getLocation());
+            Location l = p.getLocation();
+            boolean door = Math.abs(l.getX() - DOOR_X) < 1.5 && Math.abs(l.getZ() - DOOR_Z) < 1.5 && l.getY() < Y + 3;
+            if (!door) atDoor.remove(p.getUniqueId());
+            else if (atDoor.merge(p.getUniqueId(), 2, Integer::sum) >= Tutorial.STAND) {
+                atDoor.remove(p.getUniqueId());
+                teach(p);
+                continue;
+            }
+            Side on = padUnder(l);
             Raider r = match.raider(p);
             if (on != null && (r == null || r.side != on)) {
                 match.join(p, on);

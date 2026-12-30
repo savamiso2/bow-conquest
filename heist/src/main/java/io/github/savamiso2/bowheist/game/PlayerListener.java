@@ -52,7 +52,7 @@ public final class PlayerListener implements Listener {
 
     /** その人が今いる試合。ロビーの練習場にいれば、そちらの Match。 */
     private Match of(Player p) {
-        Match t = plugin.lobby() == null ? null : plugin.lobby().training();
+        Match t = plugin.lobby() == null ? null : plugin.lobby().training(p);
         return t != null && t.raider(p) != null ? t : match;
     }
 
@@ -106,6 +106,7 @@ public final class PlayerListener implements Listener {
         plugin.lobby().hitTarget(t.getLocation().add(0, 2.2, 0), arrowDamage(a, head), head);
         if (head) Sfx.to(shooter, "headshot", 1, 1);
         else shooter.playSound(shooter, org.bukkit.Sound.ENTITY_ARROW_HIT_PLAYER, 0.6f, 1);
+        plugin.lobby().tutorial().hit(shooter, t, Arrow.byId(a.getPersistentDataContainer().getOrDefault(K.ARROW, PersistentDataType.STRING, Arrow.NORMAL.id)));
         a.remove();
     }
 
