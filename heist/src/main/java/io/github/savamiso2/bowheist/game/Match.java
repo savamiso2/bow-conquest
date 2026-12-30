@@ -624,6 +624,15 @@ public final class Match {
         loot.mark(raiders.values(), this::aiming, tick);
         padDeposits(f);
 
+        int left = phaseEnd - tick;
+        if (left > 0 && left <= 100 && left % 20 == 0) {
+            for (Raider r : raiders.values()) {
+                Player p = r.player();
+                if (p == null) continue;
+                Titles.lastCount(p, left / 20);
+                Sfx.to(p, "count", 0.8, left == 20 ? 1.15 : 1);
+            }
+        }
         if (tick >= phaseEnd) endRound();
     }
 

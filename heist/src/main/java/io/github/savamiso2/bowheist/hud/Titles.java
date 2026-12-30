@@ -24,7 +24,7 @@ public final class Titles {
 
     private static final Key FONT = Key.key("bowheist", "title");
     /** 動きの種類。text.vsh の titleMove、text.fsh の titleArt と同じ番号。 */
-    private static final int LOGO = 0, ROUND = 1, COUNT = 2;
+    private static final int LOGO = 0, ROUND = 1, COUNT = 2, LAST_COUNT = 3;
     /** その人に最後に出した見出しの番号。次の見出しが出たら、前のコマ送りはやめる。 */
     private static final Map<UUID, Integer> LAST = new HashMap<>();
     private static int serial;
@@ -53,6 +53,11 @@ public final class Titles {
     /** 始まるまでの 5〜1。 */
     public static void count(Player p, int seconds) {
         if (seconds >= 1 && seconds <= 5) play(p, COUNT, 19, new Frame(0, TitleGlyph.valueOf("COUNT" + seconds)));
+    }
+
+    /** ラウンドが終わるまでの 5〜1。戦っている最中なので小さく、照準にかからない所に出す。 */
+    public static void lastCount(Player p, int seconds) {
+        if (seconds >= 1 && seconds <= 5) play(p, LAST_COUNT, 19, new Frame(0, TitleGlyph.valueOf("COUNT" + seconds)));
     }
 
     /** コマを順に出す。出た時刻はどのコマも同じなので、シェーダーの動きは途切れない。 */

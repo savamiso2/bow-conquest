@@ -83,6 +83,7 @@ vec3 beamDir(int hi, int lo) {
 // 見出しの動き。at = 絵の真ん中からの位置、戻り値 = ずらすpx
 vec2 titleMove(int kind, float age, vec2 at) {
     float rest = 1.0 - clamp(age / 5.0, 0.0, 1.0);
+    if (kind == 3) return at * (0.35 * rest * rest * rest - 0.5) - vec2(0.0, 5.0);   // ラウンド終わりのカウント: 半分の大きさで、時計と照準の間
     vec2 off = at * (kind == 2 ? 0.7 : 0.5) * rest * rest * rest;       // 大きく出て、縮んで止まる
     off.y += 4.0 * sin(age * 1.1) * exp(-age * 0.28) * step(4.0, age);
     return off;

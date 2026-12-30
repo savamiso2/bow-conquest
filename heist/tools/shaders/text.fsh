@@ -73,7 +73,7 @@ vec4 titleArt(vec4 tex) {
     float run = (age - shine) / 14.0;
     if (run > 0.0 && run < 1.0) c += vec3(0.45, 0.42, 0.32) * smoothstep(0.07, 0.0, abs(x + (0.5 - y) * 0.16 - (run * 1.3 - 0.15)));
     float gone = clamp((age - life + 10.0) / 10.0, 0.0, 1.0) * 1.25;
-    if (kind == 2) gone = clamp((age - 14.0) / 5.0, 0.0, 1.0) * 1.25;
+    if (kind >= 2) gone = clamp((age - 14.0) / 5.0, 0.0, 1.0) * 1.25;
     if (gone > 0.0) {
         vec2 dot_ = floor(texCoord0 * vec2(textureSize(Sampler0, 0)));
         float left = x * 0.6 + fract(sin(dot(dot_, vec2(12.9898, 78.233))) * 43758.547) * 0.4 - gone + 0.1;
