@@ -27,7 +27,9 @@ import java.util.UUID;
  * 見た目はアイテムディスプレイ1体。毎tick位置と向きを補間つきで送る。
  */
 public final class BigLoot {
-    public static final double G = 0.045;          // ブロック/tick²
+    /** 重さの強さ。無重力の間だけ小さくなる（GRAVITY × 0.15）。 */
+    public static final double GRAVITY = 0.045;
+    public static double G = GRAVITY;          // ブロック/tick²
     private static final int SUB = 4;
     private static final double RESTITUTION = 0.28, FRICTION = 0.55;
 
@@ -62,6 +64,13 @@ public final class BigLoot {
             label.setViewRange(4);
         }
         refresh();
+    }
+
+    /** 停電・宝の雨の間の光。賞金首と聖像は自分で光るので触らない。 */
+    public void glow(boolean on) {
+        if (wanted || type == BigType.IDOL || display == null || !display.isValid() || display.isGlowing() == on) return;
+        display.setGlowColorOverride(org.bukkit.Color.fromRGB(0xFFC83C));
+        display.setGlowing(on);
     }
 
     public void unmarkWanted() {

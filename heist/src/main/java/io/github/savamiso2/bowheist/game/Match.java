@@ -133,6 +133,7 @@ public final class Match {
         for (UUID id : new ArrayList<>(raiders.keySet())) exitPractice(id);
         loot.clear();
         clearSmoke();
+        endEvent(true);
         beams.clear();
         phase = Phase.IDLE;
     }
@@ -306,6 +307,7 @@ public final class Match {
         Arrays.fill(roundWins, 0);
         Arrays.fill(roundFrom, 0);
         behind = null;
+        seen.clear();
         if (plugin.lobby() != null) plugin.lobby().clearResult();
         for (Raider r : raiders.values()) {
             r.banked = 0;
@@ -354,7 +356,8 @@ public final class Match {
         phaseEnd = tick + s().roundSeconds * 20;
         reinforced = 0;
         wanted = null;
-        wantedAt = practice ? Integer.MAX_VALUE : tick + s().roundSeconds * 20 * 3 / 8;
+        wantedAt = Integer.MAX_VALUE;
+        eventAt = tick + (int) (s().roundSeconds * 20 * (0.31 + rnd.nextDouble() * 0.13));
         Dungeon.gates(f, false);
         loot.populate(f);
         // 最初の搬入口を予告しておく
@@ -387,6 +390,7 @@ public final class Match {
         }
         loot.clear();
         clearSmoke();
+        endEvent(true);
         for (Floor.Exit e : f.exits) showPad(e, Dungeon.PadState.CLOSED);
         roundWins[round] = Integer.compare(vault(Side.RED) - roundFrom[0], vault(Side.BLUE) - roundFrom[1]);
         behind = roundWins[round] == 0 ? null : roundWins[round] > 0 ? Side.BLUE : Side.RED;
@@ -448,6 +452,7 @@ public final class Match {
         if (phase == Phase.IDLE) return;
         loot.clear();
         clearSmoke();
+        endEvent(true);
         phase = Phase.IDLE;
         beams.clear();
         if (world != null) world.removePluginChunkTickets(plugin);
@@ -473,6 +478,7 @@ public final class Match {
         if (!running() || idx < 0 || idx >= ROUNDS) return false;
         loot.clear();
         clearSmoke();
+        endEvent(true);
         loadout(idx);
         return true;
     }
@@ -595,6 +601,7 @@ public final class Match {
             p.setSaturation(5);
             Set<Key> want = new HashSet<>();
             if (r.state == Raider.State.DOWN) want.add(PostFx.DOWNED);
+            if (dark()) want.add(PostFx.BLACKOUT);
             if (r.alive()) {
                 if (r.carrying != null) want.add(PostFx.CARRY);
                 if (p.getHealth() <= 6) want.add(PostFx.LOW_HEALTH);
@@ -621,6 +628,7 @@ public final class Match {
         }
         if (!lastPads() && tick >= moveAt) movePads(f);
 
+        eventTick(f);
         wantedTick(f);
 
         // 追加の戦利品
@@ -693,17 +701,148 @@ public final class Match {
         wantedAt = Integer.MAX_VALUE;
         best.markWanted();
         feed.wanted(tick);
-        for (Raider r : raiders.values()) {
-            Player p = r.player();
-            if (p != null) Sfx.to(p, "round_start", 0.7, 1.1);
+    }
+
+    // ------------------------------------------------------------------ 特殊イベント
+
+    /** 今続いているイベントと、終わる時刻。 */
+    private GameEvent event;
+    private int eventStart, eventEnd;
+    /** 次にイベントが起きる時刻（このラウンドの分が済んだら最大値）。 */
+    private int eventAt = Integer.MAX_VALUE;
+    /** この試合でもう起きたイベント（同じ物が続かないように）。 */
+    private final Set<GameEvent> seen = java.util.EnumSet.noneOf(GameEvent.class);
+    private final List<BigLoot> fallen = new ArrayList<>();
+    private static final NamespacedKey FLOAT = new NamespacedKey("bowheist", "float"), SOFT = new NamespacedKey("bowheist", "soft_landing");
+    /** 無重力の間の、物の重さの倍率。いちばん重い物も1人で持てる。 */
+    private static final double LIGHT = 0.15;
+    /** 無重力で落ちた時に痛くない期限。 */
+    private int softUntil = -1;
+
+    private void eventTick(Floor f) {
+        if (practice) return;
+        if (event == null && tick >= eventAt) {
+            eventAt = Integer.MAX_VALUE;
+            List<GameEvent> from = new ArrayList<>(s().events);
+            from.removeIf(seen::contains);
+            if (from.isEmpty()) from.addAll(s().events);
+            if (!from.isEmpty()) startEvent(from.get(rnd.nextInt(from.size())));
+        }
+        if (softUntil >= 0 && tick >= softUntil) {
+            softUntil = -1;
+            for (Player p : world.getPlayers()) floating(p, false, false);
+        }
+        if (event == null) return;
+        if (tick >= eventEnd || !s().events.contains(event)) {
+            endEvent(false);
+            return;
+        }
+        int t = tick - eventStart;
+        switch (event) {
+            case BLACKOUT -> {
+                // 誰かが持っている間は光らない。こっそり運べる
+                if (t % 2 == 0) beams.glow(dark());
+                if (t % 2 == 0) for (BigLoot b : loot.bigs) if (!b.isHead()) b.glow(dark() && !b.held());
+            }
+            case RAIN -> {
+                if (t == 30 || t == 50 || t == 70) {
+                    List<BigLoot> l = loot.rain(f, t != 50);
+                    fallen.addAll(l);
+                    for (BigLoot b : l) Sfx.at(b.location(), "gate_soon", 1.6, 1.3);
+                }
+            }
+            case GRAVITY -> {
+                if (t > 0 && t % 80 == 0) loot.gravity(LIGHT, 0.15, eventEnd + 60); // 下りてきたら、また浮かせる
+                if (t % 5 == 0) for (Raider r : raiders.values()) {
+                    Player p = r.player();
+                    if (p != null) floating(p, r.alive(), true);
+                }
+            }
+            default -> {}
         }
     }
 
-    /** テスト用: 今すぐ賞金首を決める。 */
-    public boolean wantedNow() {
-        if (phase != Phase.ROUND || practice || wanted != null || !s().wanted) return false;
-        markWanted(floor());
-        return wanted != null;
+    /** 停電の暗さ。始めと終わりは、ちらつく。 */
+    private boolean dark() {
+        if (event != GameEvent.BLACKOUT) return false;
+        int t = tick - eventStart, left = eventEnd - tick;
+        return !(t >= 3 && t < 6 || t >= 10 && t < 12 || left >= 8 && left < 11 || left >= 2 && left < 5);
+    }
+
+    /** 無重力の体: 高く跳べて、ゆっくり落ちる。soft は落ちても痛くない。 */
+    private static void floating(Player p, boolean on, boolean soft) {
+        modify(p.getAttribute(Attribute.GRAVITY), FLOAT, on, -0.7);
+        modify(p.getAttribute(Attribute.FALL_DAMAGE_MULTIPLIER), SOFT, soft, -1);
+    }
+
+    private static void modify(AttributeInstance a, NamespacedKey key, boolean on, double by) {
+        if (a == null || on == (a.getModifier(key) != null)) return;
+        if (on) a.addTransientModifier(new AttributeModifier(key, by, AttributeModifier.Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.ANY));
+        else a.removeModifier(key);
+    }
+
+    private void startEvent(GameEvent e) {
+        if (e == GameEvent.WANTED) {
+            markWanted(floor());
+            if (wanted == null) return;
+        } else {
+            event = e;
+            eventStart = tick;
+            eventEnd = tick + e.ticks;
+        }
+        seen.add(e);
+        if (e == GameEvent.GRAVITY) {
+            softUntil = -1;
+            loot.gravity(LIGHT, 0.2, eventEnd + 60);
+        }
+        for (Raider r : raiders.values()) {
+            Player p = r.player();
+            if (p == null) continue;
+            Titles.event(p, e);
+            Sfx.to(p, "round_start", 0.7, 1.1);
+            switch (e) {
+                case BLACKOUT -> p.playSound(p, Sound.BLOCK_BEACON_DEACTIVATE, 1f, 0.6f);
+                case GRAVITY -> {
+                    Sfx.to(p, "lift", 1, 0.8);
+                    floating(p, r.alive(), true);
+                    if (r.alive()) p.setVelocity(p.getVelocity().setY(0.35));
+                }
+                case RAIN -> Sfx.to(p, "coins", 1, 0.9);
+                default -> {}
+            }
+        }
+    }
+
+    /** over はラウンドや試合ごと終わる時。体もすぐ元に戻す。 */
+    private void endEvent(boolean over) {
+        GameEvent e = event;
+        event = null;
+        if (e == GameEvent.GRAVITY) {
+            loot.gravity(1, 0, tick + 60);
+            softUntil = tick + 80; // 浮いていた人が降りるまで
+            for (Player p : world.getPlayers()) {
+                modify(p.getAttribute(Attribute.GRAVITY), FLOAT, false, 0);
+                Sfx.to(p, "release", 0.8, 0.7);
+            }
+        }
+        if (e == GameEvent.BLACKOUT) beams.glow(false);
+        if (e == GameEvent.BLACKOUT) for (BigLoot b : loot.bigs) b.glow(false);
+        for (BigLoot b : fallen) b.glow(false);
+        fallen.clear();
+        if (over && softUntil >= 0) {
+            softUntil = -1;
+            for (Player p : world.getPlayers()) floating(p, false, false);
+        }
+    }
+
+    public GameEvent event() { return event; }
+
+    /** テスト用: 今すぐイベントを起こす。 */
+    public boolean eventNow(GameEvent e) {
+        if (phase != Phase.ROUND || practice || !s().events.contains(e) || e == GameEvent.WANTED && wanted != null) return false;
+        endEvent(false);
+        startEvent(e);
+        return true;
     }
 
     /** 賞金首が運び込まれた: 相手の得点の一部を奪う。 */

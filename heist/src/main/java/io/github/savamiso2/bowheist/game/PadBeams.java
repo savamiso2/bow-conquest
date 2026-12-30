@@ -77,6 +77,15 @@ final class PadBeams {
         }, 4L);
     }
 
+    /** 停電の間、柱のふちを光らせる。色は blackout のシェーダーが残す、あざやかな色。 */
+    void glow(boolean on) {
+        beams.forEach((e, d) -> {
+            if (!d.isValid() || d.isGlowing() == on) return;
+            d.setGlowColorOverride(org.bukkit.Color.fromRGB(e.side() == Side.RED ? 0xFF4A3C : 0x3C9BFF));
+            d.setGlowing(on);
+        });
+    }
+
     void clear() {
         beams.values().forEach(ItemDisplay::remove);
         beams.clear();

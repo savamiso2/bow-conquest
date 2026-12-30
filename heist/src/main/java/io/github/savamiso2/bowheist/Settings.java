@@ -21,6 +21,8 @@ public final class Settings {
     public final String lobbyWorld;
     /** 逆転の仕組み: 賞金首の宝と、負けた側の倍率。 */
     public final boolean wanted, boost;
+    /** ON になっている特殊イベント。 */
+    public final java.util.Set<io.github.savamiso2.bowheist.game.GameEvent> events = java.util.EnumSet.noneOf(io.github.savamiso2.bowheist.game.GameEvent.class);
     public final boolean lobbyEnabled, lobbyAutoStart;
     /** 傷を負わないままこの秒数たつと体力が戻り始める。0 なら戻らない。 */
     public final int healAfter;
@@ -43,6 +45,7 @@ public final class Settings {
         padWarning = c.getInt("delivery.pad-warning-seconds", 15);
         restSeconds = c.getInt("delivery.rest-seconds", 3);
         wanted = c.getBoolean("comeback.wanted", true);
+        for (var e : io.github.savamiso2.bowheist.game.GameEvent.values()) if (c.getBoolean(e.path, true)) events.add(e);
         boost = c.getBoolean("comeback.boost", true);
         packEnabled = c.getBoolean("resource-pack.enabled", true);
         packPort = c.getInt("resource-pack.port", 8163);

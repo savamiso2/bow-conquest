@@ -106,6 +106,47 @@ public final class LootManager {
         return s.loc();
     }
 
+    /** 宝の雨の1回ぶん: 真ん中寄りの場所に、点対称の1組を天井近くから落とす。落とした物を返す。 */
+    public List<BigLoot> rain(Floor f, boolean big) {
+        List<Floor.Spot> spots = new ArrayList<>(f.spots);
+        spots.removeIf(s -> s.zone() != Floor.Zone.CENTER || nearPad(f, s.loc()));
+        java.util.Collections.shuffle(spots, rnd);
+        for (Floor.Spot s : spots) {
+            BigType t = pick(big ? BigType.CENTER : BigType.MIDDLE);
+            if (t == BigType.IDOL) t = BigType.CROWN;
+            Location a = place(f, s.loc(), t);
+            if (a == null) continue;
+            int v = (int) Math.round((t.minValue + rnd.nextInt(t.maxValue - t.minValue + 1)) * mult(f));
+            Location b = Dungeon.mirror(f, a);
+            b.setYaw(a.getYaw() + 180);
+            List<BigLoot> out = new ArrayList<>();
+            for (Location at : List.of(a, b)) {
+                org.bukkit.util.RayTraceResult roof = f.world.rayTraceBlocks(at.clone().add(0, 1, 0), new Vector(0, 1, 0), 13);
+                double up = Math.max(0, (roof == null ? 13 : roof.getHitPosition().getY() - at.getY() - 1) - t.hy * 2);
+                BigLoot l = spawnBig(t, v, at.clone().add(0, up, 0), null);
+                l.graceUntil = match.tick() + 120; // 落ちた衝撃では傷まない
+                l.glow(true);
+                out.add(l);
+                f.world.spawnParticle(Particle.END_ROD, at.clone().add(0, up / 2, 0), 40, 0.2, up / 4, 0.2, 0.01);
+            }
+            return out;
+        }
+        return List.of();
+    }
+
+    /** 重さを変えて全部を起こす。up を付けると浮き上がる。until まで割れない。 */
+    public void gravity(double scale, double up, int until) {
+        BigLoot.G = BigLoot.GRAVITY * scale;
+        for (BigLoot b : bigs) {
+            b.graceUntil = Math.max(b.graceUntil, until);
+            b.wake();
+            if (up > 0 && !b.held()) {
+                b.vel.y += up;
+                b.ang.add((rnd.nextDouble() - 0.5) * 0.08, (rnd.nextDouble() - 0.5) * 0.08, (rnd.nextDouble() - 0.5) * 0.08);
+            }
+        }
+    }
+
     private BigType centerType() {
         return pick(BigType.CENTER);
     }

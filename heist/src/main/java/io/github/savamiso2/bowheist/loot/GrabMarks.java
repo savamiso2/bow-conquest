@@ -31,7 +31,6 @@ final class GrabMarks {
     private static final Key FONT = Key.key("bowheist", "beam");
     private static final int GLYPH = 0xE200, TAKEN = 4, CLOSE_TICKS = 7;
     /** 1人で持ち上げられる重さ。これより重いと引きずる。 */
-    private static final double ALONE = LootManager.STRENGTH / BigLoot.G;
 
     private static final class Mark {
         TextDisplay d;
@@ -48,7 +47,7 @@ final class GrabMarks {
     }
 
     static int kind(BigLoot b, int friends) {
-        return friends >= Match.MAX_PER_TEAM ? FULL : b.isHead() ? HEAD : b.mass > ALONE * (friends + 1) ? HEAVY : READY;
+        return friends >= Match.MAX_PER_TEAM ? FULL : b.isHead() ? HEAD : b.mass * BigLoot.G > LootManager.STRENGTH * (friends + 1) ? HEAVY : READY;
     }
 
     /** p が b を狙っている。friends はもう掴んでいる味方の数。 */

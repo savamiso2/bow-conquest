@@ -50,6 +50,11 @@ public final class Titles {
                 new Frame(12, TitleGlyph.valueOf(n + "_BLINK")), new Frame(14, TitleGlyph.valueOf(n + "_MAIN")));
     }
 
+    /** 特殊イベントの始まり。 */
+    public static void event(Player p, io.github.savamiso2.bowheist.game.GameEvent e) {
+        play(p, ROUND, 58, new Frame(0, TitleGlyph.valueOf("EVENT_" + e.name())));
+    }
+
     /** 始まるまでの 5〜1。 */
     public static void count(Player p, int seconds) {
         if (seconds >= 1 && seconds <= 5) play(p, COUNT, 19, new Frame(0, TitleGlyph.valueOf("COUNT" + seconds)));

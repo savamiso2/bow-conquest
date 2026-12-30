@@ -70,6 +70,14 @@ public final class HeistCommand implements CommandExecutor, TabCompleter {
                 }
                 plugin.lobby().send(p);
             }
+            case "event" -> {
+                if (!admin) return deny(sender);
+                GameEvent e = args.length < 2 ? null : GameEvent.byId(args[1]);
+                String to = args.length < 3 ? "" : args[2].toLowerCase();
+                if (e != null && (to.equals("on") || to.equals("off"))) plugin.set(e.path, to.equals("on"));
+                for (GameEvent v : GameEvent.values()) if (e == null || e == v)
+                    say(sender, v.name + "（" + v.id + "）: " + (plugin.settings().events.contains(v) ? "ON" : "OFF"), true);
+            }
             case "wanted", "boost" -> {
                 if (!admin) return deny(sender);
                 boolean wanted = sub.equals("wanted");
@@ -100,7 +108,7 @@ public final class HeistCommand implements CommandExecutor, TabCompleter {
             "/heist test round <1-3>  そのラウンドの準備からやり直す",
             "/heist test time <秒>  今の段階の残り時間を変える",
             "/heist test pads  搬入口を今すぐ次へ移す",
-            "/heist test wanted  WANTED の宝を今すぐ決める",
+            "/heist test event <wanted|blackout|rain|gravity>  特殊イベントを今すぐ起こす",
             "/heist test result  結果画面を今すぐ見る（何も運んでいなければ見本を積む）",
             "/heist test spawn <種類|list> [値段]  戦利品を目の前に出す",
             "/heist test clear  戦利品を全部消す（試合は続く）",
@@ -133,7 +141,12 @@ public final class HeistCommand implements CommandExecutor, TabCompleter {
                 say(sender, "残り " + sec + " 秒にしました", true);
             }
             case "pads" -> say(sender, match.movePadsNow() ? "搬入口を移しました" : "ラウンド中だけ使えます", true);
-            case "wanted" -> say(sender, match.wantedNow() ? "WANTED の宝を決めました" : "ラウンド中、WANTED が ON で、まだ出ていない時だけ使えます", true);
+            case "event" -> {
+                GameEvent e = args.length < 3 ? null : GameEvent.byId(args[2]);
+                if (e == null) say(sender, "/heist test event <wanted|blackout|rain|gravity>", false);
+                else if (match.eventNow(e)) say(sender, e.name + " を始めました", true);
+                else say(sender, "ラウンド中で、そのイベントが ON の時だけ使えます（WANTED は1つまで）", false);
+            }
             case "result" -> say(sender, match.showResultNow() ? "結果画面を出しました" : "試合中だけ使えます", true);
             case "spawn" -> {
                 if (args.length < 3 || args[2].equalsIgnoreCase("list")) {
@@ -210,10 +223,13 @@ public final class HeistCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (args.length == 1) return List.of("start", "stop", "skip", "team", "join", "leave", "lobby", "status", "wanted", "boost", "test");
+        if (args.length == 1) return List.of("start", "stop", "skip", "team", "join", "leave", "lobby", "status", "event", "wanted", "boost", "test");
+        if (args.length == 2 && args[0].equalsIgnoreCase("event") || args.length == 3 && args[0].equalsIgnoreCase("test") && args[1].equalsIgnoreCase("event"))
+            return List.of("wanted", "blackout", "rain", "gravity");
+        if (args.length == 3 && args[0].equalsIgnoreCase("event")) return List.of("on", "off");
         if (args.length == 2 && (args[0].equalsIgnoreCase("wanted") || args[0].equalsIgnoreCase("boost"))) return List.of("on", "off");
         if (args.length == 2 && args[0].equalsIgnoreCase("test"))
-            return List.of("solo", "round", "time", "pads", "wanted", "result", "spawn", "clear", "arrows", "down", "revive", "vault", "god", "hitbox", "lobby", "reload");
+            return List.of("solo", "round", "time", "pads", "event", "result", "spawn", "clear", "arrows", "down", "revive", "vault", "god", "hitbox", "lobby", "reload");
         if (args.length == 3 && args[0].equalsIgnoreCase("test") && args[1].equalsIgnoreCase("spawn")) {
             java.util.List<String> l = new java.util.ArrayList<>(List.of("list"));
             for (BigType t : BigType.values()) l.add(t.name().toLowerCase());
