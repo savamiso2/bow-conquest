@@ -542,6 +542,7 @@ public final class LootManager {
         marks().taken(p, b, now);
         Raider r = match.raider(p);
         if (r != null) b.lastSide = r.side;
+        b.rolled = false;
         b.wake();
         Sfx.to(p, "grab", 0.8, 1);
     }
@@ -691,7 +692,7 @@ public final class LootManager {
                 if (!b.isHead()) hurt(b, b.hitFraction() * (hurt > 0.6 ? 2 : 1), null);
                 if (!bigs.contains(b)) continue;
             } else if (impact > 0.1) {
-                Sfx.loot(b.location(), "bump", b.type, Math.min(1, impact * 3) * (b.live ? 0.35 : 1), 1);
+                Sfx.loot(b.location(), "bump", b.type, Math.min(1, impact * 3) * (b.live || b.rolled ? 0.35 : 1), 1);
             }
             bumpPlayers(b, now);
             if (!b.asleep || b.held()) b.sync();

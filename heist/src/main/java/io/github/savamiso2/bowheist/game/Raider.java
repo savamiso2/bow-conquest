@@ -60,6 +60,8 @@ public final class Raider {
     /** 生きている間に最後に立っていた陸と、倒れた頭が水に浮き始めた時刻（浮いていなければ -1）。 */
     org.bukkit.Location dryAt;
     int floatSince = -1;
+    /** 倒れた頭で最後に転がった tick。 */
+    int crawlTick = -100;
     /** 最後に走っていた時刻、頭になる前に走っていたか、体に戻ってから走りをつなぐ期限。 */
     int ranTick = -100, runUntil = -1;
     boolean ran;

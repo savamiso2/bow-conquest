@@ -1059,7 +1059,7 @@ public final class Match {
                 }
             }
             Set<Side> grabbing = loot.sides(b);
-            boolean ok = in != null && (!b.isHead() || headSide(b) == owner) && // 復活は自分のチームの搬入口だけ
+            boolean ok = in != null && (!b.isHead() || headSide(b) == owner && (s().crawlRevive || !b.rolled)) && // 復活は自分のチームの搬入口だけ
                     b.lastSide == owner && !b.pinned()
                     && !grabbing.contains(owner.other()) && b.vel.lengthSquared() < 0.01;
             if (!ok) {
@@ -1158,7 +1158,9 @@ public final class Match {
         if (r.head != null && loot.bigs.contains(r.head)) {
             if (p.getSpectatorTarget() != null) p.setSpectatorTarget(null);
             ashore(p, r);
-            if (r.head != null) viewFrom(p, r);
+            if (r.head == null) return;
+            crawl(p, r);
+            viewFrom(p, r);
             return;
         }
         r.head = null;
@@ -1170,6 +1172,32 @@ public final class Match {
                 p.setSpectatorTarget(op);
                 return;
             }
+        }
+    }
+
+    /** 倒れてから転がれるようになるまでと、ひと転がり・ひと跳ねの間隔（tick）。 */
+    private static final int CRAWL_AFTER = 20, CRAWL_EVERY = 12, CRAWL_HOP = 30;
+
+    /** 倒れた人も、移動キーでコロ…コロ…とゆっくり転がれる。ジャンプで1段は上がれる。水の中とつかまれている間は動けない。 */
+    private void crawl(Player p, Raider r) {
+        BigLoot h = r.head;
+        if (tick - r.downTick < CRAWL_AFTER || h.held() || h.padTicks > 0) return; // 自分の搬入口に乗れたら、復活するまで止まる
+        org.bukkit.Input in = p.getCurrentInput();
+        double f = (in.isForward() ? 1 : 0) - (in.isBackward() ? 1 : 0), s = (in.isLeft() ? 1 : 0) - (in.isRight() ? 1 : 0);
+        boolean moved = false;
+        if ((f != 0 || s != 0) && tick - r.crawlTick >= CRAWL_EVERY && h.grounded()) {
+            double yaw = Math.toRadians(p.getLocation().getYaw()), n = Math.hypot(f, s);
+            loot.roll(h, (-Math.sin(yaw) * f + Math.cos(yaw) * s) / n, (Math.cos(yaw) * f + Math.sin(yaw) * s) / n);
+            r.crawlTick = tick;
+            moved = true;
+        }
+        if (in.isJump() && tick - r.hopTick >= CRAWL_HOP && h.grounded() && loot.hop(h)) {
+            r.hopTick = tick;
+            moved = true;
+        }
+        if (moved && !h.pinned()) {
+            h.rolled = true;
+            h.lastSide = r.side; // 敵に運ばれた後でも、自分で帰ってくれば復活できる
         }
     }
 

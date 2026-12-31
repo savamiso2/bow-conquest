@@ -83,6 +83,7 @@ public final class Menu implements Listener {
         for (GameEvent e : GameEvent.values()) SWITCHES.put(e.path, "イベント: " + e.name);
         SWITCHES.put("comeback.loot", "負けている側に宝を多く");
         SWITCHES.put("comeback.boost", "前のラウンドで負けた側は1.3倍");
+        SWITCHES.put("comeback.crawl-revive", "倒れた人が自分で転がって復活");
         SWITCHES.put("lobby.auto-start", "人がそろったら自動で開始");
     }
 

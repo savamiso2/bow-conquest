@@ -80,6 +80,8 @@ public final class BigLoot {
         refresh();
     }
 
+    /** 倒れた人が自分で転がした頭（誰かがつかむと消える）。 */
+    public boolean rolled;
     /** 頭が最後に暴れた tick と、抜けた後つかめるようになる tick。 */
     int thrashTick = -100;
     public int slipUntil = -100;
