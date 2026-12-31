@@ -3,6 +3,7 @@ package io.github.savamiso2.bowheist;
 import io.github.savamiso2.bowheist.game.HeistCommand;
 import io.github.savamiso2.bowheist.game.Lobby;
 import io.github.savamiso2.bowheist.game.Match;
+import io.github.savamiso2.bowheist.game.Menu;
 import io.github.savamiso2.bowheist.game.PlayerListener;
 import io.github.savamiso2.bowheist.hud.PackServer;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -12,6 +13,7 @@ public final class BowHeistPlugin extends JavaPlugin {
     private Match match;
     private PackServer pack;
     private Lobby lobby;
+    private final Menu menu = new Menu(this);
     private org.bukkit.util.CachedServerIcon icon;
 
     @Override
@@ -37,6 +39,7 @@ public final class BowHeistPlugin extends JavaPlugin {
         HeistCommand cmd = new HeistCommand(this, match);
         getCommand("heist").setExecutor(cmd);
         getCommand("heist").setTabCompleter(cmd);
+        getServer().getPluginManager().registerEvents(menu, this);
         getServer().getScheduler().runTaskTimer(this, () -> {
             match.update();
             if (lobby != null) lobby.tick(match.tick());
@@ -75,7 +78,12 @@ public final class BowHeistPlugin extends JavaPlugin {
 
     /** 設定を1つ変えて config.yml に書く。すぐ効く。 */
     public void set(String path, boolean on) {
-        getConfig().set(path, on);
+        set(java.util.Map.of(path, on));
+    }
+
+    /** まとめて変える。 */
+    public void set(java.util.Map<String, ?> values) {
+        values.forEach(getConfig()::set);
         saveConfig();
         settings = new Settings(getConfig());
     }
@@ -84,4 +92,5 @@ public final class BowHeistPlugin extends JavaPlugin {
     public Settings settings() { return settings; }
     public Match match() { return match; }
     public Lobby lobby() { return lobby; }
+    public Menu menu() { return menu; }
 }

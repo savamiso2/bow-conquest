@@ -28,7 +28,7 @@ public final class HeistCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
-        String sub = args.length == 0 ? "status" : args[0].toLowerCase();
+        String sub = args.length == 0 ? sender instanceof Player ? "menu" : "status" : args[0].toLowerCase();
         boolean admin = sender.hasPermission("bowheist.admin");
         switch (sub) {
             case "start" -> {
@@ -69,6 +69,13 @@ public final class HeistCommand implements CommandExecutor, TabCompleter {
                     return true;
                 }
                 plugin.lobby().send(p);
+            }
+            case "menu" -> {
+                if (sender instanceof Player p) plugin.menu().open(p);
+            }
+            case "settings" -> {
+                if (!admin) return deny(sender);
+                if (sender instanceof Player p) plugin.menu().settings(p);
             }
             case "tutorial" -> {
                 if (!(sender instanceof Player p) || plugin.lobby() == null) return true;
@@ -228,7 +235,7 @@ public final class HeistCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (args.length == 1) return List.of("start", "stop", "skip", "team", "join", "leave", "lobby", "tutorial", "status", "event", "wanted", "boost", "loot", "test");
+        if (args.length == 1) return List.of("start", "stop", "skip", "team", "join", "leave", "lobby", "tutorial", "menu", "settings", "status", "event", "wanted", "boost", "loot", "test");
         if (args.length == 2 && args[0].equalsIgnoreCase("event") || args.length == 3 && args[0].equalsIgnoreCase("test") && args[1].equalsIgnoreCase("event"))
             return List.of("wanted", "blackout", "rain", "gravity");
         if (args.length == 3 && args[0].equalsIgnoreCase("event")) return List.of("on", "off");

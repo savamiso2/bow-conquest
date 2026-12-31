@@ -199,6 +199,13 @@ def build(pack):
         f = os.path.join(a, "textures", "font", "tutorial", p[0] + ".png"); os.makedirs(os.path.dirname(f), exist_ok=True); panel(*p).save(f)
         prov.append({"type": "bitmap", "file": f"{NS}:font/tutorial/{p[0]}.png", "height": H, "ascent": H, "chars": [chr(0xE000 + i)]})
     json.dump({"providers": prov}, open(os.path.join(a, "font", "tutorial.json"), "w"), indent=1)
+    # メニュー（game/Menu.java）の上に出すロゴ。2枚に分け、行の上端から下へ 80px
+    logo = Image.open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "hud", "title", "logo_main.png")).convert("RGBA"); half = logo.width // 2; prov = []
+    for i in range(2):
+        c = logo.crop((i*half, 0, i*half + half, logo.height)); c.putpixel((half - 1, 0), (0, 0, 0, 1)); c.save(os.path.join(a, "textures", "font", f"menu_logo_{i}.png"))
+        prov.append({"type": "bitmap", "file": f"{NS}:font/menu_logo_{i}.png", "height": logo.height // 2, "ascent": 7, "chars": [chr(0xE000 + i)]})
+    prov.append({"type": "space", "advances": {"\uE002": -1}})
+    json.dump({"providers": prov}, open(os.path.join(a, "font", "menu.json"), "w"), indent=1)
 
 
 if __name__ == "__main__":
