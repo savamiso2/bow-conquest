@@ -27,8 +27,8 @@ public final class Feed {
     /** 部品: 字（icon が負）か絵。 */
     private record Part(String text, int icon, int tint) {}
 
-    /** own は関わった人（その人の画面では板が明るくなる）。 */
-    private record Entry(int tick, List<Part> parts, List<UUID> own) {}
+    /** own は関わった人（その人の画面では板が明るくなる）。only なら、その人の画面にだけ出す。 */
+    private record Entry(int tick, List<Part> parts, List<UUID> own, boolean only) {}
 
     private final List<Entry> entries = new ArrayList<>();
 
@@ -49,8 +49,7 @@ public final class Feed {
     }
 
     private void add(int tick, List<UUID> own, Part... parts) {
-        entries.add(new Entry(tick, List.of(parts), own));
-        if (entries.size() > ROWS) entries.removeFirst();
+        entries.add(new Entry(tick, List.of(parts), own, false));
     }
 
     public void kill(int tick, UUID by, String byName, Side bySide, UUID who, String name, Side side) {
@@ -95,6 +94,13 @@ public final class Feed {
         add(tick, List.of(who), name(name, side), text(side == Side.RED ? FeedGlyphs.RED_JOIN_TEXT : FeedGlyphs.BLUE_JOIN_TEXT, team(side)));
     }
 
+    /** ランダムチームで決まったチーム。全員ぶん同時に出るので、本人にだけ見せる。 */
+    public void assigned(int tick, UUID who, String name, Side side) {
+        joined(tick, who, name, side);
+        Entry e = entries.removeLast();
+        entries.add(new Entry(e.tick, e.parts, e.own, true));
+    }
+
     public void clear() {
         entries.clear();
     }
@@ -103,8 +109,10 @@ public final class Feed {
     public Component show(UUID viewer, int tick, long clock) {
         entries.removeIf(e -> tick - e.tick >= LIFE);
         Line l = new Line();
-        for (int i = 0; i < entries.size(); i++) {
-            Entry e = entries.get(i);
+        List<Entry> seen = entries.stream().filter(e -> !e.only || e.own.contains(viewer)).toList();
+        seen = seen.subList(Math.max(0, seen.size() - ROWS), seen.size());
+        for (int i = 0; i < seen.size(); i++) {
+            Entry e = seen.get(i);
             l.row(e, e.own.contains(viewer), (int) ((clock - (tick - e.tick)) % 24000 & 255), i);
         }
         return l.done();

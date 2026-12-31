@@ -49,6 +49,12 @@ public final class HeistCommand implements CommandExecutor, TabCompleter {
                 match.autoTeams();
                 sender.sendMessage(Component.text("オンラインの人をチームに振り分けました", NamedTextColor.YELLOW));
             }
+            case "random" -> {
+                if (!admin) return deny(sender);
+                if (match.running()) say(sender, "試合中はチームを変えられません", false);
+                else if (plugin.lobby() == null) match.shuffleTeams();
+                else plugin.lobby().shuffle();
+            }
             case "join" -> {
                 if (!(sender instanceof Player p)) return true;
                 Player target = p;
@@ -235,7 +241,7 @@ public final class HeistCommand implements CommandExecutor, TabCompleter {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
-        if (args.length == 1) return List.of("start", "stop", "skip", "team", "join", "leave", "lobby", "tutorial", "menu", "settings", "status", "event", "wanted", "boost", "loot", "test");
+        if (args.length == 1) return List.of("start", "stop", "skip", "random", "team", "join", "leave", "lobby", "tutorial", "menu", "settings", "status", "event", "wanted", "boost", "loot", "test");
         if (args.length == 2 && args[0].equalsIgnoreCase("event") || args.length == 3 && args[0].equalsIgnoreCase("test") && args[1].equalsIgnoreCase("event"))
             return List.of("wanted", "blackout", "rain", "gravity");
         if (args.length == 3 && args[0].equalsIgnoreCase("event")) return List.of("on", "off");

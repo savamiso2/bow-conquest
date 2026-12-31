@@ -47,6 +47,7 @@ public final class Menu implements Listener {
                 button("チュートリアル", NamedTextColor.WHITE, "tutorial"), button("ロビーへ", NamedTextColor.WHITE, "lobby")));
         if (p.hasPermission("bowheist.admin")) {
             b.add(plugin.match().running() ? button("試合を終わる", NamedTextColor.RED, "stop") : button("試合を始める", GOLD, "start"));
+            if (!plugin.match().running()) b.add(button("ランダムチーム", GOLD, "random"));
             b.add(button("設定", GOLD, "settings"));
         }
         p.showDialog(Dialog.create(f -> f.empty().base(DialogBase.builder(Component.text("ヨコドリ"))
@@ -145,6 +146,7 @@ public final class Menu implements Listener {
     private void admin(Player p, String id, DialogResponseView v) {
         switch (id) {
             case "start" -> p.performCommand("heist start");
+            case "random" -> p.performCommand("heist random");
             case "stop" -> {
                 if (plugin.match().running()) p.showDialog(Dialog.create(f -> f.empty()
                         .base(DialogBase.builder(Component.text("試合を終わりますか？")).build())

@@ -57,6 +57,8 @@ public final class Lobby {
     private Tutorial tutorial;
     /** チュートリアルの入口（入った人から見て左前）と、そこに立ち続けている tick。 */
     private static final double DOOR_X = 5.5, DOOR_Z = -10.5;
+    /** ランダムチームの時に床の上にいた人。降りるまで、床ではチームを変えない。 */
+    private final java.util.Set<java.util.UUID> stay = new java.util.HashSet<>();
     private final Map<java.util.UUID, Integer> atDoor = new HashMap<>();
     /** 前の試合の結果（像の前の戦利品の山と、その金額）。次の試合が始まるまで残す。 */
     private final List<Entity> pile = new ArrayList<>();
@@ -244,6 +246,18 @@ public final class Lobby {
         Sfx.to(p, "join", 0.9, 1);
     }
 
+    /** 全員をランダムなチームに分け、それぞれの画面に知らせる。 */
+    public void shuffle() {
+        for (Player p : match.shuffleTeams()) {
+            Side side = match.raider(p).side;
+            stay.add(p.getUniqueId());
+            if (in(p) && practice != null && practice.game().raider(p) != null) practice.enter(p, side);
+            Match t = in(p) ? training(p) : null;
+            if (t != null) t.assigned(p, side);
+            Sfx.to(p, "join", 0.9, 1);
+        }
+    }
+
     /** 試合が始まる時: 練習を片付け、頭の人を体に戻す。 */
     public void closePractice() {
         if (practice != null) practice.close();
@@ -255,6 +269,7 @@ public final class Lobby {
         if (practice != null) practice.exit(p);
         if (tutorial != null) tutorial.leave(p);
         atDoor.remove(p.getUniqueId());
+        stay.remove(p.getUniqueId());
     }
 
     /** 結果画面: 像の前、戦利品の山を見る場所へ。 */
@@ -328,7 +343,8 @@ public final class Lobby {
             }
             Side on = padUnder(l);
             Raider r = match.raider(p);
-            if (on != null && (r == null || r.side != on)) {
+            if (on == null) stay.remove(p.getUniqueId());
+            else if (!stay.contains(p.getUniqueId()) && (r == null || r.side != on)) {
                 match.join(p, on);
                 practice().enter(p, on);
                 practice().game().joined(p, on);

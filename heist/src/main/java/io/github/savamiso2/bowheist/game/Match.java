@@ -170,6 +170,11 @@ public final class Match {
         feed.joined(tick, p.getUniqueId(), p.getName(), side);
     }
 
+    /** ランダムチームで決まったチームを、本人の右上に出す。 */
+    void assigned(Player p, Side side) {
+        feed.assigned(tick, p.getUniqueId(), p.getName(), side);
+    }
+
     void exitPractice(UUID id) {
         Raider r = raiders.remove(id);
         if (r == null) return;
@@ -262,6 +267,16 @@ public final class Match {
             long blue = raiders.size() - red;
             join(p, red <= blue ? Side.RED : Side.BLUE);
         }
+    }
+
+    /** オンラインの全員（参加をやめた人は除く）を、くじ引きで同じ人数の2チームに分け直す。奇数なら、多くなる側もくじ引き。 */
+    public List<Player> shuffleTeams() {
+        List<Player> all = new ArrayList<>(Bukkit.getOnlinePlayers());
+        all.removeIf(p -> optedOut.contains(p.getUniqueId()));
+        java.util.Collections.shuffle(all);
+        Side first = java.util.concurrent.ThreadLocalRandom.current().nextBoolean() ? Side.RED : Side.BLUE;
+        for (int i = 0; i < all.size(); i++) join(all.get(i), i % 2 == 0 ? first : first.other());
+        return all;
     }
 
     private Team team(Side side) {
