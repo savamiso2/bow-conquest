@@ -1,0 +1,28 @@
+{
+ "providers": [
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/menu_logo_0.png",
+   "height": 80,
+   "ascent": 7,
+   "chars": [
+    "\ue000"
+   ]
+  },
+  {
+   "type": "bitmap",
+   "file": "bowheist:font/menu_logo_1.png",
+   "height": 80,
+   "ascent": 7,
+   "chars": [
+    "\ue001"
+   ]
+  },
+  {
+   "type": "space",
+   "advances": {
+    "\ue002": -1
+   }
+  }
+ ]
+}

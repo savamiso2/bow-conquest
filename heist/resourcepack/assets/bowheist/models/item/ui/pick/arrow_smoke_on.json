@@ -1,0 +1,41 @@
+{
+ "textures": {
+  "0": "bowheist:item/ui/pick/arrow_smoke_on",
+  "particle": "bowheist:item/ui/pick/arrow_smoke_on"
+ },
+ "gui_light": "front",
+ "elements": [
+  {
+   "from": [
+    -16,
+    -16,
+    8
+   ],
+   "to": [
+    32,
+    32,
+    8
+   ],
+   "faces": {
+    "south": {
+     "uv": [
+      0,
+      0,
+      16,
+      16
+     ],
+     "texture": "#0"
+    }
+   }
+  }
+ ],
+ "display": {
+  "gui": {
+   "scale": [
+    1.3333333333333333,
+    1.3333333333333333,
+    1.3333333333333333
+   ]
+  }
+ }
+}
