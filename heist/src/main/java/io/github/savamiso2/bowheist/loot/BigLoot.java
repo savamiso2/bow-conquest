@@ -373,6 +373,20 @@ public final class BigLoot {
         return false;
     }
 
+    /** 床と壁の境目とみなす、めり込みの深さ。 */
+    private static final double SEAM = 0.08;
+
+    /** 床の高さまで上げてから、横へ少し動かすだけで外に出られるか（壁のすそにかかっているだけか）。 */
+    private boolean seam(Vector3d w, double[][] faces, double up) {
+        double y = w.y + up + 0.03;
+        if (!filled(w.x, y, w.z)) return false;
+        for (int i : new int[]{0, 1, 4, 5}) {
+            double[] f = faces[i];
+            if (f[0] < SEAM && !filled(w.x + f[1] * (f[0] + 0.03), y, w.z + f[3] * (f[0] + 0.03))) return true;
+        }
+        return false;
+    }
+
     /** ブロックにめり込んでいたら深さを返し、normal に押し出す向きを入れる。 */
     private double penetration(Vector3d w, Vector3d normal) {
         Block b = world.getBlockAt((int) Math.floor(w.x), (int) Math.floor(w.y), (int) Math.floor(w.z));
@@ -386,7 +400,14 @@ public final class BigLoot {
         double best = Double.MAX_VALUE;
         double[] pick = null;
         for (double[] f : faces) {
-            if (f == faces[3]) f[0] = rise(w, f[0]);
+            if (f == faces[3]) {
+                // 床に少し沈んだ角が、壁のすそにも少し入っている: 床から浮かせるだけ（壁の上まで持ち上げると、跳ね続ける）
+                if (f[0] < SEAM && seam(w, faces, f[0])) {
+                    normal.set(0, 1, 0);
+                    return f[0];
+                }
+                f[0] = rise(w, f[0]);
+            }
             // 押し出した先も固いブロックなら、その面からは出られない
             double ex = w.x + f[1] * (f[0] + 0.03), ey = w.y + f[2] * (f[0] + 0.03), ez = w.z + f[3] * (f[0] + 0.03);
             boolean blocked = filled(ex, ey, ez);
