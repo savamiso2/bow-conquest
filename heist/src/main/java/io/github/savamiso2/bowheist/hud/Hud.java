@@ -33,9 +33,9 @@ public final class Hud {
     /** 運んでいる物。have / need は掴んでいる人数と、持ち上がる人数。value が負なら頭。 */
     public record Carry(int value, double condition, int have, int need) {}
 
-    /** 下のHUD。reload が負ならリロードしていない。 */
+    /** 下のHUD。reload が負ならリロードしていない。named は今切り替えた矢（なければ null）。 */
     public record Low(int arrows, int mag, double reload, boolean normalSelected, List<Ammo> special,
-                      int shards, int maxShards, int shardValue, Carry carry, double glint) {}
+                      int shards, int maxShards, int shardValue, Carry carry, Arrow named, double glint) {}
 
     // ------------------------------------------------------------ 並べる道具
 
@@ -114,6 +114,18 @@ public final class Hud {
         };
     }
 
+    /** 矢羽と同じ色。 */
+    private static TextColor color(Arrow a) {
+        return TextColor.color(switch (a) {
+            case NORMAL -> 0xFFFFFF;
+            case CUT -> 0xFF6B60;
+            case IMPACT -> 0xFFA63C;
+            case PIN -> 0x7CC4FF;
+            case PULL -> 0x6FE08A;
+            case SMOKE -> 0xC9C9D6;
+        });
+    }
+
     private static final int EMPTY = 6;
     // ------------------------------------------------------------ 上
 
@@ -160,7 +172,11 @@ public final class Hud {
     public static Component low(Low s) {
         Line l = new Line(-91, s.glint);
         if (s.carry != null) carry(l, s.carry);
-        else quiver(l, s);
+        else {
+            quiver(l, s);
+            // 切り替えた矢の名前。普通のアクションバーの文字のまま、真ん中に出す（全角は1字 9px）
+            if (s.named != null) l.add(-s.named.name.length() * 9 / 2, Component.text(s.named.name, color(s.named)), s.named.name.length() * 9);
+        }
         return l.done();
     }
 

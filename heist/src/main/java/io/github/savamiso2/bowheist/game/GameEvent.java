@@ -4,7 +4,7 @@ package io.github.savamiso2.bowheist.game;
 public enum GameEvent {
     WANTED("wanted", "WANTED", "comeback.wanted", 0),
     BLACKOUT("blackout", "停電", "events.blackout", 600),
-    RAIN("rain", "宝の雨", "events.rain", 100),
+    RAIN("rain", "宝の雨", "events.rain", 260),
     GRAVITY("gravity", "無重力", "events.gravity", 400);
 
     public final String id, name, path;

@@ -2,7 +2,7 @@ package io.github.savamiso2.bowheist.game;
 
 /** 矢の種類。NORMAL 以外は装備選択で2種類選ぶ特殊矢。 */
 public enum Arrow {
-    NORMAL("arrow", "矢", "普通の矢。戦利品に当たると押す"),
+    NORMAL("arrow", "普通の矢", "普通の矢。戦利品に当たると押す"),
     IMPACT("arrow_impact", "衝撃矢", "戦利品を普通の矢の5倍の強さで押し出す。人には半分のダメージ"),
     PULL("arrow_pull", "牽引矢", "戦利品を撃った人の方へ引き寄せる"),
     CUT("arrow_cut", "切断矢", "運んでいる人に当てると手が外れ、1.5秒掴めない"),

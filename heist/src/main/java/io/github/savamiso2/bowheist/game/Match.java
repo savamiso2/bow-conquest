@@ -329,7 +329,7 @@ public final class Match {
             r.deaths = 0;
             r.carrying = null;
             r.head = null;
-            r.shards.clear();
+            r.emptyBag();
         }
         for (Player p : Bukkit.getOnlinePlayers()) showBar(p);
         loadout(0);
@@ -350,7 +350,7 @@ public final class Match {
             Player p = r.player();
             r.state = Raider.State.WAITING;
             r.head = null;
-            r.shards.clear();
+            r.emptyBag();
             if (p == null) continue;
             Titles.clear(p);
             p.teleport(f.spawn.get(r.side));
@@ -399,7 +399,7 @@ public final class Match {
         for (Raider r : raiders.values()) {
             Player p = r.player();
             if (r.carrying != null) dropCarry(p, r);
-            r.shards.clear();
+            r.emptyBag();
             r.head = null;
             r.state = Raider.State.WAITING;
         }
@@ -742,6 +742,31 @@ public final class Match {
     /** 無重力で落ちた時に痛くない期限。 */
     private int softUntil = -1;
 
+    /** 宝の雨で大きな宝が落ちる回数（1回に2つ）と、その間隔。 */
+    private static final int RAIN_WAVES = 9, RAIN_GAP = 22;
+    /** 金貨が降り始めてから止むまでと、床に残る長さ。 */
+    private static final int SHOWER_FROM = 20, SHOWER_TO = 240, COIN_LIFE = 500;
+    private double drops;
+
+    /** 金貨の雨。1人のまわりに1秒10枚ほど、全体で1秒50枚まで。その間を、見た目だけの金の粒で埋める。 */
+    private void shower(Floor f, int t) {
+        if (t < SHOWER_FROM || t > SHOWER_TO) {
+            drops = 0;
+            return;
+        }
+        List<Player> under = new ArrayList<>();
+        for (Raider r : raiders.values()) {
+            Player p = r.player();
+            if (p != null && p.getWorld() == f.world && r.state != Raider.State.WAITING) under.add(p);
+        }
+        if (under.isEmpty()) return;
+        if (t % 2 == 0) for (Player p : under) loot.glitter(p);
+        for (drops += Math.min(2.5, under.size() * 0.5); drops >= 1; drops--) {
+            org.bukkit.entity.Item it = loot.coin(f, under.get(rnd.nextInt(under.size())), COIN_LIFE);
+            if (t % 5 == 0) Sfx.at(it.getLocation(), "coins", 0.35, 0.9 + rnd.nextDouble() * 0.3);
+        }
+    }
+
     private void eventTick(Floor f) {
         if (practice) return;
         if (event == null && tick >= eventAt) {
@@ -768,11 +793,13 @@ public final class Match {
                 if (t % 2 == 0) for (BigLoot b : loot.bigs) if (!b.isHead()) b.glow(dark() && !b.held());
             }
             case RAIN -> {
-                if (t == 30 || t == 50 || t == 70) {
-                    Side poor = trailing(); // 負けている側に4つ、勝っている側に2つ。同点なら3つずつ
-                    List<BigLoot> l = t == 50 && poor != null ? loot.extra(f, poor, 2, true) : loot.rain(f, t != 50);
+                shower(f, t);
+                if (t >= 30 && t < 30 + RAIN_WAVES * RAIN_GAP && (t - 30) % RAIN_GAP == 0) {
+                    int n = (t - 30) / RAIN_GAP;
+                    Side poor = trailing(); // 3回に1回は、負けている側だけに2つ（合計は負けている側12・勝っている側6。同点なら9ずつ）
+                    List<BigLoot> l = n % 3 == 1 && poor != null ? loot.extra(f, poor, 2, true) : loot.rain(f, n % 4 == 0);
                     fallen.addAll(l);
-                    for (BigLoot b : l) Sfx.at(b.location(), "gate_soon", 1.6, 1.3);
+                    if (n % 4 == 0) for (BigLoot b : l) Sfx.at(b.location(), "gate_soon", 1.6, 1.3); // 大物の時だけ
                 }
             }
             case GRAVITY -> {
@@ -898,7 +925,7 @@ public final class Match {
                     Sfx.to(p, "reload_done", 0.8, 1);
                 }
                 // 欠片は自分の搬入口に入れば預けられる
-                if (!r.shards.isEmpty()) {
+                if (r.shardValue() > 0) {
                     Floor.Exit e = pad(r.side);
                     if (e != null && e.pad().contains(p.getLocation().toVector())) depositShards(p, r);
                 }
@@ -1082,7 +1109,7 @@ public final class Match {
 
     private void depositShards(Player p, Raider r) {
         int v = boosted(r.side, r.shardValue());
-        r.shards.clear();
+        r.emptyBag();
         vault.put(r.side, vault(r.side) + v);
         r.banked += v;
         Sfx.at(p.getLocation(), "bank", 0.8, 1.1);
@@ -1097,11 +1124,12 @@ public final class Match {
     public void die(Player p, Raider r, Player killer) {
         Location at = r.head != null ? r.head.location() : p.getLocation();
         if (r.carrying != null) dropCarry(p, r);
+        if (r.coins > 0) loot.dropCoins(at.clone().add(0, 0.5, 0), r.coins, false, new Vector(0, 0.2, 0));
         for (int v : r.shards) {
             Vector vel = new Vector(rnd.nextDouble() - 0.5, 0.3, rnd.nextDouble() - 0.5).multiply(0.35);
             loot.dropShard(at.clone().add(0, 0.5, 0), v, "欠片", vel);
         }
-        r.shards.clear();
+        r.emptyBag();
         r.deaths++;
         r.state = Raider.State.DOWN;
         r.downTick = tick;
@@ -1530,7 +1558,10 @@ public final class Match {
 
     /** 弓が使う矢の束（インベントリの見えない所に1スタック）を、選んでいる矢の本数に合わせる。 */
     public void syncArrows(Player p, Raider r) {
-        if (r.count(r.arrow) == 0) r.arrow = Arrow.NORMAL;
+        if (r.count(r.arrow) == 0 && r.arrow != Arrow.NORMAL) { // 特殊矢を撃ちきって、普通の矢に戻った
+            r.arrow = Arrow.NORMAL;
+            r.nameUntil = tick + NAME;
+        }
         int n = r.count(r.arrow);
         ItemStack cur = p.getInventory().getItem(SLOT_ARROWS);
         int have = cur == null ? 0 : cur.getAmount();
@@ -1548,6 +1579,9 @@ public final class Match {
         else cycleArrow(p, r, down > 0 ? 1 : -1);
     }
 
+    /** 切り替えた矢の名前を出す長さ（tick）。 */
+    private static final int NAME = 30;
+
     /** ホイール: 次（dir が負なら前）の矢へ（普通の矢 → 選んだ特殊矢）。 */
     public void cycleArrow(Player p, Raider r, int dir) {
         List<Arrow> order = new ArrayList<>();
@@ -1558,6 +1592,7 @@ public final class Match {
             Arrow a = order.get(Math.floorMod(start + k * dir, order.size()));
             if (r.count(a) > 0) {
                 r.arrow = a;
+                r.nameUntil = tick + NAME;
                 break;
             }
         }
@@ -1885,7 +1920,7 @@ public final class Match {
         for (Arrow a : r.loadout) special.add(new Hud.Ammo(a, phase == Phase.LOADOUT ? 2 : r.count(a), a == r.arrow));
         double reload = r.reloadUntil > 0 ? Math.max(0, Math.min(1, 1 - (r.reloadUntil - tick) / (double) RELOAD_TICKS)) : -1;
         return Hud.low(new Hud.Low(r.normal, Raider.MAG, reload, r.arrow == Arrow.NORMAL, special,
-                r.shards.size(), Raider.MAX_SHARDS, r.shardValue(), carry, reload >= 0 ? 0 : glint(20)));
+                r.coins > 0 ? Math.max(1, r.shards.size()) : r.shards.size(), Raider.MAX_SHARDS, r.shardValue(), carry, tick < r.nameUntil ? r.arrow : null, reload >= 0 ? 0 : glint(20)));
     }
 
     private static final class BigTypeHp {

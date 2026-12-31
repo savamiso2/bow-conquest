@@ -37,11 +37,17 @@ public final class Raider {
     /** 装備選択で選んだ特殊矢（2つまで）。 */
     public final List<Arrow> loadout = new ArrayList<>(List.of(Arrow.IMPACT, Arrow.CUT));
     public Arrow arrow = Arrow.NORMAL;
+    /** この tick まで、選んだ矢の名前を画面に出す。 */
+    int nameUntil = -1;
     /** 最後に体力が減った tick と、直前の体力（自然回復用）。 */
     public int hurtAt;
     public double lastHealth;
     /** 拾った破片の価値（1つずつ）。 */
     public final List<Integer> shards = new ArrayList<>();
+    /** 宝の雨で拾った金貨の合計。欠片と違って、いくらでも持てる。 */
+    public int coins;
+    /** 金貨の音を最後に鳴らした tick（続けて拾っても重ならないように）。 */
+    int coinTick = -100;
     /** 頭になっている間（HEAD・DOWN）の頭。 */
     public BigLoot head;
     /** 最後に頭になった・戻った tick と、最後に跳ねた tick。 */
@@ -95,8 +101,14 @@ public final class Raider {
         else special.put(a, Math.max(0, special.getOrDefault(a, 0) - 1));
     }
 
+    /** 欠片と金貨を空にする。 */
+    public void emptyBag() {
+        shards.clear();
+        coins = 0;
+    }
+
     public int shardValue() {
-        int v = 0;
+        int v = coins;
         for (int s : shards) v += s;
         return v;
     }

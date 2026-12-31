@@ -110,14 +110,13 @@ public final class LootManager {
         return null;
     }
 
-    /** 宝の雨の1回ぶん: 真ん中寄りの場所に、点対称の1組を天井近くから落とす。落とした物を返す。 */
+    /** 宝の雨の1回ぶん: 点対称の1組を天井近くから落とす。big なら真ん中寄りに高い物、違えば陣地の外のどこかに軽い物。落とした物を返す。 */
     public List<BigLoot> rain(Floor f, boolean big) {
         List<Floor.Spot> spots = new ArrayList<>(f.spots);
-        spots.removeIf(s -> s.zone() != Floor.Zone.CENTER || nearPad(f, s.loc()));
+        spots.removeIf(s -> s.zone() != Floor.Zone.CENTER && (big || s.zone() != Floor.Zone.MIDDLE) || nearPad(f, s.loc()));
         java.util.Collections.shuffle(spots, rnd);
         for (Floor.Spot s : spots) {
-            BigType t = pick(big ? BigType.CENTER : BigType.MIDDLE);
-            if (t == BigType.IDOL) t = BigType.CROWN;
+            BigType t = pick(big ? BigType.CENTER : BigType.NEAR);
             Location a = place(f, s.loc(), t);
             if (a == null) continue;
             int v = value(t, f);
@@ -126,6 +125,48 @@ public final class LootManager {
             return List.of(drop(f, t, v, a), drop(f, t, v, b));
         }
         return List.of();
+    }
+
+    /** 宝の雨の金貨: p のまわりの、屋根の下から1枚落とす。取られないまま時間がたつと消える。 */
+    public Item coin(Floor f, Player p, int life) {
+        Location eye = p.getEyeLocation();
+        double a = rnd.nextDouble() * Math.PI * 2, d = 1.5 + Math.sqrt(rnd.nextDouble()) * 10.5;
+        Vector out = new Vector(Math.cos(a), 0, Math.sin(a));
+        org.bukkit.util.RayTraceResult wall = f.world.rayTraceBlocks(eye, out, d);
+        if (wall != null) d = Math.max(0, eye.distance(wall.getHitPosition().toLocation(f.world)) - 0.5); // 壁の向こうには降らせない
+        Location at = eye.clone().add(out.multiply(d));
+        org.bukkit.util.RayTraceResult roof = f.world.rayTraceBlocks(at, new Vector(0, 1, 0), 11);
+        at.setY(roof == null ? at.getY() + 11 : Math.max(at.getY(), roof.getHitPosition().getY() - 0.6));
+        boolean gem = rnd.nextInt(12) == 0;
+        int v = (int) Math.round((gem ? 25 + rnd.nextInt(16) : 5 + rnd.nextInt(6)) * mult(f));
+        Item it = dropCoins(at, v, gem, new Vector((rnd.nextDouble() - 0.5) * 0.08, -0.15, (rnd.nextDouble() - 0.5) * 0.08));
+        org.bukkit.Bukkit.getScheduler().runTaskLater(match.plugin(), () -> {
+            it.remove();
+            spawned.remove(it);
+        }, life);
+        return it;
+    }
+
+    /** 見た目だけの金の粒。p の頭の上から降る。 */
+    public void glitter(Player p) {
+        Location eye = p.getEyeLocation();
+        org.bukkit.util.RayTraceResult roof = eye.getWorld().rayTraceBlocks(eye, new Vector(0, 1, 0), 8);
+        double up = roof == null ? 7 : Math.max(0.3, roof.getHitPosition().getY() - eye.getY() - 0.4);
+        eye.add(0, up / 2, 0);
+        p.spawnParticle(Particle.FALLING_DUST, eye, 14, 6, up / 4, 6, 0, org.bukkit.Material.GOLD_BLOCK.createBlockData());
+        p.spawnParticle(Particle.ITEM, eye, 10, 5, up / 4, 5, 0, Items.coin(1, false));
+    }
+
+    public Item dropCoins(Location at, int value, boolean gem, Vector vel) {
+        Item it = at.getWorld().dropItem(at, Items.coin(value, gem), e -> {
+            e.setUnlimitedLifetime(true); // 近くの金貨とまとまって、値段が減らないように
+            e.setCanMobPickup(false);
+            e.setPickupDelay(10);
+            e.setVelocity(vel);
+            e.setPersistent(false);
+        });
+        spawned.add(it);
+        return it;
     }
 
     private int value(BigType t, Floor f) {
@@ -382,6 +423,10 @@ public final class LootManager {
     /** 床の破片を拾おうとした。true なら拾い終えて消してよい。 */
     public boolean pickup(Raider r, Item item) {
         int v = Items.shardValue(item.getItemStack());
+        if (v >= 0 && Items.isCoin(item.getItemStack())) {
+            r.coins += v;
+            return true;
+        }
         if (v < 0 || r.shards.size() >= Raider.MAX_SHARDS) return false;
         r.shards.add(v);
         return true;

@@ -37,19 +37,33 @@ public final class Items {
 
     /** 床に落ちている破片（歩いて拾う）。 */
     public static ItemStack shard(int value, String label) {
-        ItemStack it = base(Material.PAPER, "loot/shard", plain(label + "  $" + value, GOLD));
+        return pickup("shard", "loot/shard", value, label);
+    }
+
+    /** 宝の雨で降る金貨と宝石。持てる数に上限はない。 */
+    public static ItemStack coin(int value, boolean gem) {
+        return pickup("coin", gem ? "loot/gem" : "loot/coin", value, gem ? "宝石" : "金貨");
+    }
+
+    private static ItemStack pickup(String type, String model, int value, String label) {
+        ItemStack it = base(Material.PAPER, model, plain(label + "  $" + value, GOLD));
         it.editPersistentDataContainer(pdc -> {
-            pdc.set(K.TYPE, PersistentDataType.STRING, "shard");
+            pdc.set(K.TYPE, PersistentDataType.STRING, type);
             pdc.set(K.VALUE, PersistentDataType.INTEGER, value);
         });
         return it;
     }
 
-    /** 破片なら価値、違えば -1。 */
+    public static boolean isCoin(ItemStack it) {
+        return "coin".equals(it.getPersistentDataContainer().get(K.TYPE, PersistentDataType.STRING));
+    }
+
+    /** 破片か金貨なら価値、違えば -1。 */
     public static int shardValue(ItemStack it) {
         if (it == null || !it.hasItemMeta()) return -1;
         var pdc = it.getPersistentDataContainer();
-        if (!"shard".equals(pdc.get(K.TYPE, PersistentDataType.STRING))) return -1;
+        String type = pdc.get(K.TYPE, PersistentDataType.STRING);
+        if (!"shard".equals(type) && !"coin".equals(type)) return -1;
         return pdc.getOrDefault(K.VALUE, PersistentDataType.INTEGER, 0);
     }
 

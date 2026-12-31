@@ -226,7 +226,10 @@ public final class PlayerListener implements Listener {
         if (Items.shardValue(item.getItemStack()) < 0) return;
         if (of(p).loot().pickup(r, item)) {
             item.remove();
-            Sfx.to(p, "coins", 0.7, 1);
+            if (of(p).tick() - r.coinTick >= 4) {
+                r.coinTick = of(p).tick();
+                Sfx.to(p, "coins", 0.7, 1);
+            }
         } else if (of(p).tick() - r.lastFullMsg > 40) {
             r.lastFullMsg = of(p).tick();
             Match.refuse(p);
